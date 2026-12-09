@@ -140,7 +140,12 @@ td.n,th.n{text-align:right;white-space:nowrap}
 #wep{position:absolute;right:16px;bottom:64px;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 #wep div{padding:5px 10px;border-radius:10px;background:rgba(8,12,32,.7);border:1px solid rgba(255,255,255,.14);font-size:13px;white-space:nowrap;color:#c6cbe6}
 #wep div b{color:#fff;margin-right:5px}#wep div.on{border-color:var(--g);color:#fff;box-shadow:0 0 12px rgba(140,255,74,.35)}
-#store .intro{margin:0 0 14px;color:#c4cae6}
+#store .intro{margin:0 0 14px;color:#c4cae6;display:flex;gap:12px;align-items:center}#store .intro b{color:#fff}
+#store .cwin{border-top:4px solid var(--acc,#8cff4a)}
+.kp{width:38px;height:38px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--c) 45%,#000 140%);box-shadow:0 0 14px var(--c)}
+.sec{grid-column:1/-1;margin:8px 0 -6px;font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#9aa3c8}
+.up .uh{display:flex;gap:10px;align-items:center}.up .uh h4{line-height:1.15}
+.ic{width:42px;height:42px;flex:none;border-radius:12px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 20%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}.ic svg{width:24px;height:24px}
 .up .tag{font-size:13px;font-weight:600;color:var(--gold)}
 #cut{position:fixed;inset:0;z-index:30;pointer-events:none}
 #cut .lb{position:absolute;left:0;right:0;height:13vh;background:#000}#cut .top{top:0}#cut .bot{bottom:0;display:flex;align-items:center;justify-content:center;padding:0 120px}
@@ -163,7 +168,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div id="camps"></div>
   <form id="newCamp" class="newc"><input id="campName" maxlength="40" autocomplete="off" placeholder="Name your campaign" aria-label="Campaign name"><button class="go" type="submit">New campaign</button></form>
   <button id="bImport" type="button">Import a save</button>
-  <div class="keys"><kbd>W / S or ↑ / ↓</kbd><span>Walk forward / back</span><kbd>A / D or ← / →</kbd><span>Turn left / right</span><kbd>Mouse / trackpad</kbd><span>Move the crosshair, click to zap (hold to keep firing)</span><kbd>1 – 5 / scroll</kbd><span>Switch weapons</span><kbd>R / F</kbd><span>Look up / down</span><kbd>Q / Z</kbd><span>Side-step</span><kbd>M</kbd><span>Switch to classic mouse-look</span><kbd>Space / Shift</kbd><span>Jump / sprint</span><kbd>E</kbd><span>Talk, build, board the saucer</span><kbd>V</kbd><span>Look at Earl (third person)</span><kbd>Esc</kbd><span>Pause · play co-op with a friend</span></div>
+  <div class="keys"><kbd>W / S or ↑ / ↓</kbd><span>Walk forward / back</span><kbd>A / D or ← / →</kbd><span>Turn left / right</span><kbd>Mouse / trackpad</kbd><span>Move the crosshair, click to zap (hold to keep firing)</span><kbd>1 – 8 / scroll</kbd><span>Switch weapons</span><kbd>R / F</kbd><span>Look up / down</span><kbd>Q / Z</kbd><span>Side-step</span><kbd>M</kbd><span>Switch to classic mouse-look</span><kbd>Space / Shift</kbd><span>Jump / sprint</span><kbd>E</kbd><span>Talk, build, board the saucer</span><kbd>V</kbd><span>Look at Earl (third person)</span><kbd>Esc</kbd><span>Pause · play co-op with a friend</span></div>
   <p style="font-size:13px;margin-top:16px;color:#8f98bf">Best with keyboard and mouse. Progress saves in this browser.</p>
 </div></div>
 
@@ -179,7 +184,8 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div id="toasts"></div>
   <div id="cap" class="pan hide" style="padding:8px 12px"><span id="capt">Capturing beacon</span><div class="b"><i id="capb"></i></div></div>
   <div id="prompt" class="pan hide"></div>
-  <div id="wep"></div>\n  <div id="hp" class="pan"><div class="b"><i id="hpb"></i><i id="shb"></i></div><span id="hpt">100 / 100</span></div>
+  <div id="wep"></div>
+  <div id="hp" class="pan"><div class="b"><i id="hpb"></i><i id="shb"></i></div><span id="hpt">100 / 100</span></div>
   <div id="tx" class="pan off"><svg viewBox="0 0 60 60" aria-hidden="true"><ellipse cx="30" cy="38" rx="22" ry="18" fill="#8a4dd6"/><ellipse cx="30" cy="38" rx="22" ry="18" fill="url(#gg)"/><defs><radialGradient id="gg" cx=".35" cy=".3"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="30" cy="33" r="9" fill="#fff"/><circle cx="31" cy="34" r="5" fill="#141020"/><circle cx="29" cy="32" r="1.6" fill="#fff"/><path d="M24 44q6 4 12 0" stroke="#2a1440" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M18 24 L30 4 L40 22Z" fill="#2fb34a"/><circle cx="30" cy="4" r="3.5" fill="#fff"/><rect x="16" y="21" width="28" height="5" rx="2.5" fill="#fff"/></svg><div><b>Grub, saucer mechanic</b><p id="txp"></p></div></div>
   <div id="banner"><h3 id="banh"></h3><p id="banp"></p></div>
 </div>
@@ -265,6 +271,20 @@ const PLANETS=[
  bodies:[{d:[-.4,.45,-.75],s:170,c:['#3a5ae0','#e8eeff','#2a3ab0'],ring:1}],
  intro:"Kruggtopia, the Krugg homeworld. Pearl is in here somewhere. Kruggs don't fly, they run and they claw, so keep moving and zap them before they reach you. King Krugg keeps his prisoners in the great nest. Beat him and Pearl goes free."}];
 
+// Each world has its own mob, loot and boss. Only the Kesh capital still uses drones.
+const MOBDEF={
+ 1:{mob:'moth',name:'Glimmer Moth',plural:'Glimmer Moths',col:0xff6ad8,bolt:[4,1.2,3.4],loot:'Moth Dust',boss:'Queen Moth',tag:'Pink crystal forests and glimmer moths',intro:"Glimmerwick! Pink, sparkly and full of Glimmer Moths. They flutter high and spit sparks, so use a blaster on them. Take the beacons, zap the moths and topple the Queen Moth in the arena to the north."},
+ 2:{mob:'scuttler',name:'Sand Scuttler',plural:'Sand Scuttlers',col:0xe0a040,loot:'Scuttler Shell',boss:'Old Sandmaw',tag:'Twin suns, dunes and snapping scuttlers',intro:"Dunebelly is hot, dry and crawling with Sand Scuttlers. They run at you and pinch, so a club or sword works great here. Old Sandmaw waits in the arena to the north."},
+ 3:{mob:'yetling',name:'Frost Yetling',plural:'Frost Yetlings',col:0x9ad8ff,loot:'Yetling Fur',boss:'Grand Yetling',tag:'Ice fangs, low gravity, grumpy yetlings',intro:"Frostooth. Gravity is weak here, so your jumps go a long way. Frost Yetlings come in packs and hit hard up close. The Grand Yetling stomps around the arena to the north."},
+ 4:{mob:'blob',name:'Bog Blob',plural:'Bog Blobs',col:0x8aff5a,loot:'Bog Goo',boss:'Mother Bog',tag:'Glowing swamps and bouncing bog blobs',intro:"Mirelock. The fog hides the Bog Blobs until they come bouncing at you. Mother Bog, the biggest blob of all, sits in the arena to the north."},
+ 5:{mob:'imp',name:'Ember Imp',plural:'Ember Imps',col:0xff7a2a,bolt:[4,1.6,.4],loot:'Ember Core',boss:'Ember Tyrant',tag:'Lava seas and fireball imps',intro:"Cinderhowl. Do NOT step in the lava, Earl. Ember Imps fly overhead throwing fireballs, so keep a blaster handy. The Ember Tyrant rules the arena to the north."},
+ 6:{mob:'wisp',name:'Void Wisp',plural:'Void Wisps',col:0x3affea,bolt:[.6,3.6,4],loot:'Void Shard',boss:'Void Warden',tag:'Neon spires and drifting void wisps',intro:"Voidspire, last stop before the Kesh capital. Void Wisps drift between the spires firing neon bolts. The Void Warden guards the arena to the north."},
+ 7:{mob:'drone',name:'Kesh Drone',plural:'Kesh Drones',col:0xff6a3a,bolt:[4,.9,.5],loot:'Kesh Circuit'},
+ 8:{mob:'krugg',name:'Krugg',plural:'Kruggs',col:0x3a5ae0,loot:'Krugg Tooth'}};
+PLANETS.forEach((P,i)=>{P.income*=.25;const m=MOBDEF[i];if(!m)return;P.mob=m.mob;P.mobName=m.name;P.mobPlural=m.plural;P.mobCol=m.col;P.boltCol=m.bolt||[4,.9,.5];P.loot=m.loot;if(m.tag)P.tag=m.tag;if(m.intro)P.intro=m.intro;
+  if(!P.boss){P.boss=1;P.bossName=m.boss;P.bossShort=m.boss;P.bossHp=Math.round(20*Math.pow(1.62,P.tier)*12/10)*10;P.bossRew=Math.round(75*Math.pow(1.7,P.tier)/5)*5}});
+const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
+
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
@@ -273,11 +293,14 @@ const UPG={
  warp:{name:'Warp Drive',desc:'Each tier reaches one planet deeper into the galaxy.',costs:[100,450,1000,2000,3800,6500,11000,18000]}};
 // Weapons are sold at the Zap Shack, armour at Fur & Plate (both on Zorblax Minor).
 const WEAPONS=[
- {id:'zap',name:'Zap Blaster',desc:'Your trusty green beam. Steady and accurate.',cost:0,cd:.26,mul:1,beams:1,spread:0,color:0x8cff4a},
- {id:'rapid',name:'Rapid Ray',desc:'Sprays fast blue zaps. Each hits lighter, but there are lots of them.',cost:120,cd:.085,mul:.4,beams:1,spread:.014,color:0x40d8ff},
- {id:'scatter',name:'Scatter Zapper',desc:'Five beams in a spread. Brutal up close, useless far away.',cost:450,cd:.72,mul:.6,beams:5,spread:.075,range:45,color:0xffc840},
+ {id:'zap',name:'Zap Blaster',desc:'Your trusty green beam. Steady and accurate at medium range.',cost:0,cd:.26,mul:1,beams:1,spread:0,range:55,color:0x8cff4a},
+ {id:'rapid',name:'Rapid Ray',desc:'Sprays fast blue zaps. Each hits lighter, but there are lots of them.',cost:120,cd:.085,mul:.4,beams:1,spread:.014,range:45,color:0x40d8ff},
+ {id:'scatter',name:'Scatter Zapper',desc:'Five beams in a spread. Brutal up close, useless far away.',cost:450,cd:.72,mul:.6,beams:5,spread:.075,range:22,color:0xffc840},
  {id:'lobber',name:'Plasma Lobber',desc:'Lobs a glowing ball that explodes and hurts everything nearby.',cost:1400,cd:.95,mul:2.4,splash:7,lob:1,color:0xff5ad8},
- {id:'rail',name:'Krugg Buster',desc:'Charged rail beam. Huge damage and it goes straight through every enemy in a line.',cost:4200,cd:1.25,mul:5.5,pierce:1,color:0xffffff}];
+ {id:'rail',name:'Krugg Buster',desc:'Charged rail beam. Huge damage and it goes straight through every enemy in a line.',cost:4200,cd:1.25,mul:5.5,pierce:1,range:90,color:0xffffff},
+ {id:'cane',name:'Candy Cane Club',desc:'A big striped club. Bonks everything right in front of you.',cost:90,cd:.42,mul:2.6,melee:1,reach:3.6,arc:1.2,color:0xff4a4a},
+ {id:'sword',name:'Plasma Sword',desc:'A humming green blade. Fast, wide swings that cut through crowds.',cost:900,cd:.36,mul:3.4,melee:1,reach:4.2,arc:1.6,color:0x8cff4a},
+ {id:'hammer',name:'Thunder Hammer',desc:'Slow and enormous. Slams the ground and hits everything around you.',cost:5200,cd:1.05,mul:7.5,melee:1,reach:5.2,arc:6.3,slam:1,color:0x7ab8ff}];
 const ARMOURS=[
  {id:'santa',name:'Santa Suit',desc:'The classic. Cosy, festive, zero protection.',cost:0,hp:1,red:0,col:0xd8222a,emi:0xc01818},
  {id:'tinsel',name:'Tinsel Mesh',desc:'+20% max health. Extremely shiny.',cost:50,hp:1.2,red:0,col:0xe0b030,emi:0x8a6010},
@@ -311,8 +334,8 @@ Q.push({t:'done',x:'Rule the galaxy. Pearl is home.',m:"You did it, Emperor Earl
 
 /* ---------------- state ---------------- */
 const KEY='earl-galaxy-v1',SLOTS='earl-campaigns-v1';
-const fresh=()=>({credits:0,planet:0,quest:0,qp:0,hp:100,up:{blaster:0,suit:0,boots:0,harvest:0,warp:0},pl:PLANETS.map((P,i)=>({b:Array(P.beacons).fill(false),d:0,o:false,c:false,v:i===0,boss:false})),won:false,kills:0,crystals:0,qv:2,weps:['zap'],wep:'zap',arms:['santa'],arm:'santa'});
-const loadState=o=>{const s=Object.assign(fresh(),o);if(!o.qv&&!o.sandbox&&s.quest>=4)s.quest++;s.qv=2;if(s.sandbox){s.weps=WEAPONS.map(w=>w.id);s.arms=ARMOURS.map(a=>a.id)}if(!Array.isArray(s.weps))s.weps=['zap'];if(!Array.isArray(s.arms))s.arms=['santa'];s.up=Object.assign(fresh().up,o.up);const F=fresh();if(!Array.isArray(s.pl))s.pl=F.pl;PLANETS.forEach((P,i)=>{if(!s.pl[i])s.pl[i]=F.pl[i]});return s};
+const fresh=()=>({credits:0,planet:0,quest:0,qp:0,hp:100,up:{blaster:0,suit:0,boots:0,harvest:0,warp:0},pl:PLANETS.map((P,i)=>({b:Array(P.beacons).fill(false),d:0,o:false,c:false,v:i===0,boss:false})),won:false,kills:0,crystals:0,qv:2,loot:{},jobs:[],weps:['zap'],wep:'zap',arms:['santa'],arm:'santa'});
+const loadState=o=>{const s=Object.assign(fresh(),o);if(!o.qv&&!o.sandbox&&s.quest>=4)s.quest++;s.qv=2;if(s.sandbox){s.weps=WEAPONS.map(w=>w.id);s.arms=ARMOURS.map(a=>a.id)}if(!Array.isArray(s.weps))s.weps=['zap'];if(!s.loot||typeof s.loot!=='object')s.loot={};if(!Array.isArray(s.jobs))s.jobs=[];if(!Array.isArray(s.arms))s.arms=['santa'];s.up=Object.assign(fresh().up,o.up);const F=fresh();if(!Array.isArray(s.pl))s.pl=F.pl;PLANETS.forEach((P,i)=>{if(!s.pl[i])s.pl[i]=F.pl[i]});return s};
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const slotKey=id=>'earl-camp-'+id;
 // Named campaigns. A save from before campaigns existed becomes "Alex first campaign".
@@ -444,7 +467,7 @@ const earl=makeEarl();earl.scale.setScalar(.8);scene.add(earl);
 const PM=Object.assign({},EM,{red:M(0xe0386a,{emissive:0xb02050,emissiveIntensity:.5,roughness:.45,map:furTex}),green:M(0x9af060,{emissive:0x7ae040,emissiveIntensity:.6,roughness:.35}),cheek:M(0xff7aa8,{emissive:0xff5a90,emissiveIntensity:.6}),bow:M(0xff9ad0,{emissive:0xff6ab0,emissiveIntensity:.6,roughness:.4})});
 const pearl=makeEarl(PM,true);pearl.scale.setScalar(.74);pearl.visible=false;scene.add(pearl);
 // armour changes the colour of Earl's suit (and the sleeve you see in first person)
-function applyArmour(){const a=armour();EM.red.color.set(a.col);EM.red.emissive.set(a.emi);EM.red.map=a.hatch?hatchTex:furTex;EM.red.needsUpdate=true}
+function applyArmour(){const a=armour();EM.red.color.set(a.col);EM.red.emissive.set(a.emi);if(coop.guest){EM.red.color.offsetHSL(.5,0,0);EM.red.emissive.offsetHSL(.5,0,0)}EM.red.map=a.hatch?hatchTex:furTex;EM.red.needsUpdate=true}
 
 /* first person arm + blaster */
 const fp=new THREE.Group();camera.add(fp);
@@ -513,7 +536,7 @@ function makeEnv(){
 let T=PLANETS[0],PI_=0,pads=[],world=null,terrain=null,liquid=null;
 let cut=null,hurtRemote=false;
 const coop={peer:null,conn:null,host:false,guest:false,code:'',rp:null,backup:null,hsb:false,sendT:0,wT:0};
-const W={targets:[],pshots:[],stores:[],drones:[],crystals:[],beacons:[],bolts:[],pad:null,outpost:null,flag:null,boss:null};
+const W={loot:[],targets:[],pshots:[],stores:[],drones:[],crystals:[],beacons:[],bolts:[],pad:null,outpost:null,flag:null,boss:null};
 function rawH(x,z){
   let n=fbm(x*T.freq,z*T.freq,T.seed);
   if(T.ridged){n=1-Math.abs(n*2-1);n=n*n*1.4}
@@ -581,7 +604,7 @@ function buildWorld(pi){
   const rng=mulberry(T.seed*99);
   // pads
   pads=[{x:0,z:0,r:13},{x:24,z:-9,r:7}];
-  if(T.home)pads.push({x:-26,z:-6,r:8},{x:-12,z:-26,r:8},{x:16,z:34,r:15});
+  if(T.home)pads.push({x:-26,z:-6,r:8},{x:-12,z:-26,r:8},{x:16,z:34,r:15},{x:-30,z:20,r:8});
   const bpos=[];for(let i=0;i<T.beacons;i++){const a=i/T.beacons*TAU+rng()*.8+.6,r=70+rng()*45;bpos.push([Math.cos(a)*r,Math.sin(a)*r]);pads.push({x:bpos[i][0],z:bpos[i][1],r:7})}
   if(T.boss)pads.push({x:0,z:-110,r:18});
   for(const p of pads){p.h=rawH(p.x,p.z);if(T.liq)p.h=Math.max(p.h,T.liq.level+.8)}
@@ -616,8 +639,8 @@ function buildWorld(pi){
   const ring=new THREE.Mesh(new THREE.RingGeometry(6.5,7,64),new THREE.MeshBasicMaterial({color:0x8cff4a,transparent:true,opacity:.35,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=pads[0].h+.06;world.add(ring);
   ship.position.set(0,pads[0].h,0);
   grub.visible=pi===0;grub.position.set(-9,pads[0].h,5);grub.rotation.y=.8;
-  W.pshots.forEach(s=>scene.remove(s.m));W.pshots=[];W.stores=[];W.targets=[];
-  if(T.home){W.stores.push(makeStore('wep',pads[2]),makeStore('arm',pads[3]));for(let i=0;i<5;i++)W.targets.push(makeTarget(6+i*5,40+(i%2)*6,Math.PI));
+  W.pshots.forEach(s=>scene.remove(s.m));W.pshots=[];W.stores=[];W.targets=[];W.loot=[];
+  if(T.home){W.stores.push(makeStore('wep',pads[2]),makeStore('arm',pads[3]),makeStore('trade',pads[5]));for(let i=0;i<5;i++)W.targets.push(makeTarget(6+i*5,40+(i%2)*6,Math.PI));
     const rope=M(0xd8222a,{roughness:.6});for(let i=0;i<9;i++){const x=2+i*3.5;mesh(cyl(.07,.07,.8,6),M(0x7a5434),x,height(x,30)+.4,30,world);}const bar=mesh(new THREE.BoxGeometry(28,.1,.1),rope,16,height(16,30)+.75,30,world);}
   pearl.visible=pi===0&&S.pl[8]&&S.pl[8].boss&&!cut;if(pearl.visible){pearl.position.set(-6.5,pads[0].h,7.5);pearl.rotation.set(0,1.2,0)}
   // crystals
@@ -640,8 +663,10 @@ function buildWorld(pi){
     const n=mesh(tor(7,1.6,8,28),st,0,.8,0,g);n.rotation.x=Math.PI/2;n.scale.z=.6;
     for(let i=0;i<5;i++){const a=i/5*TAU;const e=mesh(sph(1,16,12),G(0x6a9aff,1.4),Math.cos(a)*3.5,1.2,Math.sin(a)*3.5,g);e.scale.y=1.35}
     for(let i=0;i<12;i++){const a=i/12*TAU;const s=mesh(new THREE.BoxGeometry(2.2,7+((i*7)%4),1.6),gr,Math.cos(a)*19,3.5,Math.sin(a)*19,g);s.rotation.y=-a;s.rotation.z=(i%3-1)*.08;mesh(sph(.35,8,6),G(0x5a8aff,2.2),Math.cos(a)*19,7.6+((i*7)%4),Math.sin(a)*19,g)}}
+  if(T.boss&&!T.krugg&&!T.palace)buildArena();
   W.flag=null;if(S.pl[pi].c)plantFlag();
   // drones
+  droneMat.bolt.color.setRGB(...(T.boltCol||[4,.9,.5]));
   W.drones=[];W.bolts.forEach(b=>scene.remove(b.m));W.bolts=[];W.boss=null;
   for(let i=0;i<T.drones;i++){let hx,hz;if(i<T.beacons*2&&bpos.length){const b=bpos[i%bpos.length];hx=b[0]+(rng()-.5)*20;hz=b[1]+(rng()-.5)*20}else{const a=rng()*TAU,r=35+rng()*120;hx=Math.cos(a)*r;hz=Math.sin(a)*r}W.drones.push(makeDrone(hx,hz,false))}
   if(T.boss&&(!S.pl[pi].boss||(coop.guest?coop.hsb:S.sandbox)))W.boss=makeDrone(0,-110,true),W.drones.push(W.boss);
@@ -724,8 +749,8 @@ function updKrugg(d,dt,t,pp,eye){
   const dp=d.g.position,c=ctr(d),dist=c.distanceTo(eye),d2=Math.hypot(pp.x-dp.x,pp.z-dp.z),U=d.g.userData;
   if(!d.aggro&&(dist<(d.boss?60:50)||(d.provoked&&dist<120)))d.aggro=true;
   if(d.aggro&&dist>(d.boss?160:130)){d.aggro=false;d.provoked=false}
-  const reach=d.boss?8:2.7;let tx,tz,spd;
-  if(d.aggro){tx=pp.x;tz=pp.z;spd=d2<reach*.85?0:(d.boss?6.5:9.5)}
+  const reach=d.reach||(d.boss?8:2.7);let tx,tz,spd;
+  if(d.aggro){tx=pp.x;tz=pp.z;spd=d2<reach*.85?0:(d.boss?6.5:(d.spd||9.5))}
   else{d.ph+=dt*.25;const hx=d.boss?0:d.home.x,hz=d.boss?-110:d.home.z;tx=hx+Math.cos(d.ph)*9;tz=hz+Math.sin(d.ph)*9;spd=2.4}
   const vx=tx-dp.x,vz=tz-dp.z,L=Math.hypot(vx,vz);let mv=0;
   if(L>.3&&spd>0){const k=Math.min(spd*dt,L);dp.x+=vx/L*k;dp.z+=vz/L*k;mv=spd}
@@ -734,20 +759,22 @@ function updKrugg(d,dt,t,pp,eye){
   const face=d.aggro?Math.atan2(pp.x-dp.x,pp.z-dp.z):Math.atan2(vx,vz);d.g.rotation.y+=angW(face-d.g.rotation.y)*Math.min(1,dt*7);
   // animation: stride, bob, swishing tail, clawing arms
   d.walk+=dt*mv*(d.boss?.45:1.1);const sw=Math.sin(d.walk);
-  U.legL.rotation.x=sw*.75;U.legR.rotation.x=-sw*.75;U.body.position.y=1.95+Math.abs(Math.cos(d.walk))*.09;
+  U.legL.rotation.x=sw*.75;U.legR.rotation.x=-sw*.75;U.body.position.y=(d.bodyY||1.95)+Math.abs(Math.cos(d.walk))*.09;if(d.hop){const hp=Math.abs(Math.sin(d.walk*.5));dp.y+=hp*1.1*d.g.scale.x;U.body.scale.set(d.bsx*(1.12-.15*hp),d.bsy*(.8+.35*hp),d.bsx*(1.12-.15*hp))}
   U.tail.rotation.y=Math.sin(t*3+d.ph)*.55;U.head.rotation.x=Math.sin(t*2+d.ph)*.08;
   d.swing=Math.max(0,d.swing-dt);const at=d.swing>0?Math.sin((1-d.swing/.4)*Math.PI):0;
-  U.armL.rotation.x=-1+sw*.3-at*1.1;U.armR.rotation.x=-1-sw*.3-at*1.1;
+  const ab=d.armBase===undefined?-1:d.armBase;U.armL.rotation.x=ab+sw*.3-at*1.1;U.armR.rotation.x=ab-sw*.3-at*1.1;
   d.flash-=dt;d.skin.emissiveIntensity=d.flash>0?1.3:.15;
   // claw / stomp
   d.cd-=dt;if(d.aggro&&d2<reach&&d.cd<=0){d.cd=d.boss?2.4:1.3;d.swing=.4;
-    if(d.boss){SFX.boom();burst(new V3(dp.x,dp.y+.5,dp.z),0x3a5ae0,90,20,.9,.4);if(d2<9.5)hurt(130)}
+    if(d.boss){SFX.boom();burst(new V3(dp.x,dp.y+.5,dp.z),T.mobCol||0x3a5ae0,90,20,.9,.4);if(d2<reach+1.5)hurt(Math.round(7*Math.pow(1.45,T.tier)))}
     else{SFX.hit();hurt(Math.round(4*Math.pow(1.45,T.tier)))}}
   // King Krugg hurls boulders when you keep your distance
-  if(d.boss&&d.aggro&&d2>13&&dist<90){d.rcd-=dt;if(d.rcd<=0){d.rcd=2.6;d.swing=.4;const m=new THREE.Mesh(rockGeoS,kruggRock);const from=c.clone().add(new V3(0,d.cy*.5,0));m.position.copy(from);m.scale.setScalar(1.6);world.add(m);W.bolts.push({m,v:eye.clone().sub(from).normalize().multiplyScalar(26),life:5,dmg:90,rock:1});SFX.bolt()}}
+  if(d.boss&&d.aggro&&d2>13&&dist<90){d.rcd-=dt;if(d.rcd<=0){d.rcd=2.6;d.swing=.4;const m=new THREE.Mesh(rockGeoS,kruggRock);const from=c.clone().add(new V3(0,d.cy*.5,0));m.position.copy(from);m.scale.setScalar(1.6);world.add(m);W.bolts.push({m,v:eye.clone().sub(from).normalize().multiplyScalar(26),life:5,dmg:Math.round(5*Math.pow(1.45,T.tier)),rock:1});SFX.bolt()}}
 }
 function makeDrone(hx,hz,boss){
-  if(T.krugg)return makeKrugg(hx,hz,boss);
+  if(T.mob==='krugg')return makeKrugg(hx,hz,boss);
+  if(T.mob==='scuttler'||T.mob==='yetling'||T.mob==='blob')return makeWalker(T.mob,hx,hz,boss);
+  if(T.mob==='moth'||T.mob==='imp'||T.mob==='wisp')return makeFlyer(T.mob,hx,hz,boss);
   const g=new THREE.Group();const s=boss?4:1;
   const bm=boss?droneMat.gold:droneMat.body;
   const body=mesh(droneGeo.body,bm,0,0,0,g);
@@ -800,7 +827,7 @@ function updRes(){$('#cred').textContent=fmt(S.credits);$('#inc').textContent='+
 function updatePlanetHud(){
   const p=S.pl[PI_];$('#pnm').textContent=T.name;$('#ptg').textContent=T.tag;
   if(p.c){$('#pchk').innerHTML='<li class="own">Part of the Empire of Earl</li><li>Tribute<span>+'+(T.income*hMult()).toFixed(1)+'/s</span></li>';return}
-  const nb=p.b.filter(Boolean).length;const rows=[['Beacons captured',nb+' / '+T.beacons,nb>=T.beacons],[T.krugg?'Kruggs zapped':'Drones zapped',Math.min(p.d,T.dReq)+' / '+T.dReq,p.d>=T.dReq],['Outpost built',p.o?'Done':fmt(T.outpost)+' cr',p.o]].filter(r=>T.dReq||!/zapped/.test(r[0]));
+  const nb=p.b.filter(Boolean).length;const rows=[['Beacons captured',nb+' / '+T.beacons,nb>=T.beacons],[(T.mobPlural||'Drones')+' zapped',Math.min(p.d,T.dReq)+' / '+T.dReq,p.d>=T.dReq],['Outpost built',p.o?'Done':fmt(T.outpost)+' cr',p.o]].filter(r=>T.dReq||!/zapped/.test(r[0]));
   if(T.boss)rows.push([T.bossShort+' toppled',p.boss?'Done':'Not yet',p.boss]);
   $('#pchk').innerHTML=rows.map(r=>`<li class="${r[2]?'ok':''}"><span>${r[0]}</span><span>${r[1]}</span></li>`).join('');
 }
@@ -849,7 +876,7 @@ function renderUpg(){$('#upList').innerHTML='<p style="grid-column:1/-1;margin:0
   let nx='';if(k==='blaster')nx=lv?`Damage ${dmg()} per zap`:'Not owned yet';if(k==='suit')nx=`Max health ${maxHp()}`;if(k==='boots')nx=`Speed +${lv*15}%`;if(k==='harvest')nx=`Credits ×${hMult().toFixed(2)}`;if(k==='warp')nx=lv<PLANETS.length-1?`Next tier reaches ${PLANETS[lv+1].name}`:'Reaches the whole galaxy';
   return `<div class="up"><h4>${u.name}</h4><div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div><p>${u.desc}</p><div class="nx">${nx}</div><button class="go" data-up="${k}" ${max||S.credits<c?'disabled':''}>${max?'Maxed out':(lv?'Upgrade':'Buy')+' · '+fmt(c)+' cr'}</button></div>`}).join('');
   document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>buy(b.dataset.up))}
-function buy(k){const c=UPG[k].costs[S.up[k]];if(c===undefined||S.credits<c)return;S.credits-=c;S.up[k]++;SFX.buy();toast(UPG[k].name+' level '+S.up[k],'#8cff4a');if(k==='suit')S.hp=maxHp();gun.visible=S.up.blaster>0;renderWep();if(mode==='store')renderStore();renderUpg();advance();updRes()}
+function buy(k){const c=UPG[k].costs[S.up[k]];if(c===undefined||S.credits<c)return;S.credits-=c;S.up[k]++;SFX.buy();toast(UPG[k].name+' level '+S.up[k],'#8cff4a');if(k==='suit')S.hp=maxHp();gun.visible=S.up.blaster>0;renderWep();syncGunVis();if(mode==='store')renderStore();renderUpg();advance();updRes()}
 function renderEmp(){const rows=PLANETS.map((p,i)=>{const st=S.pl[i];return`<tr><td>${p.name}</td><td>${st.c?'Conquered':st.v?'Contested':i<=S.up.warp?'Reachable':'Out of range'}</td><td class="n">${st.c?'+'+(p.income*hMult()).toFixed(1)+'/s':'–'}</td></tr>`}).join('');
   $('#empList').innerHTML=`<div class="emp-top"><div>Rank<b>${RANKS[conqCount()]}</b></div><div>Planets<b>${conqCount()} / ${PLANETS.length}</b></div><div>Tribute<b>+${income().toFixed(1)}/s</b></div><div>Drones zapped<b>${fmt(S.kills)}</b></div><div>Crystals<b>${fmt(S.crystals)}</b></div></div><table><thead><tr><th>Planet</th><th>Status</th><th class="n">Tribute</th></tr></thead><tbody>${rows}</tbody></table>`}
 
@@ -876,7 +903,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;keys[e.code]=true;if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   if(mode==='cut'&&(e.code==='Space'||e.code==='Escape'||e.code==='Enter')){endCut();return}
   if(e.code==='KeyE'){if(mode==='console')closeCon();else if(mode==='store')closeStore();else if(mode==='play')interact()}
-  if(mode==='play'&&/^Digit[1-5]$/.test(e.code)){const w=WEAPONS[+e.code.slice(5)-1];if(S.up.blaster>0)setWeapon(w.id)}
+  if(mode==='play'&&/^Digit[1-8]$/.test(e.code)){const w=WEAPONS[+e.code.slice(5)-1];if(S.up.blaster>0)setWeapon(w.id)}
   if(e.code==='Escape'){if(mode==='store')closeStore();else if(mode==='console')closeCon();else if(mode==='play'&&!mouseLook)setMode('paused')}
   if(e.code==='KeyV'&&mode==='play')pl.third=!pl.third;
   if(e.code==='KeyM'&&mode==='play'){mouseLook=!mouseLook;updAimUI();if(mouseLook)requestLock();else{try{document.exitPointerLock()}catch(_){}}toast(mouseLook?'Mouse look on: click to grab the mouse':'Cursor aim on: point and click to zap','#8cff4a')}
@@ -929,20 +956,20 @@ function castRay(o,d,range){const best=Math.min(terrainRay(o,d,range),range);con
   for(const dr of W.drones){if(!dr.alive)continue;const t=raySphere(o,d,ctr(dr),dr.r);if(t>0&&t<best)hits.push({dr,t})}
   let tg=null;for(const x of W.targets){if(!x.up)continue;const t=raySphere(o,d,x.c,x.r);if(t>0&&t<best&&(!tg||t<tg.t))tg={x,t}}
   hits.sort((a,b)=>a.t-b.t);return{best,hits,tg}}
-function assist(o,d){// forgive near-misses within ~7 degrees of the crosshair
+function assist(o,d,range=95){// forgive near-misses within ~7 degrees of the crosshair
   let bestA=.12,pick=null;const cands=W.drones.filter(x=>x.alive).map(x=>({c:ctr(x),r:x.r})).concat(W.targets.filter(x=>x.up).map(x=>({c:x.c.clone(),r:x.r})));
-  for(const c of cands){const to=c.c.clone().sub(o);const dist=to.length();if(dist>95)continue;const a=Math.max(0,to.normalize().angleTo(d)-Math.atan(c.r/dist));if(a<bestA&&terrainRay(o,to,dist)>=dist-1){bestA=a;pick=c}}
+  for(const c of cands){const to=c.c.clone().sub(o);const dist=to.length();if(dist>range)continue;const a=Math.max(0,to.normalize().angleTo(d)-Math.atan(c.r/dist));if(a<bestA&&terrainRay(o,to,dist)>=dist-1){bestA=a;pick=c}}
   return pick?pick.c.clone().sub(o).normalize():null}
 function shoot(){
   const w=weapon();pl.fireCD=w.cd;pl.recoil=w.pierce?1.6:1;
   if(w.pierce){tone(180,1900,.28,'sawtooth',.09);noise(.25,.14,5000)}else if(w.lob)tone(320,110,.25,'sine',.18);else if(w.id==='rapid')tone(1800,600,.05,'square',.04);else if(w.beams>1){noise(.12,.16,2500);tone(900,200,.12,'square',.05)}else SFX.zap();
   const o=camera.getWorldPosition(new V3()),aim=aimDir();const start=pl.third?o.clone().addScaledVector(aim,2):gun.userData.tip.getWorldPosition(new V3());
-  const amt=dmg()*w.mul;
+  const amt=dmg()*w.mul;if(w.melee){melee(w,amt,aim);return}
   if(w.lob){const v=aim.clone().multiplyScalar(36);v.y+=3;const m=new THREE.Mesh(sph(.34,12,10),new THREE.MeshBasicMaterial({color:new THREE.Color(3.2,.9,2.6)}));m.position.copy(start);world.add(m);W.pshots.push({m,v,life:4,dmg:amt,splash:w.splash});if(coop.conn)send({t:'lob',p:start.toArray(),v:v.toArray()});return}
   let any=false;
   const nb=w.beams||1;for(let b=0;b<nb;b++){const d=aim.clone();if(w.spread){d.x+=(rand()-.5)*w.spread*2;d.y+=(rand()-.5)*w.spread*2;d.z+=(rand()-.5)*w.spread*2;d.normalize()}
     const range=w.range||160;let r=castRay(o,d,range);
-    if(nb===1&&!r.hits.length&&!r.tg){const a=assist(o,d);if(a){d.copy(a);r=castRay(o,d,range)}}
+    if(nb===1&&!r.hits.length&&!r.tg){const a=assist(o,d,range);if(a){d.copy(a);r=castRay(o,d,range)}}
     let end;
     if(w.pierce){for(const h of r.hits)damageDrone(h.dr,amt);if(r.tg)hitTarget(r.tg.x);any=any||r.hits.length>0;end=o.clone().addScaledVector(d,r.best)}
     else{const f=r.hits[0],tgFirst=r.tg&&(!f||r.tg.t<f.t);
@@ -960,37 +987,13 @@ function updPShots(dt){for(let i=W.pshots.length-1;i>=0;i--){const s=W.pshots[i]
     for(const x of (s.fake?[]:W.targets))if(x.up&&x.c.distanceTo(p)<s.splash)hitTarget(x);
     if(hit)hitMark();world.remove(s.m);s.m.geometry.dispose();W.pshots.splice(i,1)}}}
 function setWeapon(id,quiet){const w=WEAPONS.find(x=>x.id===id);if(!w||!S.weps.includes(id))return;S.wep=id;gunGlow.color.set(w.color);gunGlow.emissive.set(w.color);gunTip.color.set(w.color);gunTip.emissive.set(w.color);
-  gun.scale.set(w.beams>1?1.35:w.lob?1.25:1,w.beams>1?1.1:w.lob?1.25:1,w.pierce?1.45:w.id==='rapid'?.85:1);renderWep();if(!quiet){toast(w.name,'#'+new THREE.Color(w.color).getHexString());tone(500,800,.08,'triangle',.08)}}
+  gun.scale.set(w.beams>1?1.35:w.lob?1.25:1,w.beams>1?1.1:w.lob?1.25:1,w.pierce?1.45:w.id==='rapid'?.85:1);renderWep();syncGunVis();if(!quiet){toast(w.name,'#'+new THREE.Color(w.color).getHexString());tone(500,800,.08,'triangle',.08)}}
 function renderWep(){const box=$('#wep');if(S.up.blaster<1){box.innerHTML='';return}
   box.innerHTML=WEAPONS.map((w,i)=>S.weps.includes(w.id)?`<div class="${S.wep===w.id?'on':''}"><b>${i+1}</b>${w.name}</div>`:'').join('')}
 function cycleWeapon(dir){const own=WEAPONS.filter(w=>S.weps.includes(w.id));if(own.length<2)return;let i=own.findIndex(w=>w.id===S.wep);i=(i+dir+own.length)%own.length;setWeapon(own[i].id)}
 
 /* ---------------- stores on Zorblax Minor ---------------- */
 function signTex(text,col){return canTex(512,96,(g,w,h)=>{g.fillStyle='#120a1e';g.fillRect(0,0,w,h);g.strokeStyle=col;g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);g.font='700 58px Fredoka, sans-serif';g.textAlign='center';g.textBaseline='middle';g.shadowColor=col;g.shadowBlur=18;g.fillStyle=col;g.fillText(text,w/2,h/2+3);g.fillStyle='#fff';g.shadowBlur=4;g.fillText(text,w/2,h/2+3)})}
-function makeStore(kind,p){
-  const wep=kind==='wep',g=new THREE.Group();g.position.set(p.x,p.h,p.z);g.rotation.y=Math.atan2(-p.x,-p.z);world.add(g);
-  const neon=wep?'#8cff4a':'#ff8ad0',nc=wep?0x8cff4a:0xff8ad0;
-  const wall=M(wep?0x2c3f66:0x6a2c48,{roughness:.75}),wood=M(0x6a4428,{roughness:.8}),roof=M(0xd8222a,{roughness:.5,emissive:0x601010,emissiveIntensity:.3}),snow=M(0xeef2ff,{roughness:.9,emissive:0x8090b0,emissiveIntensity:.2});
-  mesh(new THREE.BoxGeometry(8,4.2,6),wall,0,2.1,0,g);
-  const rf=mesh(new THREE.ConeGeometry(6.4,2.6,4),roof,0,5.5,0,g);rf.rotation.y=Math.PI/4;rf.scale.set(1,1,.78);
-  const sn=mesh(new THREE.ConeGeometry(3,1.3,4),snow,0,6.3,0,g);sn.rotation.y=Math.PI/4;sn.scale.set(1,1,.78);
-  mesh(new THREE.BoxGeometry(5.6,1.9,.1),G(0xffc87a,.7),0,2.3,3.02,g);
-  mesh(new THREE.BoxGeometry(6.4,1.1,1.3),wood,0,.55,3.5,g);
-  const sg=new THREE.Mesh(new THREE.PlaneGeometry(6.2,1.16),new THREE.MeshBasicMaterial({map:signTex(wep?'ZAP SHACK':'FUR & PLATE',neon)}));sg.position.set(0,3.75,3.07);g.add(sg);
-  for(const x of[-3.95,3.95])mesh(new THREE.BoxGeometry(.12,4.2,.12),G(nc,1.8),x,2.1,3.02,g);
-  for(let i=0;i<14;i++){const x=-4+i*8/13;mesh(sph(.11,8,6),G([0xff2a2a,0x40ff40,0xffc040,0x60a0ff][i%4],2.2),x,4.28,3.1,g).castShadow=false}
-  // shopkeeper behind the counter
-  const kp=new THREE.Group();kp.position.set(0,1.2,2.4);g.add(kp);
-  const kb=mesh(sph(.6,20,14),M(wep?0x40b0ff:0xffa040,{emissive:wep?0x1a5a90:0x8a4a10,emissiveIntensity:.5,roughness:.35}),0,0,0,kp);kb.scale.set(1,.9,1);
-  mesh(sph(.24,14,10),M(0xffffff,{roughness:.2}),0,.15,.45,kp);mesh(sph(.12,10,8),EM.black,0,.15,.62,kp);
-  if(wep){const gh=mesh(cyl(.45,.5,.35,14),M(0x3a4a2a),0,.62,0,kp);}else{const bw=mesh(tor(.18,.06,6,12),M(0xff6ab0,{emissive:0xff3a90,emissiveIntensity:.5}),.35,.55,0,kp)}
-  // giant roof display
-  const disp=new THREE.Group();disp.position.set(0,8.4,0);g.add(disp);
-  if(wep){const st=M(0xb8c0d0,{metalness:.85,roughness:.25});const b=mesh(cyl(.45,.55,3.4,16),st,0,0,0,disp);b.rotation.z=Math.PI/2;mesh(sph(.7,16,12),M(0xd8222a,{metalness:.5,roughness:.3}),1.6,0,0,disp);for(let i=0;i<3;i++){const r=mesh(tor(.62,.12,8,24),G(0x8cff4a,1.8),-.3-i*.55,0,0,disp);r.rotation.y=Math.PI/2}mesh(sph(.32,12,10),G(0xb8ff80,2.4),-1.8,0,0,disp)}
-  else{const sh=mesh(cyl(1.5,1.5,.3,28),M(0xc0c8d8,{metalness:.85,roughness:.25}),0,0,0,disp);sh.rotation.x=Math.PI/2;const em=mesh(cyl(.8,.8,.34,5),M(0xd8222a,{emissive:0x801020,emissiveIntensity:.5}),0,0,0,disp);em.rotation.x=Math.PI/2;mesh(sph(.3,12,10),G(0xff8ad0,2.2),0,0,.25,disp)}
-  const front=new V3(p.x,p.h,p.z).add(new V3(Math.sin(g.rotation.y),0,Math.cos(g.rotation.y)).multiplyScalar(5));
-  return{g,kind,disp,front,x:p.x,z:p.z};
-}
 const kruggTargetTex=canTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);const pth=()=>{g.beginPath();g.ellipse(120,108,58,72,-.5,0,TAU);g.moveTo(168,58);g.lineTo(206,40);g.lineTo(214,58);g.lineTo(176,86);g.rect(96,160,22,80);g.rect(140,160,22,80);g.moveTo(74,150);g.lineTo(22,186);g.lineTo(30,198);g.lineTo(84,168)};
   pth();g.fillStyle='#eef2ff';g.fill();g.save();g.clip();for(let i=0;i<120;i++){g.strokeStyle='rgba(30,70,220,.7)';g.lineWidth=1.5;const x=rand()*w,y=rand()*h;g.beginPath();g.moveTo(x,y);g.lineTo(x+30,y-34);g.stroke()}g.restore();
   g.strokeStyle='#1636c0';g.lineWidth=5;pth();g.stroke();
@@ -1009,21 +1012,6 @@ function closeStore(){storeKind=null;setMode('play');requestLock()}
 function upCard(k){const u=UPG[k],lv=S.up[k],c=u.costs[lv],max=c===undefined;
   let nx='';if(k==='blaster')nx=lv?`Damage ${dmg()} base per zap`:'Unlocks the Zap Blaster';if(k==='suit')nx=`Max health ${maxHp()}`;if(k==='boots')nx=`Speed +${lv*15}%`;if(k==='harvest')nx=`Credits ×${hMult().toFixed(2)}`;if(k==='warp')nx=lv<PLANETS.length-1?`Next tier reaches ${PLANETS[lv+1].name}`:'Reaches the whole galaxy';
   return `<div class="up"><h4>${u.name}</h4><div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div><p>${u.desc}</p><div class="nx">${nx}</div><button class="go" data-up="${k}" ${max||S.credits<c?'disabled':''}>${max?'Maxed out':(lv?'Upgrade':'Buy')+' · '+fmt(c)+' cr'}</button></div>`}
-function renderStore(){const isW=storeKind==='wep';
-  $('#stName').textContent=isW?'Zap Shack':'Fur & Plate';$('#stCred').innerHTML='<span class="coin"></span>'+fmt(S.credits);
-  $('#stIntro').textContent=isW?'Buy weapons, then switch between them with the number keys 1 to 5 or by scrolling. Weapon Power makes every weapon hit harder.':'Wear one armour at a time and swap whenever you like. Suit Plating and Moon Boots stack with whatever you wear.';
-  const list=isW?WEAPONS:ARMOURS,owned=isW?S.weps:S.arms,cur=isW?S.wep:S.arm,locked=isW&&S.up.blaster<1;
-  let h=upCard(isW?'blaster':'suit')+(isW?'':upCard('boots'));
-  h+=list.map((it,i)=>{const own=owned.includes(it.id);let btn;
-    if(own&&cur===it.id&&!locked)btn=`<button disabled>${isW?'Equipped':'Wearing'}</button>`;
-    else if(own)btn=locked?`<button disabled>Comes with Weapon Power 1</button>`:`<button class="go" data-eq="${it.id}">${isW?'Equip':'Wear'}</button>`;
-    else btn=`<button class="go" data-buyi="${it.id}" ${S.credits<it.cost||locked?'disabled':''}>${locked?'Buy Weapon Power 1 first':'Buy · '+fmt(it.cost)+' cr'}</button>`;
-    const stat=isW?`${Math.round(dmg()*it.mul)} damage${it.beams>1?' × '+it.beams+' beams':''} · ${(1/it.cd).toFixed(1)} shots/sec${it.lob?' · explodes':''}${it.pierce?' · pierces':''}`:`Health ×${it.hp}${it.red?' · blocks '+Math.round(it.red*100)+'%':''}${it.shield?' · ice shield':''}${it.regen?' · heals 2× faster':''}${it.speed?' · a bit slower':''}`;
-    return `<div class="up"><h4>${it.name}</h4>${isW?`<div class="tag">Key ${i+1}</div>`:''}<p>${it.desc}</p><div class="nx">${stat}</div>${btn}</div>`}).join('');
-  $('#stList').innerHTML=h;
-  document.querySelectorAll('#stList [data-up]').forEach(b=>b.onclick=()=>buy(b.dataset.up));
-  document.querySelectorAll('#stList [data-eq]').forEach(b=>b.onclick=()=>{if(isW)setWeapon(b.dataset.eq);else wearArmour(b.dataset.eq);renderStore();save()});
-  document.querySelectorAll('#stList [data-buyi]').forEach(b=>b.onclick=()=>buyItem(b.dataset.buyi))}
 function wearArmour(id){if(!S.arms.includes(id))return;const f=S.hp/maxHp();S.arm=id;applyArmour();S.hp=Math.max(1,Math.round(f*maxHp()));pl.shield=0;toast('Wearing '+armour().name,'#8cff4a')}
 function buyItem(id){const isW=storeKind==='wep',it=(isW?WEAPONS:ARMOURS).find(x=>x.id===id);if(!it||S.credits<it.cost)return;
   S.credits-=it.cost;(isW?S.weps:S.arms).push(id);SFX.buy();toast('Bought '+it.name,'#8cff4a');if(isW)setWeapon(id,true);else wearArmour(id);advance();renderStore();updRes();save()}
@@ -1121,7 +1109,7 @@ async function joinCoop(code){code=String(code||'').toUpperCase().replace(/[^A-Z
   peer.on('error',e=>{clearTimeout(timer);coopFail(e.type==='peer-unavailable'?'No game found with code '+code+'. Check the code and that your friend is still hosting.':'Co-op stopped ('+(e.type||'network')+').')})}
 function leaveCoop(){const p=coop.peer,c=coop.conn,wasGuest=coop.guest;coop.peer=null;coop.conn=null;coop.host=false;coop.guest=false;coop.rp=null;remoteEarl.visible=false;
   try{c&&c.close&&c.close()}catch(e){}try{p&&p.destroy&&p.destroy()}catch(e){}
-  if(wasGuest&&coop.backup){Object.assign(S,coop.backup);coop.backup=null;if(mode!=='title'){buildWorld(S.planet);updQuest();updRes()}save()}
+  if(wasGuest){applyArmour();coop.rp=null}if(wasGuest&&coop.backup){Object.assign(S,coop.backup);coop.backup=null;if(mode!=='title'){buildWorld(S.planet);updQuest();updRes()}save()}
   coopStatus('Play this world with a friend. Free, no account needed.')}
 function sendInit(){send({t:'init',pi:PI_,pl:S.pl,sb:!!S.sandbox})}
 function onMsg(m){if(!m||!m.t)return;
@@ -1129,7 +1117,7 @@ function onMsg(m){if(!m||!m.t)return;
   case'full':coopFail('That game already has two players.');break;
   case'init':if(coop.host)return;
     if(!coop.guest){coop.backup={pl:S.pl,planet:S.planet,quest:S.quest,qp:S.qp};coop.guest=true;SFX.pick();toast("Joined your friend's world!",'#8cff4a')}
-    coop.hsb=!!m.sb;S.pl=m.pl;buildWorld(m.pi);updQuest();coopStatus("You're in your friend's world. Your credits and gear stay yours.");
+    coop.hsb=!!m.sb;S.pl=m.pl;applyArmour();buildWorld(m.pi);updQuest();coopStatus("You're in your friend's world. Your credits and gear stay yours.");
     if(mode==='paused'||mode==='console'||mode==='store'){conOpen=false;setMode('play');requestLock()}break;
   case'p':gotPlayer(m);break;
   case'w':if(coop.guest)applyWorld(m);break;
@@ -1138,11 +1126,12 @@ function onMsg(m){if(!m||!m.t)return;
   case'bolt':if(coop.guest){const mm=new THREE.Mesh(m.r?rockGeoS:droneGeo.bolt,m.r?kruggRock:droneMat.bolt);mm.position.set(...m.p);mm.scale.setScalar(m.s);world.add(mm);W.bolts.push({m:mm,v:new V3(...m.v),life:5,dmg:0,remote:true,rock:m.r})}break;
   case'hurt':if(coop.guest)hurt(m.n);break;
   case'hit':if(coop.host){const D=W.drones[m.i];if(D&&D.alive)damageDrone(D,m.a,'guest')}break;
-  case'kill':if(coop.guest){S.credits+=m.rew;S.kills++;toast('+'+fmt(m.rew)+' credits');updRes()}break;
+  case'kill':if(coop.guest){S.credits+=m.rew;S.kills++;toast('+'+fmt(m.rew)+' credits');gainLoot(PI_,m.loot||0);jobEvent('kill',PI_);updRes()}break;
+  case'swing':burst(new V3(...m.p),m.c,m.s?50:14,m.s?10:3,.4);break;
   case'banner':if(coop.guest)banner(m.h,m.p);break}}
 function gotPlayer(m){if(!coop.rp){coop.rp={pos:new V3(m.x,m.y,m.z),to:new V3(),eye:new V3(m.x,m.y+1.3,m.z),yaw:m.yaw,walk:0,arm:null};remoteEarl.rotation.y=m.yaw+Math.PI}
   const r=coop.rp;r.to.set(m.x,m.y,m.z);r.yaw=m.yaw;
-  if(r.arm!==m.arm){r.arm=m.arm;const a=ARMOURS.find(x=>x.id===m.arm)||ARMOURS[0];RM.red.color.set(a.col);RM.red.emissive.set(a.emi);RM.red.map=a.hatch?hatchTex:furTex;RM.red.needsUpdate=true}}
+  if(r.arm!==m.arm){r.arm=m.arm;const a=ARMOURS.find(x=>x.id===m.arm)||ARMOURS[0];RM.red.color.set(a.col);RM.red.emissive.set(a.emi);if(coop.host){RM.red.color.offsetHSL(.5,0,0);RM.red.emissive.offsetHSL(.5,0,0)}RM.red.map=a.hatch?hatchTex:furTex;RM.red.needsUpdate=true}}
 function updRemote(dt,t){const r=coop.rp;if(!r||!coopLive()){remoteEarl.visible=false;return}
   const px=r.pos.x,pz=r.pos.z;r.pos.lerp(r.to,1-Math.exp(-12*dt));const sp=Math.hypot(r.pos.x-px,r.pos.z-pz)/Math.max(dt,1e-3);r.eye.set(r.pos.x,r.pos.y+1.3,r.pos.z);
   r.walk+=dt*Math.min(sp,14)*1.3;remoteEarl.visible=true;remoteEarl.position.copy(r.pos);remoteEarl.position.y+=Math.abs(Math.sin(r.walk))*.08*Math.min(1,sp/3);
@@ -1151,11 +1140,11 @@ function coopTarget(d,pp,eye){if(coop.host&&coop.rp&&coopLive()){const dp=d.g.po
 function nearestEye(dp){const e=new V3(pl.pos.x,pl.pos.y+1.3,pl.pos.z);return coop.rp&&coopLive()&&coop.rp.eye.distanceTo(dp)<e.distanceTo(dp)?coop.rp.eye:e}
 function updGuestDrones(dt,t){for(const d of W.drones){if(!d.alive||!d.net)continue;const dp=d.g.position,px=dp.x,pz=dp.z;dp.lerp(d.net.to,1-Math.exp(-10*dt));const sp=Math.hypot(dp.x-px,dp.z-pz)/Math.max(dt,1e-3);d.flash-=dt;
   if(d.walker){d.g.rotation.y+=angW(d.net.ry-d.g.rotation.y)*Math.min(1,dt*10);d.walk+=dt*Math.min(sp,12)*1.1;const U=d.g.userData,sw=Math.sin(d.walk);U.legL.rotation.x=sw*.75;U.legR.rotation.x=-sw*.75;U.tail.rotation.y=Math.sin(t*3+d.ph)*.55;U.armL.rotation.x=-1+sw*.3;U.armR.rotation.x=-1-sw*.3;d.skin.emissiveIntensity=d.flash>0?1.3:.15}
-  else{if(d.aggro)d.g.lookAt(nearestEye(dp));else d.g.rotation.y=d.net.ry;d.eye.material=d.flash>0?droneMat.hit:droneMat.eye}}}
+  else{if(d.aggro)d.g.lookAt(nearestEye(dp));else d.g.rotation.y=d.net.ry;d.eye.material=d.flash>0?droneMat.hit:(d.eyeM||droneMat.eye);if(d.anim)d.anim(d,t,dt)}}}
 function applyWorld(m){if(m.pi!==PI_)return;const own=S.pl[PI_];let ch=false;
   m.d.forEach((a,i)=>{const d=W.drones[i];if(!d)return;if(!d.net)d.net={to:new V3(a[0],a[1],a[2]),ry:a[3]};d.net.to.set(a[0],a[1],a[2]);d.net.ry=a[3];d.hp=a[5];d.aggro=!!a[6];
     if(a[4]&&!d.alive){d.alive=true;d.g.visible=true;d.g.position.copy(d.net.to)}
-    else if(!a[4]&&d.alive){d.alive=false;d.g.visible=false;SFX.boom();burst(ctr(d),d.walker?0x3a5ae0:0xff6a3a,d.boss?200:50,d.boss?30:12,1.2)}});
+    else if(!a[4]&&d.alive){d.alive=false;d.g.visible=false;SFX.boom();burst(ctr(d),T.mobCol||0xff6a3a,d.boss?200:50,d.boss?30:12,1.2)}});
   m.b.forEach((p,i)=>{const b=W.beacons.find(x=>x.i===i);if(b)b.prog=p});
   const o=m.o;o.b.forEach((v,i)=>{if(v&&!own.b[i]){own.b[i]=true;ch=true;const b=W.beacons.find(x=>x.i===i);if(b){setBeaconOwned(b);SFX.cap();burst(b.orb.getWorldPosition(new V3()),0x8cff4a,120,14,1.4)}banner('Beacon captured',own.b.filter(Boolean).length+' of '+T.beacons+' on '+T.name)}});
   if(own.d!==o.d||own.boss!==o.boss){own.d=o.d;own.boss=o.boss;ch=true}
@@ -1171,13 +1160,189 @@ $('#bHost').onclick=hostCoop;$('#bJoin').onclick=()=>joinCoop($('#joinCode').val
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
 
+/* ---------------- world mobs ---------------- */
+function makeWalker(kind,hx,hz,boss){
+  const col=T.mobCol,g=new THREE.Group(),U={};let skin,cy,r,bodyY,o;
+  const grp=(x,y,z,par=g)=>{const q=new THREE.Group();q.position.set(x,y,z);par.add(q);return q};
+  if(kind==='scuttler'){
+    skin=M(0xd08a3a,{roughness:.55,emissive:col,emissiveIntensity:.15});const dark=M(0x5a3412,{roughness:.6});
+    const B=grp(0,.95,0);U.body=B;mesh(sph(.9,20,14),skin,0,0,0,B).scale.set(1.35,.55,1.05);
+    for(let i=0;i<5;i++)mesh(cone(.12,.35,5),dark,(i-2)*.38,.42,-.1,B);
+    const H=grp(0,1.1,.75);U.head=H;for(const s of[-1,1]){mesh(cyl(.04,.05,.5,6),dark,s*.22,.25,0,H);mesh(sph(.11,10,8),M(0x111111,{roughness:.2}),s*.22,.52,0,H);mesh(sph(.04,6,5),G(0xffe45a,2),s*.22,.55,.09,H)}
+    for(const s of[-1,1]){const A=grp(s*.95,1.0,.55);U[s<0?'armL':'armR']=A;mesh(cyl(.1,.08,.6,7),skin,0,0,.3,A).rotation.x=Math.PI/2;const C=grp(0,0,.65,A);const up=mesh(cone(.22,.6,6),skin,0,.08,.25,C);up.rotation.x=Math.PI/2;up.scale.set(1,1,.6);mesh(cone(.16,.45,6),dark,0,-.12,.2,C).rotation.x=Math.PI/2}
+    for(const s of[-1,1]){const L=grp(s*.8,.95,0);U[s<0?'legL':'legR']=L;for(let k=0;k<3;k++){const lg=mesh(cyl(.06,.035,1.2,5),dark,s*.45,-.45,(k-1)*.4,L);lg.rotation.z=s*.9}}
+    U.tail=grp(0,.9,-.9);mesh(cone(.25,.4,5),dark,0,0,0,U.tail).rotation.x=-Math.PI/2;
+    cy=.95;r=1.15;bodyY=.95;o={spd:10.5,reach:2.4,armBase:0};
+  }else if(kind==='yetling'){
+    skin=M(0x9fb2cc,{map:furTex,roughness:1});const face=M(0x6a8ac0,{roughness:.6}),horn=M(0xd8d0b8,{roughness:.5});
+    const B=grp(0,1.55,0);U.body=B;mesh(sph(.85,18,14),skin,0,0,0,B).scale.set(1,1.1,.9);
+    const H=grp(0,2.4,.12);U.head=H;mesh(sph(.52,16,12),skin,0,0,0,H);mesh(sph(.36,14,10),face,0,-.04,.3,H).scale.set(1,.85,.5);
+    for(const s of[-1,1]){mesh(sph(.07,8,6),G(0x9adfff,1.6),s*.13,.04,.46,H);mesh(cone(.1,.5,6),horn,s*.38,.38,0,H).rotation.z=-s*.7}
+    for(const k of[-1,1])mesh(cone(.04,.1,4),M(0xffffff),k*.08,-.2,.46,H).rotation.x=Math.PI;
+    for(const s of[-1,1]){const A=grp(s*.82,2.0,.05);U[s<0?'armL':'armR']=A;mesh(cyl(.17,.14,1.1,8),skin,0,-.55,0,A);mesh(sph(.22,10,8),face,0,-1.15,.05,A)}
+    for(const s of[-1,1]){const L=grp(s*.36,.95,0);U[s<0?'legL':'legR']=L;mesh(cyl(.2,.18,.7,8),skin,0,-.35,0,L);mesh(sph(.22,10,8),face,0,-.75,.1,L).scale.set(1,.5,1.4)}
+    U.tail=grp(0,1.2,-.8);mesh(sph(.18,8,6),skin,0,0,0,U.tail);
+    cy=1.6;r=1.15;bodyY=1.55;o={spd:8.5,reach:2.8,armBase:-.35};
+  }else{
+    skin=new THREE.MeshStandardMaterial({color:0x6adf3a,roughness:.12,transparent:true,opacity:.85,emissive:0x2a8a10,emissiveIntensity:.25});
+    const B=grp(0,1,0);U.body=B;mesh(sph(1,22,16),skin,0,0,0,B).scale.set(1.1,.9,1.1);mesh(sph(.45,12,10),M(0x2a5a1a,{roughness:.8}),.15,-.1,-.1,B);
+    const H=grp(0,1.3,.95);U.head=H;for(const s of[-1,1]){mesh(sph(.22,12,10),M(0xffffff,{roughness:.3}),s*.3,0,0,H);mesh(sph(.1,8,6),M(0x111111),s*.3,.02,.18,H)}
+    mesh(tor(.18,.04,6,12,Math.PI),M(0x1a3a10),0,-.3,.05,H).rotation.z=Math.PI;
+    for(const s of[-1,1]){const A=grp(s*1.0,.9,.1);U[s<0?'armL':'armR']=A;mesh(sph(.28,10,8),skin,0,0,.1,A)}
+    U.legL=grp(-.4,.2,0);U.legR=grp(.4,.2,0);U.tail=grp(0,.6,-.9);
+    cy=1;r=1.2;bodyY=1;o={spd:7,reach:2.6,armBase:0,hop:1,bsx:1,bsy:1};
+  }
+  if(boss){const crown=M(0xe8c050,{metalness:.85,roughness:.25,emissive:0x5a4010,emissiveIntensity:.4});mesh(cyl(.3,.27,.18,10),crown,0,.55,0,U.head);for(let i=0;i<5;i++){const a=i/5*TAU;mesh(cone(.07,.24,4),crown,Math.cos(a)*.27,.72,Math.sin(a)*.27,U.head)}}
+  const s=boss?3.6:1;g.scale.setScalar(s);world.add(g);g.position.set(hx,height(hx,hz),hz);g.userData=U;g.traverse(m=>{if(m.isMesh)m.castShadow=true});
+  const hp=boss?T.bossHp:Math.round(20*Math.pow(1.62,T.tier));
+  return Object.assign({g,eye:U.head,skin,home:new V3(hx,0,hz),vel:new V3(),hp,max:hp,alive:true,aggro:false,provoked:false,cd:1,rcd:2,ph:rand()*TAU,walk:0,swing:0,respawn:0,boss,walker:true,cy:cy*s,r:r*s,flash:0,bodyY},o,{reach:o.reach*(boss?2.6:1)});
+}
+const wingTexC={};
+function wingTex(kind){if(wingTexC[kind])return wingTexC[kind];const t=canTex(128,128,(c,w,h)=>{c.clearRect(0,0,w,h);const gr=c.createRadialGradient(16,64,4,40,64,112);
+  if(kind==='moth'){gr.addColorStop(0,'#fff0fb');gr.addColorStop(.5,'#ff7ad8');gr.addColorStop(1,'#6a2aa0')}else{gr.addColorStop(0,'#ffb040');gr.addColorStop(.6,'#8a1a0a');gr.addColorStop(1,'#2a0505')}
+  c.fillStyle=gr;c.beginPath();c.moveTo(0,64);c.bezierCurveTo(30,0,120,0,124,40);c.bezierCurveTo(128,80,80,128,0,70);c.fill();
+  if(kind==='moth'){c.fillStyle='#2a0a3a';c.beginPath();c.arc(78,50,14,0,TAU);c.fill();c.fillStyle='#ffe0ff';c.beginPath();c.arc(78,50,6,0,TAU);c.fill()}});wingTexC[kind]=t;return t}
+function makeFlyer(kind,hx,hz,boss){const g=new THREE.Group();let eye,eyeM,r,anim;const P={w:[],t:[]};
+  const wing=(tex,x,z,len,wd,sc,emi)=>{const wm=new THREE.MeshStandardMaterial({map:tex,transparent:true,side:THREE.DoubleSide,alphaTest:.3,roughness:.6,emissive:emi||0,emissiveMap:emi?tex:null,emissiveIntensity:.4});
+    for(const s of[-1,1]){const piv=new THREE.Group();piv.position.set(s*x,.1,z);g.add(piv);const w=new THREE.Mesh(new THREE.PlaneGeometry(len,wd),wm);w.rotation.x=-Math.PI/2;w.position.set(s*len/2,0,0);w.scale.set(s<0?-sc:sc,sc,1);piv.add(w);P.w.push({piv,s})}};
+  if(kind==='moth'){const fuzz=M(0xd890e8,{map:furTex,roughness:.9,emissive:0x8a2aa0,emissiveIntensity:.3});
+    mesh(sph(.55,16,12),fuzz,0,0,-.2,g).scale.set(.8,.8,1.5);mesh(sph(.42,14,10),fuzz,0,.05,.55,g);
+    eyeM=G(0xff9af0,2.6);eye=mesh(sph(.2,12,10),eyeM,0,.1,.85,g);
+    for(const s of[-1,1]){mesh(sph(.16,10,8),M(0x111111,{roughness:.1}),s*.25,.15,.75,g);const an=mesh(cyl(.02,.02,.7,4),fuzz,s*.15,.55,.8,g);an.rotation.set(.5,0,-s*.4);mesh(sph(.06,6,5),eyeM,s*.32,.85,1.05,g)}
+    wing(wingTex('moth'),.2,.05,1.9,1.5,1,0xff6ad8);wing(wingTex('moth'),.2,-.5,1.9,1.5,.75,0xff6ad8);
+    anim=(d,t)=>{const f=Math.sin(t*14+d.ph)*.7;for(const w of P.w)w.piv.rotation.z=w.s*f};r=1.3}
+  else if(kind==='imp'){const rock=M(0x2a1a18,{roughness:.9,flatShading:true});
+    mesh(sph(.55,16,12),G(0xff6a1a,1.3),0,0,0,g);for(let i=0;i<11;i++){const p=new V3(rand()-.5,rand()*.6-.5,rand()-.7).normalize().multiplyScalar(.55);mesh(new THREE.IcosahedronGeometry(.28,0),rock,p.x,p.y,p.z,g)}
+    eyeM=G(0xffe45a,3);eye=mesh(sph(.12,8,6),eyeM,-.18,.12,.58,g);mesh(sph(.12,8,6),eyeM,.18,.12,.58,g);
+    for(const s of[-1,1])mesh(cone(.12,.55,6),rock,s*.32,.62,.1,g).rotation.z=-s*.5;
+    wing(wingTex('imp'),.45,-.1,1.4,1.1,1);
+    anim=(d,t,dt)=>{const f=Math.sin(t*10+d.ph)*.6;for(const w of P.w)w.piv.rotation.z=w.s*f;if(rand()<dt*10)burst(d.g.position.clone().add(new V3(0,-.4*d.g.scale.x,0)),0xff7a2a,1,1.5,.6,.5)};r=1.15}
+  else{const dm=new THREE.MeshStandardMaterial({color:0x2affea,transparent:true,opacity:.55,emissive:0x1affd0,emissiveIntensity:.9,roughness:.1,side:THREE.DoubleSide});
+    const dome=mesh(new THREE.SphereGeometry(.85,20,12,0,TAU,0,Math.PI/2),dm,0,0,0,g);
+    eyeM=G(0xffffff,3);eye=mesh(sph(.25,12,10),eyeM,0,.25,.1,g);
+    const tm=G(0x3affea,1.6);for(let i=0;i<6;i++){const a=i/6*TAU;const piv=new THREE.Group();piv.position.set(Math.cos(a)*.55,0,Math.sin(a)*.55);g.add(piv);mesh(cyl(.05,.015,1.6,5),tm,0,-.8,0,piv);P.t.push({piv,a})}
+    anim=(d,t)=>{for(const q of P.t){q.piv.rotation.x=Math.sin(t*3+q.a+d.ph)*.35;q.piv.rotation.z=Math.cos(t*2.6+q.a)*.3}dome.scale.y=1+Math.sin(t*4+d.ph)*.08};r=1.25}
+  if(boss){const crown=M(0xe8c050,{metalness:.85,roughness:.25,emissive:0x5a4010,emissiveIntensity:.4});mesh(cyl(.3,.27,.16,10),crown,0,.8,.2,g);for(let i=0;i<5;i++){const a=i/5*TAU;mesh(cone(.07,.24,4),crown,Math.cos(a)*.27,.98,.2+Math.sin(a)*.27,g)}}
+  const s=boss?4:1;g.scale.setScalar(s);world.add(g);g.position.set(hx,height(hx,hz)+(boss?14:5),hz);g.traverse(m=>{if(m.isMesh)m.castShadow=true});
+  const hp=boss?T.bossHp:Math.round(20*Math.pow(1.62,T.tier));
+  return{g,eye,eyeM,anim,home:new V3(hx,0,hz),vel:new V3(),hp,max:hp,alive:true,aggro:false,provoked:false,cd:1+rand()*2,ph:rand()*TAU,respawn:0,boss,r:boss?4.2:r,flash:0}}
+function buildArena(){const pd=pads.find(p=>p.z===-110);if(!pd)return;const g=new THREE.Group();g.position.set(0,pd.h,-110);world.add(g);const st=M(0x55555f,{roughness:.9,flatShading:true}),glow=G(T.mobCol,2.4);
+  for(let i=0;i<10;i++){const a=i/10*TAU,h=5+((i*7)%3)*1.5;const s=mesh(new THREE.CylinderGeometry(.9,1.3,h,6),st,Math.cos(a)*20,h/2,Math.sin(a)*20,g);s.rotation.y=a;mesh(new THREE.OctahedronGeometry(.6,0),glow,Math.cos(a)*20,h+.9,Math.sin(a)*20,g)}
+  const ring=new THREE.Mesh(new THREE.RingGeometry(17,17.6,64),new THREE.MeshBasicMaterial({color:T.mobCol,transparent:true,opacity:.4,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.08;g.add(ring)}
+
+/* ---------------- loot + jobs ---------------- */
+const lootGeo=new THREE.OctahedronGeometry(.32,0);
+function spawnLoot(p,n){const mat=G(T.mobCol||0xffd070,2);for(let k=0;k<n;k++){const a=rand()*TAU,rr=n>1?1.5+rand()*4:0;const x=p.x+Math.cos(a)*rr,z=p.z+Math.sin(a)*rr,y=height(x,z)+.7;const m=new THREE.Mesh(lootGeo,mat);m.position.set(x,y,z);world.add(m);W.loot.push({m,pi:PI_,t:90,base:y})}}
+function updLoot(dt,t){const pp=pl.pos;for(let i=W.loot.length-1;i>=0;i--){const L=W.loot[i],mp=L.m.position;L.t-=dt;L.m.rotation.y+=dt*2.5;const d=Math.hypot(mp.x-pp.x,mp.z-pp.z);
+  if(d<6&&Math.abs(mp.y-pp.y)<5){const k=Math.min(1,dt*6);mp.x+=(pp.x-mp.x)*k;mp.z+=(pp.z-mp.z)*k;mp.y+=(pp.y+.9-mp.y)*k}else mp.y=L.base+Math.sin(t*3+i)*.15;
+  if(d<1.2||L.t<=0){if(d<1.2)gainLoot(L.pi,1);world.remove(L.m);W.loot.splice(i,1)}}}
+function gainLoot(pi,n){if(!n||!PLANETS[pi].loot)return;S.loot[pi]=(S.loot[pi]||0)+n;SFX.pick();toast('+'+n+' '+PLANETS[pi].loot,'#ffd070');
+  if(!S.lootTip){S.lootTip=1;setTimeout(()=>transmit("Ooh, "+PLANETS[pi].loot+"! Sell loot at the Trading Post back on Zorblax, or take a job from its board for a bigger payout. That's how real empires get paid."),700)}}
+function newJob(){const ps=[];S.pl.forEach((p,i)=>{if(i>0&&p.v&&PLANETS[i].loot)ps.push(i)});const r=rand(),pick=()=>ps[Math.floor(rand()*ps.length)];
+  if(!ps.length||r<.25){const i=ps.length&&rand()<.6?pick():0,n=8+Math.floor(rand()*8);return{type:'gather',p:i,n,have:0,rew:Math.round(n*PLANETS[i].cval*2.2)}}
+  const i=pick();if(r<.65){const n=3+Math.floor(rand()*6);return{type:'deliver',p:i,n,have:0,rew:Math.round(n*lootVal(i)*1.8)}}
+  const n=5+Math.floor(rand()*8);return{type:'hunt',p:i,n,have:0,rew:Math.round(n*lootVal(i)*1.4)}}
+function ensureJobs(){while(S.jobs.length<3)S.jobs.push(newJob())}
+const jobText=j=>j.type==='gather'?`Gather ${j.n} crystals on ${PLANETS[j.p].name}`:j.type==='deliver'?`Deliver ${j.n} ${PLANETS[j.p].loot}`:`Zap ${j.n} ${PLANETS[j.p].mobPlural} on ${PLANETS[j.p].name}`;
+const jobHave=j=>j.type==='deliver'?Math.min(j.n,S.loot[j.p]||0):j.have;
+const jobDone=j=>jobHave(j)>=j.n;
+function jobEvent(type,pi){for(const j of S.jobs){if(j.p===pi&&j.have<j.n&&((type==='kill'&&j.type==='hunt')||(type==='crystal'&&j.type==='gather'))){j.have++;if(j.have===j.n)toast('Job done! Claim it at the Trading Post','#ffd070')}}}
+
+/* ---------------- melee weapons (first person) ---------------- */
+const meleeG=new THREE.Group();meleeG.position.set(0,-.02,-.26);fpArm.add(meleeG);const MEL={};
+{const stripe=canTex(64,256,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.fillStyle='#e0202a';for(let y=-64;y<h;y+=44){c.beginPath();c.moveTo(0,y);c.lineTo(w,y+32);c.lineTo(w,y+54);c.lineTo(0,y+22);c.fill()}});
+ const cm=M(0xffffff,{map:stripe,roughness:.35,emissive:0x401010,emissiveIntensity:.2});
+ let g=new THREE.Group();meleeG.add(g);mesh(cyl(.035,.035,.7,12),cm,0,.3,0,g);mesh(new THREE.TorusGeometry(.1,.035,8,16,Math.PI),cm,-.1,.65,0,g);g.rotation.x=-.7;MEL.cane=g;
+ g=new THREE.Group();meleeG.add(g);mesh(cyl(.03,.03,.22,8),M(0x2a2d38,{metalness:.6,roughness:.4}),0,0,0,g);mesh(new THREE.BoxGeometry(.2,.035,.06),EM.gold,0,.12,0,g);mesh(new THREE.BoxGeometry(.055,.8,.014),G(0x8cff4a,2.8),0,.53,0,g);g.rotation.x=-.7;MEL.sword=g;
+ g=new THREE.Group();meleeG.add(g);mesh(cyl(.025,.03,.7,8),M(0x6a4428,{roughness:.8}),0,.3,0,g);mesh(new THREE.BoxGeometry(.34,.2,.2),M(0x8a96b0,{metalness:.85,roughness:.25}),0,.68,0,g);mesh(new THREE.BoxGeometry(.36,.05,.22),G(0x7ab8ff,2.4),0,.68,0,g);g.rotation.x=-.7;MEL.hammer=g;
+ meleeG.traverse(o=>{if(o.isMesh)o.castShadow=false})}
+function syncGunVis(){const w=weapon(),has=S.up.blaster>0;gun.visible=has&&!w.melee;for(const k in MEL)MEL[k].visible=has&&w.id===k}
+function melee(w,amt,aim){pl.swingT=.3;pl.recoil=0;noise(.12,.12,w.slam?600:2200);tone(w.slam?140:420,w.slam?60:180,.15,'triangle',.08);
+  const mo=new V3(pl.pos.x,pl.pos.y+1.2,pl.pos.z),fl=new V3(aim.x,0,aim.z);if(fl.lengthSq()<1e-4)fl.set(-Math.sin(pl.yaw),0,-Math.cos(pl.yaw));fl.normalize();let any=false;
+  const inArc=(c,r)=>{const to=c.clone().sub(mo);const dist=to.length()-r;if(dist>w.reach)return false;const h=new V3(to.x,0,to.z);return dist<.6||h.lengthSq()<.01||h.normalize().angleTo(fl)<=w.arc/2};
+  for(const dr of W.drones)if(dr.alive&&inArc(ctr(dr),dr.r)){damageDrone(dr,amt);any=true}
+  for(const x of W.targets)if(x.up&&inArc(x.c,x.r))hitTarget(x);
+  const fx=mo.clone().addScaledVector(fl,w.reach*.6);
+  if(w.slam){burst(new V3(pl.pos.x,pl.pos.y+.3,pl.pos.z),w.color,70,w.reach*2.4,.6);noise(.4,.25,400)}
+  else for(let k=-2;k<=2;k++){const d2=fl.clone().applyAxisAngle(new V3(0,1,0),k*w.arc/5);burst(mo.clone().addScaledVector(d2,w.reach*.7),w.color,4,2,.3)}
+  if(any){hitMark();tone(200,90,.08,'square',.08)}
+  if(coop.conn)send({t:'swing',p:fx.toArray(),c:w.color,s:w.slam?1:0})}
+
+/* ---------------- shop buildings ---------------- */
+const plankTex=canTex(256,256,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);for(let x=0;x<w;x+=32){c.fillStyle=`rgba(0,0,0,${.04+rand()*.1})`;c.fillRect(x,0,32,h);c.fillStyle='rgba(0,0,0,.35)';c.fillRect(x,0,2,h);for(let k=0;k<3;k++){c.fillStyle='rgba(0,0,0,.12)';c.fillRect(x+6+rand()*20,rand()*h,2,30+rand()*60)}}});plankTex.wrapS=plankTex.wrapT=THREE.RepeatWrapping;
+const STORE_LABEL={wep:'the Zap Shack',arm:'Fur & Plate',trade:'the Trading Post'};
+function makeStore(kind,p){
+  const C={wep:{sign:'ZAP SHACK',neon:'#8cff4a',nc:0x8cff4a,wall:0x3a5a8a,awn:0xd8222a,kp:[0x40b0ff,0x1a5a90]},arm:{sign:'FUR & PLATE',neon:'#ff8ad0',nc:0xff8ad0,wall:0x8a3a5e,awn:0x2a8a4a,kp:[0xffa040,0x8a4a10]},trade:{sign:'TRADING POST',neon:'#ffc840',nc:0xffc840,wall:0x7a5232,awn:0x2a4ab0,kp:[0xc08aff,0x5a2aa0]}}[kind];
+  const g=new THREE.Group();g.position.set(p.x,p.h,p.z);g.rotation.y=Math.atan2(-p.x,-p.z);world.add(g);
+  const tex=plankTex.clone();tex.needsUpdate=true;tex.repeat.set(2,1);
+  const wall=M(C.wall,{map:tex,roughness:.8}),wood=M(0x6a4428,{map:plankTex,roughness:.85}),stone=M(0x6a6e7a,{roughness:.95,flatShading:true}),roof=M(0xb81e26,{roughness:.5,emissive:0x501010,emissiveIntensity:.3}),snow=M(0xeef2ff,{roughness:.9,emissive:0x8090b0,emissiveIntensity:.2}),white=M(0xf4ece0,{roughness:.8}),awn=M(C.awn,{roughness:.6}),iron=M(0x2a2d38,{metalness:.6,roughness:.4});
+  mesh(new THREE.BoxGeometry(9.2,.5,7.2),stone,0,.25,0,g);
+  mesh(new THREE.BoxGeometry(8,4.2,6),wall,0,2.6,0,g);
+  for(const x of[-4,4])for(const z of[-3,3])mesh(new THREE.BoxGeometry(.4,4.4,.4),wood,x,2.7,z,g);
+  mesh(new THREE.BoxGeometry(8.4,.3,6.4),wood,0,4.75,0,g);
+  const rf=mesh(new THREE.ConeGeometry(6.6,2.8,4),roof,0,6.3,0,g);rf.rotation.y=Math.PI/4;rf.scale.set(1,1,.8);
+  const sn=mesh(new THREE.ConeGeometry(3.2,1.4,4),snow,0,7.1,0,g);sn.rotation.y=Math.PI/4;sn.scale.set(1,1,.8);
+  mesh(new THREE.BoxGeometry(.9,2.4,.9),stone,2.4,6.6,-1.2,g);const chim=mesh(new THREE.BoxGeometry(.7,.1,.7),G(0xff8a3a,2),2.4,7.85,-1.2,g);
+  const glass=G(0xffc87a,.9);for(const x of[-2.4,2.4]){mesh(new THREE.BoxGeometry(2,1.5,.08),glass,x,2.9,3.02,g);mesh(new THREE.BoxGeometry(2.2,.12,.16),wood,x,3.7,3.06,g);mesh(new THREE.BoxGeometry(2.2,.12,.16),wood,x,2.1,3.06,g);mesh(new THREE.BoxGeometry(.1,1.6,.16),wood,x,2.9,3.07,g);mesh(new THREE.BoxGeometry(2.1,.08,.14),wood,x,2.9,3.07,g)}
+  mesh(new THREE.BoxGeometry(1.3,2.5,.1),M(0x4a2a18,{map:plankTex,roughness:.8}),0,1.75,3.04,g);mesh(sph(.08,8,6),EM.gold,.45,1.7,3.12,g);
+  mesh(new THREE.BoxGeometry(9,.25,3),wood,0,.6,4.5,g);
+  mesh(new THREE.BoxGeometry(3,1.1,.9),wood,-2.7,1.25,5.3,g);mesh(new THREE.BoxGeometry(3.2,.12,1.05),white,-2.7,1.85,5.3,g);
+  for(let i=0;i<10;i++){const a=mesh(new THREE.BoxGeometry(.88,.08,2.3),i%2?white:awn,-3.96+i*.88,4.1,4.15,g);a.rotation.x=.32}
+  for(let i=0;i<10;i++)mesh(new THREE.SphereGeometry(.44,10,6,0,TAU,Math.PI/2,Math.PI/2),i%2?white:awn,-3.96+i*.88,3.72,5.25,g);
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.2),new THREE.MeshBasicMaterial({map:signTex(C.sign,C.neon)}));sg.position.set(0,5.25,3.25);g.add(sg);
+  for(let i=0;i<16;i++)mesh(sph(.1,8,6),G([0xff2a2a,0x40ff40,0xffc040,0x60a0ff][i%4],2.4),-4.1+i*8.2/15,5.95,3.3,g).castShadow=false;
+  for(const x of[-4.6,4.6]){mesh(cyl(.08,.1,2.8,6),iron,x,2,5.8,g);mesh(new THREE.BoxGeometry(.42,.52,.42),G(C.nc,2),x,3.5,5.8,g);mesh(cone(.34,.3,4),iron,x,3.92,5.8,g).rotation.y=Math.PI/4}
+  const kp=new THREE.Group();kp.position.set(-2.7,2.5,4.8);g.add(kp);mesh(sph(.6,20,14),M(C.kp[0],{emissive:C.kp[1],emissiveIntensity:.5,roughness:.35}),0,0,0,kp).scale.set(1,.9,1);mesh(sph(.24,14,10),M(0xffffff,{roughness:.2}),0,.15,.45,kp);mesh(sph(.12,10,8),EM.black,0,.15,.62,kp);
+  if(kind==='wep')mesh(cyl(.45,.5,.35,14),M(0x3a4a2a),0,.62,0,kp);else if(kind==='arm')mesh(tor(.18,.06,6,12),M(0xff6ab0,{emissive:0xff3a90,emissiveIntensity:.5}),.35,.55,0,kp);else{mesh(cyl(.55,.55,.06,16),M(0x6a4428),0,.52,0,kp);mesh(cyl(.3,.32,.4,14),M(0x6a4428),0,.74,0,kp)}
+  const prop=new THREE.Group();prop.position.set(2.6,.72,5.1);g.add(prop);
+  if(kind==='wep'){mesh(new THREE.BoxGeometry(2.4,1.8,.15),wood,0,.9,-.3,prop);[0x8cff4a,0x40d8ff,0xffc840].forEach((c,i)=>{mesh(cyl(.09,.11,1.1,10),M(0x9aa2b4,{metalness:.8,roughness:.3}),-.7+i*.7,.9,-.15,prop);mesh(sph(.12,8,6),G(c,2.2),-.7+i*.7,1.5,-.15,prop)})}
+  else if(kind==='arm'){mesh(cyl(.06,.06,1.2,6),wood,0,.6,0,prop);mesh(lathe([[0,0],[.42,0],[.48,.3],[.44,.7],[.3,.9],[0,.95]],20),M(0x7a90ff,{map:hatchTex,emissive:0x2a4ad8,emissiveIntensity:.3}),0,1.1,0,prop);mesh(sph(.22,12,10),M(0xe8e0d0),0,2.2,0,prop);const sh=mesh(cyl(.6,.6,.12,20),M(0xc0c8d8,{metalness:.85,roughness:.25}),1.3,1,-.2,prop);sh.rotation.x=Math.PI/2;mesh(cyl(.3,.3,.14,5),M(0xd8222a),1.3,1,-.13,prop).rotation.x=Math.PI/2}
+  else{for(const[x,y,z,s]of[[-.6,.4,0,.8],[.35,.4,.1,.8],[-.15,1.2,0,.7]])mesh(new THREE.BoxGeometry(s,s,s),wood,x,y,z,prop);mesh(cyl(.4,.45,1,12),M(0x8a5a30,{map:plankTex}),1.3,.5,.1,prop);for(const y of[.2,.8])mesh(tor(.43,.03,6,16),iron,1.3,y,.1,prop).rotation.x=Math.PI/2;for(let i=0;i<5;i++)mesh(cyl(.18,.18,.05,14),EM.gold,-.15+i*.03,1.58+i*.05,0,prop)}
+  const disp=new THREE.Group();disp.position.set(0,9.6,0);g.add(disp);
+  if(kind==='wep'){const st=M(0xb8c0d0,{metalness:.85,roughness:.25});mesh(cyl(.45,.55,3.4,16),st,0,0,0,disp).rotation.z=Math.PI/2;mesh(sph(.7,16,12),M(0xd8222a,{metalness:.5,roughness:.3}),1.6,0,0,disp);for(let i=0;i<3;i++)mesh(tor(.62,.12,8,24),G(0x8cff4a,1.8),-.3-i*.55,0,0,disp).rotation.y=Math.PI/2;mesh(sph(.32,12,10),G(0xb8ff80,2.4),-1.8,0,0,disp)}
+  else if(kind==='arm'){mesh(cyl(1.5,1.5,.3,28),M(0xc0c8d8,{metalness:.85,roughness:.25}),0,0,0,disp).rotation.x=Math.PI/2;mesh(cyl(.8,.8,.34,5),M(0xd8222a,{emissive:0x801020,emissiveIntensity:.5}),0,0,0,disp).rotation.x=Math.PI/2;mesh(sph(.3,12,10),G(0xff8ad0,2.2),0,0,.25,disp)}
+  else{mesh(cyl(1.5,1.5,.3,32),EM.gold,0,0,0,disp).rotation.x=Math.PI/2;mesh(new THREE.OctahedronGeometry(.6,0),G(0xc08aff,2.4),0,0,.3,disp);mesh(new THREE.OctahedronGeometry(.6,0),G(0xc08aff,2.4),0,0,-.3,disp)}
+  const front=new V3(p.x,p.h,p.z).add(new V3(Math.sin(g.rotation.y),0,Math.cos(g.rotation.y)).multiplyScalar(6.6));
+  return{g,kind,disp,front,x:p.x,z:p.z,chim}}
+
+/* ---------------- store window ---------------- */
+const ICON={ranged:'<svg viewBox="0 0 24 24"><path d="M2 9h13l3-2h4v7h-4l-3-2H10v5H6v-5H2z" fill="currentColor"/></svg>',melee:'<svg viewBox="0 0 24 24"><path d="M15 2h7v7l-9 9-2.5-.5L8 20l1 1-2 2-4-4 2-2 1 1 2.5-2.5L8 13z" fill="currentColor"/></svg>',armour:'<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></svg>',up:'<svg viewBox="0 0 24 24"><path d="M12 3l8 9h-5v9H9v-9H4z" fill="currentColor"/></svg>',loot:'<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 13L5 9z" fill="currentColor"/></svg>',job:'<svg viewBox="0 0 24 24"><path d="M8 2h8v3h3v17H5V5h3zm2 2v2h4V4zM8 11h8v2H8zm0 4h6v2H8z" fill="currentColor"/></svg>'};
+const hexC=c=>'#'+new THREE.Color(c).getHexString();
+const KEEP={wep:{name:'Zap Shack',who:'Zib',col:'#40b0ff',hi:"Zib here! Everything I sell zaps, bonks or goes boom. Blasters reach far, melee hits hard up close."},arm:{name:'Fur & Plate',who:'Madame Plush',col:'#ffa040',hi:"Darling, you can't conquer a galaxy in a dull suit. Try something on."},trade:{name:'Trading Post',who:'Old Gloop',col:'#c08aff',hi:"Got loot? I'll buy it. Want proper money? Take a job off my board."}};
+const secH=t=>`<h3 class="sec">${t}</h3>`;
+const cardH=(icon,col,title,tag,desc,stat,btn,pips='')=>`<div class="up"><div class="uh"><span class="ic" style="--c:${col}">${ICON[icon]}</span><div><h4>${title}</h4>${tag?`<div class="tag">${tag}</div>`:''}</div></div>${pips}<p>${desc}</p>${stat?`<div class="nx">${stat}</div>`:''}${btn}</div>`;
+function upCardH(k){const u=UPG[k],lv=S.up[k],c=u.costs[lv],max=c===undefined;
+  let nx='';if(k==='blaster')nx=lv?`Base damage ${dmg()}`:'Unlocks the Zap Blaster';if(k==='suit')nx=`Max health ${maxHp()}`;if(k==='boots')nx=`Speed +${lv*15}%`;
+  return cardH('up','#8cff4a',u.name,'Level '+lv+' of '+u.costs.length,u.desc,nx,`<button class="go" data-up="${k}" ${max||S.credits<c?'disabled':''}>${max?'Maxed out':(lv?'Upgrade':'Buy')+' · '+fmt(c)+' cr'}</button>`,`<div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div>`)}
+function renderStore(){const k=storeKind,KP=KEEP[k];$('#stName').textContent=KP.name;$('#stCred').innerHTML='<span class="coin"></span>'+fmt(S.credits);$('#store').style.setProperty('--acc',KP.col);
+  $('#stIntro').innerHTML=`<span class="kp" style="--c:${KP.col}"></span><span><b>${KP.who}:</b> ${KP.hi}</span>`;let h='';
+  if(k==='wep'){const locked=S.up.blaster<1;
+    const item=it=>{const own=S.weps.includes(it.id),i=WEAPONS.indexOf(it)+1;let btn;
+      if(own&&S.wep===it.id&&!locked)btn='<button disabled>Equipped</button>';else if(own)btn=locked?'<button disabled>Comes with Weapon Power 1</button>':`<button class="go" data-eq="${it.id}">Equip</button>`;
+      else btn=`<button class="go" data-buyi="${it.id}" ${S.credits<it.cost||locked?'disabled':''}>${locked?'Buy Weapon Power 1 first':'Buy · '+fmt(it.cost)+' cr'}</button>`;
+      const stat=`${Math.round(dmg()*it.mul)} damage${it.beams>1?' × '+it.beams:''} · ${(1/it.cd).toFixed(1)}/sec · ${it.melee?it.reach+'m reach':it.lob?'lobbed, explodes':'range '+it.range+'m'}${it.pierce?' · pierces':''}`;
+      return cardH(it.melee?'melee':'ranged',hexC(it.color),it.name,'Key '+i,it.desc,stat,btn)};
+    h=secH('Upgrades')+upCardH('blaster')+secH('Ranged')+WEAPONS.filter(w=>!w.melee).map(item).join('')+secH('Melee')+WEAPONS.filter(w=>w.melee).map(item).join('')}
+  else if(k==='arm'){h=secH('Upgrades')+upCardH('suit')+upCardH('boots')+secH('Armour · wear one at a time')+ARMOURS.map(it=>{const own=S.arms.includes(it.id);
+      const btn=own&&S.arm===it.id?'<button disabled>Wearing</button>':own?`<button class="go" data-eq="${it.id}">Wear</button>`:`<button class="go" data-buyi="${it.id}" ${S.credits<it.cost?'disabled':''}>Buy · ${fmt(it.cost)} cr</button>`;
+      return cardH('armour',hexC(it.col),it.name,'',it.desc,`Health ×${it.hp}${it.red?' · blocks '+Math.round(it.red*100)+'%':''}${it.shield?' · ice shield':''}${it.regen?' · heals 2× faster':''}${it.speed?' · a bit slower':''}`,btn)}).join('')}
+  else{ensureJobs();const have=PLANETS.map((P,i)=>i).filter(i=>(S.loot[i]||0)>0);
+    h=secH('Sell loot')+(have.length?have.map(i=>{const n=S.loot[i],v=lootVal(i);return cardH('loot',hexC(PLANETS[i].mobCol),PLANETS[i].loot,'From '+PLANETS[i].name,`You have ${n}. Worth ${fmt(v)} credits each.`,'',`<button class="go" data-sell="${i}">Sell all · ${fmt(n*v)} cr</button>`)}).join(''):cardH('loot','#ffd070','No loot yet','',"Zap mobs on other worlds and walk over the glowing loot they drop. Bosses drop a whole pile.",'','<button disabled>Nothing to sell</button>'))
+      +secH('Job board · new jobs appear as you finish them')+S.jobs.map((j,idx)=>{const hv=jobHave(j),done=hv>=j.n;return cardH('job','#c08aff',jobText(j),j.type==='deliver'?'Delivery':j.type==='hunt'?'Hunt':'Gathering',j.type==='deliver'?'Bring the loot here. You keep it until you hand it in.':'Progress counts on '+PLANETS[j.p].name+' only.',`${hv} / ${j.n} · reward ${fmt(j.rew)} cr`,`<button class="go" data-job="${idx}" ${done?'':'disabled'}>${done?(j.type==='deliver'?'Hand in':'Claim')+' · '+fmt(j.rew)+' cr':'Not done yet'}</button>`)}).join('')}
+  $('#stList').innerHTML=h;
+  document.querySelectorAll('#stList [data-up]').forEach(b=>b.onclick=()=>buy(b.dataset.up));
+  document.querySelectorAll('#stList [data-eq]').forEach(b=>b.onclick=()=>{if(k==='wep')setWeapon(b.dataset.eq);else wearArmour(b.dataset.eq);renderStore();save()});
+  document.querySelectorAll('#stList [data-buyi]').forEach(b=>b.onclick=()=>buyItem(b.dataset.buyi));
+  document.querySelectorAll('#stList [data-sell]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sell,n=S.loot[i]||0,c=n*lootVal(i);S.loot[i]=0;S.credits+=c;SFX.buy();toast('Sold '+n+' '+PLANETS[i].loot+' · +'+fmt(c)+' cr','#ffd070');updRes();renderStore();save()});
+  document.querySelectorAll('#stList [data-job]').forEach(b=>b.onclick=()=>{const j=S.jobs[+b.dataset.job];if(!j||!jobDone(j))return;if(j.type==='deliver')S.loot[j.p]-=j.n;S.credits+=j.rew;S.jobs.splice(+b.dataset.job,1);ensureJobs();SFX.win();toast('Job complete · +'+fmt(j.rew)+' cr','#ffd070');updRes();renderStore();save()})}
+
 function updWorldExtras(dt,t){updPShots(dt);
   for(const x of W.targets){const goal=x.up?0:-Math.PI/2;x.piv.rotation.x+=(goal-x.piv.rotation.x)*Math.min(1,dt*10);if(!x.up){x.t-=dt;if(x.t<=0){x.up=true;tone(300,600,.1,'triangle',.05)}}}
-  for(const s of W.stores){s.disp.rotation.y=t*.8;s.disp.position.y=8.4+Math.sin(t*1.6)*.25}
+  for(const s of W.stores){s.disp.rotation.y=t*.8;s.disp.position.y=9.6+Math.sin(t*1.6)*.25;if(rand()<dt*2.5)burst(s.chim.getWorldPosition(new V3()).add(new V3(0,.4,0)),0x8a90a0,1,.8,1.6,1.4)}
   if(pearl.visible&&!cut){pearl.userData.armR.rotation.z=-2.6+Math.sin(t*4)*.3;pearl.position.y=pads[0].h+Math.abs(Math.sin(t*2))*.08}}
-function killDrone(D,by){D.alive=false;D.g.visible=false;D.respawn=35+rand()*20;SFX.boom();const DC=ctr(D);burst(DC,D.walker?0x3a5ae0:0xff6a3a,D.boss?200:50,D.boss?30:12,1.2);burst(DC,D.walker?0xe8eeff:0xffd070,D.boss?80:20,D.boss?20:8,1);
-  const rew=D.boss?T.bossRew:Math.round(4*Math.pow(1.7,T.tier)*hMult());if(by==='guest')send({t:'kill',rew});else{S.credits+=rew;S.kills++;toast('+'+fmt(rew)+' credits')}
-  const p=S.pl[PI_];if(!p.c){if(D.boss){p.boss=true;W.boss=null;banner(T.bossName+' falls',T.krugg?'Pearl is free! She is waiting for you at home':'The Kesh Dominion is crumbling')}else p.d++}
+function killDrone(D,by){D.alive=false;D.g.visible=false;D.respawn=35+rand()*20;SFX.boom();const DC=ctr(D);burst(DC,T.mobCol||0xff6a3a,D.boss?200:50,D.boss?30:12,1.2);burst(DC,D.walker?0xe8eeff:0xffd070,D.boss?80:20,D.boss?20:8,1);
+  const rew=D.boss?T.bossRew:Math.round(1.5*Math.pow(1.7,T.tier)*hMult());if(by==='guest')send({t:'kill',rew,loot:D.boss?8:1});else{S.credits+=rew;S.kills++;toast('+'+fmt(rew)+' credits');spawnLoot(DC,D.boss?8:1);jobEvent('kill',PI_)}
+  const p=S.pl[PI_];if(!p.c){if(D.boss){p.boss=true;W.boss=null;banner(T.bossName+' falls',T.krugg?'Pearl is free! She is waiting for you at home':T.palace?'The Kesh Dominion is crumbling':T.name+' is almost yours')}else p.d++}
   ev('kill');updatePlanetHud();updRes();checkConquest()}
 function hurt(n){if(hurtRemote){send({t:'hurt',n});return}if(mode!=='play'||performance.now()<(pl.safeUntil||0))return;const A=armour();n*=1-(A.red||0);if(pl.shield>0){const a=Math.min(pl.shield,n);pl.shield-=a;n-=a;if(a>0)burst(pl.pos.clone().add(new V3(0,1.2,0)),0x9adfff,10,5,.3)}S.hp-=n;pl.hurtT=0;SFX.hurt();$('#vig').style.opacity=.9;setTimeout(()=>$('#vig').style.opacity=0,180);if(S.hp<=0)die()}
 function die(){S.hp=0;setMode('dead');const lost=Math.floor(S.credits*.1);S.credits-=lost;$('#deadp').textContent=lost?`Lost ${fmt(lost)} credits in the scramble. The saucer beams him back…`:'The saucer beams him back…';try{document.exitPointerLock()}catch(e){}
@@ -1209,7 +1374,7 @@ function updatePlayer(dt){
     const ea=earl.userData;ea.armR.rotation.z=-2.6+Math.sin(performance.now()/250)*.25;ea.head.rotation.y=Math.sin(pl.bob*.5)*.05}
   else{camera.position.copy(eye);camera.position.y+=Math.sin(pl.bob*2)*.05;camera.rotation.set(pl.pitch,pl.yaw,0)}
   pl.recoil=Math.max(0,pl.recoil-dt*8);
-  fpArm.position.set(.25+Math.cos(pl.bob)*.012,-.25+Math.abs(Math.sin(pl.bob))*.02-pl.recoil*.02,-.5+pl.recoil*.05);fpArm.rotation.x=.1+pl.recoil*.18+(mouseLook?0:-(my/innerHeight-.5)*.5);fpArm.rotation.y=.28+(mouseLook?0:-(mx/innerWidth-.5)*.7);
+  fpArm.position.set(.25+Math.cos(pl.bob)*.012,-.25+Math.abs(Math.sin(pl.bob))*.02-pl.recoil*.02,-.5+pl.recoil*.05);fpArm.rotation.x=.1+pl.recoil*.18+(mouseLook?0:-(my/innerHeight-.5)*.5);fpArm.rotation.y=.28+(mouseLook?0:-(mx/innerWidth-.5)*.7);if(pl.swingT>0)pl.swingT-=dt;{const sk=pl.swingT>0?Math.sin((1-pl.swingT/.3)*Math.PI):0;fpArm.rotation.x-=sk*1.5;fpArm.rotation.z=sk*.8}
   pl.fireCD-=dt;const wantFire=pl.firing||pl.queued;if(wantFire&&pl.fireCD<=0&&S.up.blaster>0){pl.queued=false;shoot()}else if(wantFire&&S.up.blaster===0&&pl.fireCD<=0){pl.queued=false;pl.fireCD=1.5;toast('No blaster yet. Buy one at the Zap Shack','#ff9a8a')}
 }
 
@@ -1217,7 +1382,8 @@ function updateWorld(dt,t){
   const pp=pl.pos,eye=new V3(pp.x,pp.y+1.3,pp.z);const own=S.pl[PI_];
   // crystals
   for(const c of W.crystals){if(!c.alive){c.t-=dt;if(c.t<=0)placeCrystal(c);continue}c.g.rotation.y+=dt*1.2;c.g.position.y=c.base+Math.sin(t*2+c.base)*.18;
-    const d=c.g.position.distanceTo(eye);if(d<2.3){c.alive=false;c.g.visible=false;c.t=40+rand()*30;const v=Math.round(T.cval*hMult());S.credits+=v;S.crystals++;SFX.pick();burst(c.g.position,T.crystal,24,5,.7,.6);toast('+'+v+' credits');ev('collect');updRes()}}
+    const d=c.g.position.distanceTo(eye);if(d<2.3){c.alive=false;c.g.visible=false;c.t=40+rand()*30;const v=Math.round(T.cval*hMult());S.credits+=v;S.crystals++;SFX.pick();burst(c.g.position,T.crystal,24,5,.7,.6);toast('+'+v+' credits');jobEvent('crystal',PI_);ev('collect');updRes()}}
+  updLoot(dt,t);
   // beacons
   let capShow=null;
   for(const b of W.beacons){b.orb.position.y=7.6+Math.sin(t*2+b.i)*.25;b.rg.rotation.x=t*.8;b.rg.rotation.y=t*1.1;
@@ -1244,11 +1410,11 @@ function updateWorld(dt,t){
     const spd=(d.boss?7:6+T.tier*.7)*(d.aggro?1.2:.5);tmpV.set(tx-dp.x,ty-dp.y,tz-dp.z);const L=tmpV.length();if(L>.1)d.vel.lerp(tmpV.multiplyScalar(Math.min(spd,L*2)/L),1-Math.exp(-2*dt));
     dp.addScaledVector(d.vel,dt);dp.y=Math.max(dp.y,height(dp.x,dp.z)+1.6*d.g.scale.x);
     if(d.aggro)d.g.lookAt(eye);else d.g.rotation.y+=dt*.5;
-    d.flash-=dt;d.eye.material=d.flash>0?droneMat.hit:droneMat.eye;
+    d.flash-=dt;d.eye.material=d.flash>0?droneMat.hit:(d.eyeM||droneMat.eye);if(d.anim)d.anim(d,t,dt);
     if(d.aggro&&dist<70){d.cd-=dt;if(d.cd<=0){const fi=Math.max(.9,2.6-T.tier*.2);d.cd=d.boss?2.2:fi*(.7+rand()*.6);const n=d.boss?5:1;
       for(let k=0;k<n;k++){const m=new THREE.Mesh(droneGeo.bolt,droneMat.bolt);const from=d.eye.getWorldPosition(new V3());m.position.copy(from);if(d.boss)m.scale.setScalar(2);world.add(m);
         const dir=eye.clone().sub(from).normalize();if(n>1){dir.applyAxisAngle(new V3(0,1,0),(k-2)*.12)}const bs=d.boss?30:22+T.tier*2;
-        W.bolts.push({m,v:dir.multiplyScalar(bs),life:5,dmg:d.boss?60:Math.round(4*Math.pow(1.45,T.tier))})}SFX.bolt()}}}
+        W.bolts.push({m,v:dir.multiplyScalar(bs),life:5,dmg:Math.round((d.boss?4.4:4)*Math.pow(1.45,T.tier))})}SFX.bolt()}}}
   hurtRemote=false}
   // bolts
   for(let i=W.bolts.length-1;i>=0;i--){const b=W.bolts[i];b.m.position.addScaledVector(b.v,dt);b.life-=dt;const bp=b.m.position;
@@ -1268,7 +1434,7 @@ function updateWorld(dt,t){
   nearThing=null;let txt='';
   const ds=Math.hypot(pp.x-ship.position.x,pp.z-ship.position.z);
   if(grub.visible&&Math.hypot(grub.position.x-pp.x,grub.position.z-pp.z)<4){nearThing='grub';txt='<kbd>E</kbd> Talk to Grub'}
-  else if(W.stores.some(s=>Math.hypot(s.front.x-pp.x,s.front.z-pp.z)<4.5)){const s=W.stores.find(s=>Math.hypot(s.front.x-pp.x,s.front.z-pp.z)<4.5);nearThing='store:'+s.kind;txt='<kbd>E</kbd> Shop at '+(s.kind==='wep'?'the Zap Shack':'Fur & Plate')}
+  else if(W.stores.some(s=>Math.hypot(s.front.x-pp.x,s.front.z-pp.z)<4.5)){const s=W.stores.find(s=>Math.hypot(s.front.x-pp.x,s.front.z-pp.z)<4.5);nearThing='store:'+s.kind;txt='<kbd>E</kbd> Shop at '+STORE_LABEL[s.kind]}
   else if(ds<8){nearThing='ship';txt='<kbd>E</kbd> Board the saucer'}
   else if(!own.o&&Math.hypot(pp.x-W.pad.x,pp.z-W.pad.z)<5.5){nearThing='pad';txt=own.b.every(Boolean)?`<kbd>E</kbd> Build outpost · ${fmt(T.outpost)} credits`:'Capture every beacon to build here'}
   const pr=$('#prompt');pr.classList.toggle('hide',!txt);if(txt&&pr.innerHTML!==txt)pr.innerHTML=txt;
@@ -1285,9 +1451,10 @@ function updMarkers(){let n=0;const q=Q[S.quest],own=S.pl[PI_],pp=pl.pos;const a
   else if(q.t==='target'){W.targets.forEach(x=>{if(x.up)add(x.c.clone().add(new V3(0,1.6,0)),'Target')})}
   else if(q.t==='buy'||q.t==='warp'||(q.t==='conquer'&&q.p!==PI_))add(shipP,'Saucer');
   else if(q.t==='collect'){const c=nearest(W.crystals,c=>c.alive);if(c)add(c.g.position.clone().add(new V3(0,1,0)),'Crystal')}
-  else if(q.t==='kill'){const d=nearest(W.drones,d=>d.alive);if(d)add(ctr(d).add(new V3(0,1.5*d.g.scale.x,0)),T.krugg?'Krugg':'Drone')}
-  if(!own.c&&(q.t==='beacon'||q.t==='outpost'||q.t==='conquer')){W.beacons.forEach(b=>{if(!own.b[b.i])add(new V3(b.x,b.g.position.y+9,b.z),'Beacon')});if(own.b.every(Boolean)&&!own.o)add(new V3(W.pad.x,W.pad.y+3,W.pad.z),'Outpost pad');if(own.b.every(Boolean)&&own.o&&own.d<T.dReq){const d=nearest(W.drones,d=>d.alive&&!d.boss);if(d)add(ctr(d).add(new V3(0,1.5*d.g.scale.x,0)),T.krugg?'Krugg':'Drone')}if(W.boss&&W.boss.alive)add(ctr(W.boss).add(new V3(0,6,0)),T.bossShort)}
+  else if(q.t==='kill'){const d=nearest(W.drones,d=>d.alive);if(d)add(ctr(d).add(new V3(0,1.5*d.g.scale.x,0)),(T.mobName||'Drone'))}
+  if(!own.c&&(q.t==='beacon'||q.t==='outpost'||q.t==='conquer')){W.beacons.forEach(b=>{if(!own.b[b.i])add(new V3(b.x,b.g.position.y+9,b.z),'Beacon')});if(own.b.every(Boolean)&&!own.o)add(new V3(W.pad.x,W.pad.y+3,W.pad.z),'Outpost pad');if(own.b.every(Boolean)&&own.o&&own.d<T.dReq){const d=nearest(W.drones,d=>d.alive&&!d.boss);if(d)add(ctr(d).add(new V3(0,1.5*d.g.scale.x,0)),(T.mobName||'Drone'))}if(W.boss&&W.boss.alive)add(ctr(W.boss).add(new V3(0,6,0)),T.bossShort)}
   if(S.sandbox&&W.boss&&W.boss.alive)add(ctr(W.boss).add(new V3(0,6,0)),T.bossShort);
+  if(T.home&&W.stores[2]&&(Object.values(S.loot).some(v=>v>0)||S.jobs.some(jobDone)))add(W.stores[2].g.position.clone().add(new V3(0,11,0)),'Trading Post');
   if(coop.rp&&remoteEarl.visible)add(coop.rp.pos.clone().add(new V3(0,2.5,0)),coop.host?'Friend':'Host');
   for(let i=n;i<mkPool.length;i++)mkPool[i].style.display='none'}
 
