@@ -318,7 +318,7 @@ const farmRate=lv=>[0,2,3.5,5.5][lv]||0;const farmCap=lv=>lv*25;
 const farmCost=(i,lv)=>lv>=3?undefined:Math.max(80,Math.round(PLANETS[i].outpost*1.5))*[1,3,8][lv];
 const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
 
-const GAME_VERSION='1.7';
+const GAME_VERSION='1.8';
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
@@ -820,7 +820,7 @@ function fireHook(){if(!hasGad('hook')){toast('Build a Grappling Hook at the Zap
 
 /* gathering */
 const NODE=[{n:'Glow Ore',v:'Mine',k:'ore'},{n:'Sugar-crystal Tree',v:'Chop',k:'tree',c:0xff9ae8},{n:'Sand Geode',v:'Mine',k:'ore'},{n:'Frost Ore',v:'Mine',k:'ore'},{n:'Goo Pool',v:'Scoop',k:'goo',c:0xb8ff3a},{n:'Magma Rock',v:'Mine',k:'ore'},{n:'Void Crystal',v:'Mine',k:'ore'},{n:'Gold Vein',v:'Mine',k:'ore',c:0xffd050},{n:'Ink Tree',v:'Chop',k:'tree',c:0x3a5ae0}];
-function makeNode(x,z,i){const N=NODE[PI_],y=spotY(x,z),g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=i*2.3;world.add(g);const gc=N.c||T.crystal;let col=null,reach=2.7;
+function makeNode(x,z,i){const N=NODE[PI_],y=seatY(x,z,1.1,.3),g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=i*2.3;world.add(g);const gc=N.c||T.crystal;let col=null,reach=2.7;
   if(N.k==='ore'){mesh(rockGeo(T.seed+i),M(new THREE.Color(T.ground[0]).multiplyScalar(.7).getHex(),{roughness:.9,flatShading:true}),0,.4,0,g).scale.set(1.3,1.1,1.2);const cm=G(gc,1.8,{roughness:.2});
     for(let k=0;k<5;k++){const a=k/5*TAU+.3,s=mesh(crystalGeo,cm,Math.cos(a)*.75,.9+(k%2)*.3,Math.sin(a)*.75,g);s.scale.set(1,2+(k%3)*.6,1);s.rotation.set(Math.sin(a)*.6,0,Math.cos(a)*.6)}col={x,z,r:1.4,top:y+1.4,base:y-.5}}
   else if(N.k==='tree'){mesh(cyl(.25,.38,3.4,8),M(0x5a3a2a,{roughness:.85}),0,1.7,0,g);const lf=G(gc,.9,{roughness:.3,flatShading:true});for(const[px,py,pz,s]of[[0,3.8,0,1.4],[.7,3.3,.3,1],[-.6,3.4,-.4,1],[.1,4.5,-.2,.9]])mesh(new THREE.IcosahedronGeometry(s,0),lf,px,py,pz,g);
@@ -834,9 +834,12 @@ function hitNode(n){if(!n||!n.on)return;n.hp--;n.sh=.3;pl.swingT=.3;const N=NODE
 
 /* placing things around the world */
 function spotY(x,z){const i=iceAt(x,z);return Math.max(height(x,z),i===null?-1e9:i)}
+// v1.8: sit structures on the lowest ground under their footprint so no edge floats. k blends toward the centre height.
+function seatY(x,z,r,k){const c=spotY(x,z);let m=c;for(let j=0;j<12;j++){const a=j/12*TAU;for(const f of[.5,1])m=Math.min(m,spotY(x+Math.cos(a)*r*f,z+Math.sin(a)*r*f))}return m+(c-m)*(k||0)-.08}
+const groundLo=(x,z,r)=>{let m=height(x,z);for(let j=0;j<8;j++){const a=j/8*TAU;m=Math.min(m,height(x+Math.cos(a)*r,z+Math.sin(a)*r))}return m};
 function computeRoads(){W.roads=[];for(let i=1;i<pads.length;i++){const p=pads[i],L=Math.hypot(p.x,p.z);if(L<16)continue;const ux=p.x/L,uz=p.z/L;W.roads.push([ux*11,uz*11,p.x-ux*(p.r-1),p.z-uz*(p.r-1)])}}
 function roadD(x,z){if(!W.roads)return 1e9;let b=1e9;for(const s of W.roads){const dx=s[2]-s[0],dz=s[3]-s[1],L2=dx*dx+dz*dz;const t=clamp(((x-s[0])*dx+(z-s[1])*dz)/L2,0,1),d=Math.hypot(x-s[0]-dx*t,z-s[1]-dz*t);if(d<b)b=d}return b}
-function blockedAt(x,z,wet,inZ){if(WF.pi!==PI_)return false;if(WF.r&&riverD(x,z)<WF.r.w*(wet?.9:1.7))return true;if(roadD(x,z)<2.6)return true;if(W.spots&&W.spots.some(s=>Math.hypot(x-s[0],z-s[1])<s[2]+1))return true;
+function blockedAt(x,z,wet,inZ){if(WF.pi!==PI_)return false;if(WF.r&&riverD(x,z)<WF.r.w*(wet?.9:1.7))return true;if(roadD(x,z)<2.6)return true;if(W.brs&&W.brs.some(([ax,az,bx,bz])=>{const dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-ax-dx*t,z-az-dz*t)<4.5}))return true;if(W.spots&&W.spots.some(s=>Math.hypot(x-s[0],z-s[1])<s[2]+1))return true;
   const Z=WF.z;if(Z){const d=Math.hypot(x-Z.x,z-Z.z);if(!inZ&&Z.clear&&d<Z.r*.95)return true;if(Z.pool&&d<Z.r*.8&&!wet)return true;if(Z.k==='plateau'&&Math.abs(d-Z.r)<3.5)return true}return false}
 function spotOK(x,z,clr){if(Math.hypot(x,z)>158)return false;if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+clr+2))return false;if(WF.r&&riverD(x,z)<WF.r.w*2.2+clr*.5)return false;
   const Z=WF.z;if(Z){const d=Math.hypot(x-Z.x,z-Z.z);if(Math.abs(d-Z.r)<clr+5||(Z.pool&&d<Z.r*.8+clr))return false;if(Z.k==='plateau'&&d<Z.r+28&&d>Z.r-4&&Math.abs(angW(Math.atan2(z-Z.z,x-Z.x)-Z.ra))<.4)return false}
@@ -875,12 +878,13 @@ function buildFeatures(){const rng=mulberry(T.seed*313+7),R=WF.r,Z=WF.z;computeR
   if(Z&&Z.k==='plateau'){for(const da of[-.9,.9]){const a=Z.ra+da,x=Z.x+Math.cos(a)*(Z.r+9),z=Z.z+Math.sin(a)*(Z.r+9);W.spots.push([x,z,2]);makeJumpPad(x,z,-Math.cos(a),-Math.sin(a),8,Z.H+7)}
     {const a=Z.ra+.35,x=Z.x+Math.cos(a)*Z.r*.62,z=Z.z+Math.sin(a)*Z.r*.62;W.spots.push([x,z,2]);makeJumpPad(x,z,-Math.cos(a),-Math.sin(a),5,Z.H*.45+6)}}
   for(let i=0;i<3;i++){const sp=findSpot(rng,30,150,2);if(sp){const a=rng()*TAU;makeJumpPad(sp[0],sp[1],Math.cos(a),Math.sin(a),6,11)}}}
-function buildBridge(ax,az,bx,bz){const L=Math.hypot(bx-ax,bz-az);if(L<4||L>70)return;const ux=(bx-ax)/L,uz=(bz-az)/L,th=Math.atan2(ux,uz),lv=WF.r?WF.r.lv:-1e9,ha=Math.max(height(ax,az),lv+.6)+.2,hb=Math.max(height(bx,bz),lv+.6)+.2,n=Math.ceil(L),seg=L/n,arch=Math.min(2,L*.06);
+function buildBridge(ax,az,bx,bz){const L=Math.hypot(bx-ax,bz-az);if(L<4||L>70)return;(W.brs||(W.brs=[])).push([ax,az,bx,bz]);const ux=(bx-ax)/L,uz=(bz-az)/L,th=Math.atan2(ux,uz),lv=WF.r?WF.r.lv:-1e9,ha=Math.max(height(ax,az),lv+.6)+.2,hb=Math.max(height(bx,bz),lv+.6)+.2,n=Math.ceil(L),seg=L/n,arch=Math.min(2,L*.06);
   const wood=M(0x8a5a32,{roughness:.85}),post=M(0x4a3020,{roughness:.9}),geo=new THREE.BoxGeometry(3.2,.28,seg+.05),pg=cyl(.08,.09,1.3,6),yAt=f=>lerp(ha,hb,f)+Math.sin(f*Math.PI)*arch;
   for(let k=0;k<n;k++){const f=(k+.5)/n,x=ax+ux*L*f,z=az+uz*L*f,y=yAt(f);mesh(geo,wood,x,y-.14,z,world).rotation.y=th;boxCol(x,y,z,th,0,0,1.6,seg/2+.03,0,'bridge',-.45);if(k%2===0)for(const s of[-1,1])mesh(pg,post,x+uz*1.5*s,y+.6,z-ux*1.5*s,world)}
   for(const s of[-1,1]){const pts=[];for(let k=0;k<=n;k++){const f=k/n;pts.push(new V3(ax+ux*L*f+uz*1.5*s,yAt(f)+1.2,az+uz*L*f-ux*1.5*s))}mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),n*2,.06,5,false),post,0,0,0,world)}
   for(const f of[.3,.7]){const x=ax+ux*L*f,z=az+uz*L*f,y=yAt(f),gh=height(x,z);mesh(cyl(.5,.7,y-gh+1,8),M(0x6a6a72,{roughness:.9}),x,(y+gh)/2-.5,z,world)}}
-function buildLookout(x,z){const y=height(x,z),g=new THREE.Group();g.position.set(x,y,z);world.add(g);const wood=M(0x8a5a32,{roughness:.85}),dark=M(0x4a3020,{roughness:.9}),top=9,N=28;
+function buildLookout(x,z){const y=seatY(x,z,4.6),g=new THREE.Group();g.position.set(x,y,z);world.add(g);const wood=M(0x8a5a32,{roughness:.85}),dark=M(0x4a3020,{roughness:.9}),top=9,N=28;
+  mesh(cyl(4.6,5.2,3,22),M(0x7a766e,{roughness:.95,flatShading:true}),0,-1.42,0,g).receiveShadow=true;W.cols.push({x,z,r:4.6,top:y+.08,base:y-3});
   mesh(cyl(.6,.85,top+3,10),dark,0,(top-3)/2,0,g);W.cols.push({x,z,r:.85,top:y+top,base:y-3});
   const sg=new THREE.BoxGeometry(1.05,.25,1.5),pg=cyl(.06,.06,1,5);
   for(let k=0;k<N;k++){const a=k/N*TAU*1.05,sy=(k+1)*top/N,sx=Math.cos(a)*3.2,sz=Math.sin(a)*3.2,th=Math.atan2(sx,sz);mesh(sg,wood,sx,sy-.12,sz,g).rotation.y=th;boxCol(x+sx,y+sy,z+sz,th,0,0,.42,.72,0,'step',-.45);const p=mesh(pg,dark,Math.cos(a)*4,sy/2,Math.sin(a)*4,g);p.scale.y=sy+1}
@@ -890,9 +894,9 @@ function buildLookout(x,z){const y=height(x,z),g=new THREE.Group();g.position.se
   mesh(cyl(.05,.05,3.2,5),dark,-1.6,top+1.9,1.4,g);mesh(sph(.3,12,8),G(0x8cff4a,2.6),-1.6,top+3.6,1.4,g);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,60,8,1,true),new THREE.MeshBasicMaterial({color:0x8cff4a,transparent:true,opacity:.12,blending:THREE.AdditiveBlending,depthWrite:false}));beam.position.set(-1.6,top+33.6,1.4);g.add(beam);
   W.look={x,z,top:y+top,on:false}}
-function buildRuin(x,z,rng){const y=height(x,z),face=Math.atan2(-x,-z),c=Math.cos(face),s=Math.sin(face),loc=(lx,lz)=>[x+lx*c+lz*s,z-lx*s+lz*c],g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=face;world.add(g);
+function buildRuin(x,z,rng){const y=seatY(x,z,10,.5),face=Math.atan2(-x,-z),c=Math.cos(face),s=Math.sin(face),loc=(lx,lz)=>[x+lx*c+lz*s,z-lx*s+lz*c],g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=face;world.add(g);
   const st=M(0x8a8478,{roughness:.95,flatShading:true}),dk=M(0x5a564e,{roughness:.95,flatShading:true});
-  mesh(cyl(10,10.6,2.2,28),st,0,-.95,0,g).receiveShadow=true;
+  mesh(cyl(10,11,5,28),st,0,-2.35,0,g).receiveShadow=true;
   for(let k=0;k<7;k++){const a=k/7*TAU+.2,lx=Math.cos(a)*8.6,lz=Math.sin(a)*8.6;if(lz>6)continue;const h=2+((k*37)%5)*.9,p=mesh(cyl(.6,.7,h,8),st,lx,h/2,lz,g);p.rotation.z=(k%3-1)*.06;mesh(new THREE.BoxGeometry(1.5,.35,1.5),st,lx,h+.1,lz,g).rotation.y=k;const[wx,wz]=loc(lx,lz);W.cols.push({x:wx,z:wz,r:.8,top:y+h+.3,base:y-1})}
   // the vault: three walls, a roof and a stone door
   mesh(new THREE.BoxGeometry(3.4,2.8,.3),dk,0,1.4,-1.55,g);for(const sx of[-1,1])mesh(new THREE.BoxGeometry(.3,2.8,3.4),dk,sx*1.55,1.4,0,g);mesh(new THREE.BoxGeometry(3.9,.4,3.9),st,0,2.95,0,g);boxCol(x,y,z,face,0,0,1.75,1.75,3.15,'vault');
@@ -908,7 +912,7 @@ function touchRune(i){const R=W.ruin,s=R&&R.stones[i];if(!s||R.done||s.lit)retur
   if(s.sym===R.seq[R.k]){s.lit=true;s.glow.material=R.mats[s.sym][1];R.k++;tone(330+R.k*110,0,.35,'sine',.1);burst(s.glow.getWorldPosition(new V3()),0x8cff4a,24,4,.6);
     if(R.k>=4){R.done=true;SFX.win();banner('The runes awaken','The vault door slides open')}}
   else{R.stones.forEach(z=>{z.lit=false;z.glow.material=R.mats[z.sym][0]});R.k=0;tone(160,90,.5,'sawtooth',.08);toast('The runes go dark. Read the tablet for the right order','#ff9a8a')}}
-function buildWreck(x,z){const y=height(x,z),a=x*.13+z*.07,g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=a;world.add(g);const skin=new THREE.MeshStandardMaterial({map:hatchTex,roughness:.7,color:0x9aa8d8,emissive:0x2a4ad8,emissiveIntensity:.15});
+function buildWreck(x,z){const y=seatY(x,z,3)-.35,a=x*.13+z*.07,g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=a;world.add(g);const skin=new THREE.MeshStandardMaterial({map:hatchTex,roughness:.7,color:0x9aa8d8,emissive:0x2a4ad8,emissiveIntensity:.15});
   const hull=mesh(sph(2.4,24,16),skin,0,.9,0,g);hull.scale.set(1,.75,1.3);hull.rotation.set(.5,0,.35);
   for(const s of[-1,1])mesh(new THREE.BoxGeometry(.15,1.4,1.8),skin,s*2.1,.6,-1.2,g).rotation.z=s*.9;
   mesh(cyl(4.2,4.2,.04,24),M(0x1a1414,{roughness:1}),0,.05,0,g).castShadow=false;
@@ -917,12 +921,12 @@ function buildWreck(x,z){const y=height(x,z),a=x*.13+z*.07,g=new THREE.Group();g
   const note=mesh(new THREE.PlaneGeometry(.55,.4),new THREE.MeshBasicMaterial({color:0xfff6dc,side:THREE.DoubleSide}),0,ny+.08,3.6,g);note.rotation.set(-Math.PI/2,0,.4);
   const glow=mesh(sph(.12,8,6),G(0xffd070,3),0,ny+.6,3.6,g);glow.castShadow=false;
   W.cols.push({x,z,r:2.6,top:y+2,base:y-1});W.emit.push({x,y:y+2.4,z,c:0x6a6060});W.wreck={g,nx,nz,gy:y+ny+.6,ly:ny+.6,glow}}
-function makeChest(x,z,i,open){const y=spotY(x,z),g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=i*1.7+x;world.add(g);const wood=M(0x7a4a26,{roughness:.8}),gold=M(0xe0b050,{metalness:.85,roughness:.3});
+function makeChest(x,z,i,open){const y=seatY(x,z,.8),g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=i*1.7+x;world.add(g);const wood=M(0x7a4a26,{roughness:.8}),gold=M(0xe0b050,{metalness:.85,roughness:.3});
   mesh(new THREE.BoxGeometry(1.3,.7,.85),wood,0,.35,0,g);for(const bx of[-.45,.45])mesh(new THREE.BoxGeometry(.1,.72,.88),gold,bx,.36,0,g);
   const lid=new THREE.Group();lid.position.set(0,.7,-.42);g.add(lid);const lm=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,1.3,14,1,false,0,Math.PI),wood);lm.rotation.z=Math.PI/2;lm.position.z=.42;lm.castShadow=true;lid.add(lm);
   mesh(new THREE.BoxGeometry(.2,.25,.08),gold,0,.62,.45,g);const shine=mesh(sph(.32,12,8),G(0xffd070,2.8),0,.62,0,g);shine.visible=open;if(open)lid.rotation.x=-1.9;
   const em=open?null:{x,y:y+1.1,z,c:0xffd070};if(em)W.emit.push(em);W.cols.push({x,z,r:.75,top:y+.85,base:y-.5});W.chests.push({g,lid,x,z,y,i,open,em,shine})}
-function makeJumpPad(x,z,dx,dz,f,h){const y=spotY(x,z),g=new THREE.Group();g.position.set(x,y,z);world.add(g);mesh(cyl(1.5,1.7,.5,20),M(0x3a3f55,{metalness:.7,roughness:.3}),0,0,0,g);
+function makeJumpPad(x,z,dx,dz,f,h){const y=seatY(x,z,1.7,.4),g=new THREE.Group();g.position.set(x,y,z);world.add(g);mesh(cyl(1.7,2,2.4,20),M(0x2a2e40,{metalness:.5,roughness:.5}),0,-1.3,0,g);mesh(cyl(1.5,1.7,.5,20),M(0x3a3f55,{metalness:.7,roughness:.3}),0,0,0,g);
   const ring=mesh(tor(1.15,.12,8,28),G(0x40e8ff,2.4),0,.28,0,g);ring.rotation.x=Math.PI/2;mesh(cyl(1,1,.06,20),G(0x40e8ff,.9),0,.27,0,g).castShadow=false;
   const ar=mesh(cone(.35,.6,3),G(0xffffff,2),dx*.55,.4,dz*.55,g);ar.rotation.order='YXZ';ar.rotation.set(Math.PI/2,Math.atan2(dx,dz),0);W.jpads.push({x,z,y,dx,dz,f,h,ring})}
 const chestsOf=pi=>{const p=S.pl[pi];if(!Array.isArray(p.ch))p.ch=[0,0,0,0];return p.ch};
@@ -962,7 +966,7 @@ function roadStrip(s,mat,g){const L=Math.hypot(s[2]-s[0],s[3]-s[1]),ux=(s[2]-s[0
   for(let d=0;d<=L;d+=1.5){const cx=s[0]+ux*d,cz=s[1]+uz*d,w2=waterAt(cx,cz),ok=!(WF.r&&riverD(cx,cz)<WF.r.w*1.3)&&!(w2!==null&&height(cx,cz)<w2+.15),yc=height(cx,cz),yl=height(cx+px*hw,cz+pz*hw),yr=height(cx-px*hw,cz-pz*hw);
     Pp.push(cx+px*hw,Math.max(yl,yc)+.07,cz+pz*hw,cx-px*hw,Math.max(yr,yc)+.07,cz-pz*hw);U.push(0,d/3,1,d/3);if(ok&&prev){const b=(n-1)*2;I.push(b,b+2,b+1,b+1,b+2,b+3)}prev=ok;n++}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(Pp,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));geo.setIndex(I);geo.computeVertexNormals();const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;g.add(m)}
-function makeHut(x,z,face,roofC,g){const y=height(x,z),h=new THREE.Group();h.position.set(x,y,z);h.rotation.y=face;g.add(h);const wall=M(0xeadfca,{roughness:.85});
+function makeHut(x,z,face,roofC,g){const y=seatY(x,z,2.2,.25),h=new THREE.Group();h.position.set(x,y,z);h.rotation.y=face;g.add(h);const wall=M(0xeadfca,{roughness:.85});mesh(cyl(2.2,2.45,3,14),M(0x8a847a,{roughness:.95,flatShading:true}),0,-1.4,0,h);
   mesh(cyl(2,2.1,4.2,14),wall,0,.3,0,h);mesh(cone(2.7,2.2,14),M(roofC,{roughness:.7}),0,3.5,0,h);mesh(new THREE.BoxGeometry(.9,1.5,.2),M(0x6a4428),0,.75,2.02,h);
   mesh(new THREE.BoxGeometry(.55,.55,.1),G(0xffd890,1.4),1.05,1.6,1.75,h).rotation.y=.5;mesh(cyl(.12,.12,.8,6),M(0x5a5a64),1,4.1,0,h);W.cols.push({x,z,r:2.15,top:y+2.4,base:y-2})}
 function makeFolk(col,rng){const g=new THREE.Group(),sk=M(col,{roughness:.5});mesh(sph(.42,14,10),sk,0,.55,0,g).scale.set(1,1.15,.9);mesh(sph(.34,14,10),sk,0,1.12,0,g);
@@ -1005,10 +1009,10 @@ function placeDecor(type,rng,inZ){
     if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+3))continue;
     const y=height(x,z);
     if(T.liq&&((y<T.liq.level+.2&&!D.wet)||(D.wet&&y>T.liq.level+3&&rng()<.7)))continue;
-    const s=D.s[0]+rng()*(D.s[1]-D.s[0]);
+    const s=D.s[0]+rng()*(D.s[1]-D.s[0]),yb=Math.min(y,groundLo(x,z,(D.col?D.col[0]:.5)*s*.8))-.05;
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(D.tilt?(rng()-.5)*D.tilt:0,rng()*TAU,D.tilt?(rng()-.5)*D.tilt:0));
-    const syv=D.sy?.6+rng()*.8:1;mats.push(new THREE.Matrix4().compose(new V3(x,y+(D.y||0)*s,z),q,new V3(s,s*syv,s)));
-    if(D.emit)W.emit.push({x,y:y+1.9*s,z,c:D.emit});if(D.col){const b=y+(D.y||0)*s;W.cols.push({x,z,r:D.col[0]*s,top:b+D.col[1]*s*syv,base:b-.5})}
+    const syv=D.sy?.6+rng()*.8:1;mats.push(new THREE.Matrix4().compose(new V3(x,yb+(D.y||0)*s,z),q,new V3(s,s*syv,s)));
+    if(D.emit)W.emit.push({x,y:yb+1.9*s,z,c:D.emit});if(D.col){const b=yb+(D.y||0)*s;W.cols.push({x,z,r:D.col[0]*s,top:b+D.col[1]*s*syv,base:b-.5})}
   }
   const tmp=new THREE.Matrix4();
   for(const part of D.parts){const im=new THREE.InstancedMesh(part.geo,part.mat,mats.length);mats.forEach((m,i)=>im.setMatrixAt(i,tmp.multiplyMatrices(m,part.m)));im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;world.add(im)}
@@ -1347,16 +1351,16 @@ let txTimer=0,txFull='',txShown=0;
 function transmit(text){txFull=text;txShown=0;$('#txp').textContent='';$('#tx').classList.remove('off');txTimer=Math.max(8,text.length*.07+4);SFX.talk()}
 function banner(h,p){const b=$('#banner');$('#banh').textContent=h;$('#banp').textContent=p;b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
 function updRes(){try{updTrack()}catch(e){}$('#cred').textContent=fmt(S.credits);$('#inc').textContent=(n=>n?n+(n>1?' farms':' farm')+' growing':'No farms yet')(S.pl.filter(p=>p.f&&p.f.lv).length);$('#rank').textContent=RANKS[conqCount()];$('#cCred').innerHTML='<span class="coin"></span>'+fmt(S.credits)}
-function gearGap(){if(S.sandbox||coop.guest&&coop.hsb)return 0;const t=T.tier||0;if(t<2)return 0;return Math.max(0,Math.min(5,Math.round(t*5/8))-(S.up.suit||0))+.5*Math.max(0,Math.min(7,Math.round(t*7/8))-(S.up.blaster||0))}
+function gearGap(tt){if(S.sandbox||coop.guest&&coop.hsb)return 0;const t=tt===undefined?T.tier||0:tt;if(t<2)return 0;return Math.max(0,Math.min(5,Math.round(t*5/8))-(S.up.suit||0))+.5*Math.max(0,Math.min(7,Math.round(t*7/8))-(S.up.blaster||0))}
 const gearPen=()=>1+.35*gearGap();
 const gearLi=()=>{const g=gearGap();return '<li class="'+(g?'warn':'')+'">Your gear<span>'+(g?'+'+Math.round(g*35)+'% damage taken':'Ready')+'</span></li>'};
 function gearWarn(){const g=gearGap();if(g)setTimeout(()=>toast('Your gear is behind for '+T.name+'. Mobs hit you '+Math.round(g*35)+'% harder. Build suit and Weapon Power upgrades at the shops on Zorblax.','#ff9a6a'),2500)}
 function updatePlanetHud(){
   const p=S.pl[PI_];$('#pnm').textContent=T.name;$('#ptg').textContent=T.tag;
-  if(p.c){$('#pchk').innerHTML='<li class="own">Part of the Empire of Earl</li><li>'+FARMS[PI_].name+'<span>'+(p.f&&p.f.lv?'Level '+p.f.lv:'Not built')+'</span></li><li>Secrets found<span>'+secretsOf(PI_)+' / 7</span></li>'+gearLi();return}
+  if(p.c){$('#pchk').innerHTML='<li class="own">Part of the Empire of Earl</li><li>'+FARMS[PI_].name+'<span>'+(p.f&&p.f.lv?'Level '+p.f.lv:'Not built')+'</span></li><li>Secrets found<span>'+secretsOf(PI_)+' / 7</span></li>';return}
   const nb=p.b.filter(Boolean).length;const rows=[['Beacons captured',nb+' / '+T.beacons,nb>=T.beacons],[(T.mobPlural||'Drones')+' zapped',Math.min(p.d,T.dReq)+' / '+T.dReq,p.d>=T.dReq],['Outpost built',p.o?'Done':fmt(T.outpost)+' cr',p.o]].filter(r=>T.dReq||!/zapped/.test(r[0]));
   if(T.boss){const left=W.drones.filter(d=>d.alive&&!d.boss&&!d.minion).length;rows.push([T.bossShort+' toppled',p.boss?'Done':W.boss&&W.boss.alive&&!W.boss.dormant?'Fight!':nb<T.beacons?'Take every beacon':left+' mobs left',p.boss])}
-  rows.push(['Secrets found',secretsOf(PI_)+' / 7',secretsOf(PI_)>=7]);$('#pchk').innerHTML=rows.map(r=>`<li class="${r[2]?'ok':''}"><span>${r[0]}</span><span>${r[1]}</span></li>`).join('')+gearLi();
+  rows.push(['Secrets found',secretsOf(PI_)+' / 7',secretsOf(PI_)>=7]);$('#pchk').innerHTML=rows.map(r=>`<li class="${r[2]?'ok':''}"><span>${r[0]}</span><span>${r[1]}</span></li>`).join('');
 }
 function updQuest(){if(coop.guest){$('#qtxt').textContent='Helping your friend';$('#qprog').textContent='Zap enemies and capture beacons together. Your credits and gear stay yours.';return}if(S.sandbox){$('#qtxt').textContent='Testing ground';$('#qprog').textContent='Every planet unlocked, endless credits. Bosses return each visit.';return}const q=Q[S.quest];$('#qtxt').textContent=q.x;let pr='';if(q.n&&(q.t==='collect'||q.t==='kill'||q.t==='target'))pr=S.qp+' / '+q.n;if(q.t==='buy'){const c=UPG[q.k].costs[S.up[q.k]];pr=c===undefined?'':UTIER[q.k]?'Needs '+recipe(UTIER[q.k][S.up[q.k]]).map(([id,n])=>n+' '+matName(id)+' ('+matHave(id)+')').join(', '):'Cost '+fmt(c)+' credits'}if(q.t==='conquer'&&PI_!==q.p)pr='Warp there from the saucer';$('#qprog').textContent=pr}
 function qDone(q){switch(q.t){case'buy':return S.up[q.k]>=q.n;case'warp':return PI_===q.p;case'conquer':return S.pl[q.p].c;case'beacon':return S.pl[q.p].b.every(Boolean);case'outpost':return S.pl[q.p].o;case'collect':case'kill':case'target':return S.qp>=q.n;case'armour':return S.arms.length>1;default:return false}}
@@ -1395,7 +1399,7 @@ function drawGal(){const{c,w,h}=galRect();if(!w)return;const dpr=Math.min(device
 $('#gcv').addEventListener('click',e=>{const{c,w,h}=galRect();const b=c.getBoundingClientRect();const mx=e.clientX-b.left,my=e.clientY-b.top;let best=-1,bd=40;PLANETS.forEach((p,i)=>{const[x,y]=galPos(p,w,h);const d=Math.hypot(mx-x,my-y);if(d<bd){bd=d;best=i}});if(best>=0){selP=best;drawGal();galInfo()}});
 function galInfo(){const p=PLANETS[selP],st=S.pl[selP],reach=selP<=shipLv('warp');const nb=st.b.filter(Boolean).length;
   let status=st.c?'Conquered':st.v?'Contested':'Unexplored';if(coopOn()&&coop.ppi===selP)status+=' · your friend is here';
-  $('#gInfo').innerHTML=`<h3></h3><div class="tg"></div><dl><dt>Status</dt><dd>${status}</dd><dt>Threat</dt><dd>${'●'.repeat(p.tier+1)}${'○'.repeat(Math.max(0,8-p.tier))}</dd><dt>Beacons</dt><dd>${nb} / ${p.beacons}</dd><dt>Gravity</dt><dd>${(p.grav/20).toFixed(2)} g</dd><dt>Crystal value</dt><dd>${fmt(p.cval*hMult())} cr</dd><dt>Farm</dt><dd>${FARMS[selP].name}</dd></dl>
+  $('#gInfo').innerHTML=`<h3></h3><div class="tg"></div><dl><dt>Status</dt><dd>${status}</dd><dt>Threat</dt><dd>${'●'.repeat(p.tier+1)}${'○'.repeat(Math.max(0,8-p.tier))}</dd><dt>Beacons</dt><dd>${nb} / ${p.beacons}</dd><dt>Gravity</dt><dd>${(p.grav/20).toFixed(2)} g</dd><dt>Your gear</dt><dd style="color:${gearGap(p.tier)?'#ff9a6a':'#8cff4a'}">${gearGap(p.tier)?'Not ready · +'+Math.round(gearGap(p.tier)*35)+'% damage':'Ready'}</dd><dt>Farm</dt><dd>${FARMS[selP].name}</dd></dl>
   <button class="go" id="bWarp" style="width:100%"></button><p id="wNote"></p>`;
   $('#gInfo h3').textContent=p.name;$('#gInfo .tg').textContent=p.tag;const b=$('#bWarp');
   if(selP===PI_){b.textContent='You are here';b.disabled=true}else if(!reach){b.textContent='Needs warp drive tier '+selP;b.disabled=true;$('#wNote').textContent='Buy warp drive upgrades in the Upgrades tab.'}else{b.textContent='Warp to '+p.name;b.onclick=()=>doWarp(selP)}}
@@ -1413,7 +1417,7 @@ function doWarp(p){conOpen=false;setMode('warp');warpT=0;warpTo=p;warpBuilt=fals
 function drawWarp(dt){warpT+=dt;const w=wc.width,h=wc.height,cx=w/2,cy=h/2,t=warpT;const fade=t<.4?t/.4:t>2.2?Math.max(0,1-(t-2.2)/.6):1;
   wg.fillStyle=`rgba(4,6,20,${fade*.85})`;wg.fillRect(0,0,w,h);wg.lineCap='round';
   for(const s of streaks){s.r+=dt*s.s*(.6+Math.min(t,2));if(s.r>1.2)s.r=.02;const r1=s.r*Math.hypot(w,h)*.6,r2=r1*(1+.25*Math.min(t,1.5));wg.strokeStyle=`hsla(${100+s.h*60},90%,70%,${fade*.8})`;wg.lineWidth=1+s.r*3;wg.beginPath();wg.moveTo(cx+Math.cos(s.a)*r1,cy+Math.sin(s.a)*r1);wg.lineTo(cx+Math.cos(s.a)*r2,cy+Math.sin(s.a)*r2);wg.stroke()}
-  if(t>1.1&&!warpBuilt){warpBuilt=true;buildWorld(warpTo);gearWarn();coop.rp=null;syncChange();advance();save();if(Q[S.quest].t==='conquer'&&Q[S.quest].p===warpTo){}}
+  if(t>1.1&&!warpBuilt){warpBuilt=true;buildWorld(warpTo);coop.rp=null;syncChange();advance();save();if(Q[S.quest].t==='conquer'&&Q[S.quest].p===warpTo){}}
   if(t>2.8){warpT=-1;wc.classList.add('hide');banner(T.name,T.tag);setMode('play');requestLock()}}
 
 /* ---------------- input ---------------- */
@@ -1737,7 +1741,7 @@ $('#bGift').onclick=sendGift;$('#giftAmt').addEventListener('keydown',e=>{if(e.k
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
 $('#pName').value=myName;$('#pName').addEventListener('input',e=>{myName=e.target.value.trim().slice(0,16);lsSet('earl-name',myName)});
-$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: buying materials at the Trading Post now costs far more, so gather and zap for them first';
+$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: buildings sit firmly on the ground, and the galaxy map tells you if your gear is ready for each world';
 
 /* ---------------- world mobs ---------------- */
 function makeWalker(kind,hx,hz,boss){
