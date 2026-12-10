@@ -23,7 +23,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min
 button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 button.go{background:var(--g);color:#08200a;font-weight:600}
 button.red{background:var(--r);color:#fff;font-weight:600}
-button:disabled{opacity:.4;cursor:not-allowed}#tod{font-size:11px;opacity:.85;margin-top:2px}button.go:disabled{background:#3a3f55;color:#a8aecc;box-shadow:none;opacity:.75}
+button:disabled{opacity:.4;cursor:not-allowed}#tod{font-size:11px;opacity:.85;margin-top:2px}
+#trk{position:absolute;left:16px;top:200px;width:min(300px,56vw);padding:10px 14px;font-size:13px}#trk .tr{display:flex;align-items:center;gap:8px;margin-top:5px;color:#ffb0a0}#trk .tr i{width:10px;height:10px;border-radius:3px;flex:none}#trk .tr b{margin-left:auto;font-variant-numeric:tabular-nums}#trk .tr.ok{color:#b8ffa0}#trk .done{font-weight:700}
+.up button.trk{background:transparent;border:1px dashed rgba(140,255,74,.45);color:#c8f0b0;font-size:12px;padding:5px 8px;margin:0 0 6px;width:100%;box-shadow:none}.up button.trk.on{border-style:solid;background:rgba(140,255,74,.14)}
+#pchk li.warn span{color:#ff9a6a}
+.giv{display:flex;gap:6px;margin-top:6px}.giv select,.giv input{flex:1;min-width:0;padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font:inherit}.giv input{max-width:80px}button.go:disabled{background:#3a3f55;color:#a8aecc;box-shadow:none;opacity:.75}
 .hide{display:none!important}
 .ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center}
 /* loading + title */
@@ -183,7 +187,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div id="marks"></div>
   <div id="vig"></div>
   <div id="res" class="pan"><div class="big"><span class="coin"></span><span id="cred">0</span></div><div class="sm"><div class="rank" id="rank">Moon Nobody</div><div id="inc">No farms yet</div><div id="tod"></div></div></div>
-  <div id="quest" class="pan"><div class="lab">Current task</div><div class="txt" id="qtxt"></div><div class="prog" id="qprog"></div></div>
+  <div id="quest" class="pan"><div class="lab">Current task</div><div class="txt" id="qtxt"></div><div class="prog" id="qprog"></div></div><div id="trk" class="pan hide"></div>
   <div id="planet" class="pan"><div class="nm" id="pnm"></div><div class="tg" id="ptg"></div><ul id="pchk"></ul></div>
   <div id="boss" class="pan hide"><span id="bossn">Kesh Overseer</span><div class="b"><i id="bossb"></i></div></div>
   <div id="cross"></div>
@@ -289,7 +293,7 @@ const MOBDEF={
  6:{mob:'wisp',name:'Void Wisp',plural:'Void Wisps',col:0x3affea,bolt:[.6,3.6,4],loot:'Void Shard',boss:'Void Warden',tag:'Neon spires and drifting void wisps',intro:"Voidspire, last stop before the Kesh capital. Void Wisps drift between the spires firing neon bolts. The Void Warden guards the arena to the north."},
  7:{mob:'drone',name:'Kesh Drone',plural:'Kesh Drones',col:0xff6a3a,bolt:[4,.9,.5],loot:'Kesh Circuit'},
  8:{mob:'krugg',name:'Krugg',plural:'Kruggs',col:0x3a5ae0,loot:'Krugg Tooth'}};
-PLANETS.forEach((P,i)=>{P.income*=.25;const m=MOBDEF[i];if(!m)return;P.mob=m.mob;P.mobName=m.name;P.mobPlural=m.plural;P.mobCol=m.col;P.boltCol=m.bolt||[4,.9,.5];P.loot=m.loot;if(m.tag)P.tag=m.tag;if(m.intro)P.intro=m.intro;
+PLANETS.forEach((P,i)=>{P.income*=.25;if(P.drones)P.drones=Math.round(P.drones*2.2);const m=MOBDEF[i];if(!m)return;P.mob=m.mob;P.mobName=m.name;P.mobPlural=m.plural;P.mobCol=m.col;P.boltCol=m.bolt||[4,.9,.5];P.loot=m.loot;if(m.tag)P.tag=m.tag;if(m.intro)P.intro=m.intro;
   if(!P.boss){P.boss=1;P.bossName=m.boss;P.bossShort=m.boss;P.bossHp=Math.round(20*Math.pow(1.62,P.tier)*12/10)*10;P.bossRew=Math.round(75*Math.pow(1.7,P.tier)/5)*5}});
 // Bosses: each has its own model and ability (7 and 8 keep their classic models).
 const BOSSX={1:{k:'queen',ab:'swarm',min:6,d:'Calls swarms of Glimmer Moths to fight for her'},2:{k:'sandmaw',ab:'burrow',d:'Burrows underground and bursts up right under you'},3:{k:'titan',ab:'roar',d:'Roars a blizzard that freezes you and flings ice shards'},4:{k:'bog',ab:'split',min:9,d:'Splits off baby blobs as she gets hurt, and spits goo'},5:{k:'tyrant',ab:'meteor',d:'Rains meteors from the sky. Get out of the red circles!'},6:{k:'warden',ab:'blink',d:'Blinks around you and fires rings of void bolts'},7:{d:'Fires five-bolt volleys from high above'},8:{d:'Stomps the ground and hurls boulders when you back off'}};
@@ -314,7 +318,7 @@ const farmRate=lv=>[0,2,3.5,5.5][lv]||0;const farmCap=lv=>lv*25;
 const farmCost=(i,lv)=>lv>=3?undefined:Math.max(80,Math.round(PLANETS[i].outpost*1.5))*[1,3,8][lv];
 const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
 
-const GAME_VERSION='1.5';
+const GAME_VERSION='1.6';
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
@@ -347,8 +351,12 @@ const matHave=id=>Math.floor(id==='gc'?S.gc||0:id[0]==='L'?S.loot[+id.slice(1)]|
 function matTake(id,n){if(id==='gc')S.gc-=n;else if(id[0]==='L')S.loot[+id.slice(1)]-=n;else S.goods[+id.slice(1)]-=n}
 function matGive(id,n){if(id==='gc')S.gc=(S.gc||0)+n;else{const i=+id.slice(1),o=id[0]==='L'?S.loot:S.goods;o[i]=(o[i]||0)+n}}
 const canMake=r=>!!S.sandbox||r.every(([id,n])=>matHave(id)>=n);
-function payRecipe(r){if(S.sandbox)return true;if(!canMake(r))return false;r.forEach(([id,n])=>matTake(id,n));return true}
-const recH=r=>'<div class="rec">'+r.map(([id,n])=>{const h=matHave(id);return`<span class="${h>=n||S.sandbox?'ok':''}"><i style="background:${hexC(matCol(id))}"></i>${n} ${esc(matName(id))} <small>(have ${fmt(h)})</small></span>`}).join('')+'</div>';
+function payRecipe(r){if(S.sandbox)return true;if(!canMake(r))return false;r.forEach(([id,n])=>matTake(id,n));if(S.track&&JSON.stringify(S.track.r)===JSON.stringify(r)){S.track=null;updTrack()}return true}
+function updTrack(){const el=document.getElementById('trk');if(!el)return;const t=S&&S.track;if(!t||mode==='title'){el.classList.add('hide');return}el.classList.remove('hide');const q=document.getElementById('quest');if(q)el.style.top=(q.offsetTop+q.offsetHeight+8)+'px';const all=t.r.every(([id,n])=>matHave(id)>=n);
+  el.innerHTML='<div class="lab">Tracking · '+esc(t.n)+'</div>'+t.r.map(([id,n])=>{const h=matHave(id);return '<div class="tr'+(h>=n?' ok':'')+'"><i style="background:'+hexC(matCol(id))+'"></i>'+esc(matName(id))+'<b>'+fmt(Math.min(h,n))+' / '+n+'</b></div>'}).join('')+(all?'<div class="tr ok done">Ready! Build it at the shop on Zorblax.</div>':'')}
+setInterval(()=>{try{updTrack()}catch(e){}},600);
+const TRK={};const trkB=(nm,r)=>{TRK[nm]=r;const on=S.track&&S.track.n===nm;return '<button class="trk'+(on?' on':'')+'" data-trk="'+esc(nm)+'">'+(on?'✓ Shown on your screen':'Track materials on screen')+'</button>'};
+const recH=(r,nm)=>'<div class="rec">'+r.map(([id,n])=>{const h=matHave(id);return`<span class="${h>=n||S.sandbox?'ok':''}"><i style="background:${hexC(matCol(id))}"></i>${n} ${esc(matName(id))} <small>(have ${fmt(h)})</small></span>`}).join('')+'</div>'+(nm?trkB(nm,r):'');
 // People who post requests on the Trading Post board. One lives by the saucer on each planet.
 const NPCS=[
  {n:'Granny Snorf',c:0xff9a6a,h:0x2a8a4a,hi:"Hello dear! When I need something I pin a note on the Trading Post board.",why:['is knitting hats for the whole moon','wants to bake a surprise for Grub','is decorating her porch for the holidays']},
@@ -801,7 +809,7 @@ const bikeM=makeBike();bikeM.visible=false;scene.add(bikeM);const rbike=makeBike
 const GADGETS=[{id:'hook',name:'Grappling Hook',key:'G',col:0xd0d8ff,desc:'Aim and press G to zip up to cliffs, towers and rooftops up to 48m away. Press Space to let go.',rec:[['gc',14],['L1',4]]},
   {id:'bike',name:'Hoverbike',key:'B',col:0xd8222a,desc:'Press B to hop on or off. Twice as fast as walking, and it floats over water and lava.',rec:[['gc',24],['L2',5],['G1',6]]}];
 const hasGad=id=>!!(S.sandbox||S.spec||(S.gad||[]).includes(id));
-function gadH(gd){const own=hasGad(gd.id);return cardH('up',hexC(gd.col),gd.name,'Key '+gd.key,gd.desc,'',own?'<button disabled>Built · press '+gd.key+'</button>':recH(gd.rec)+`<button class="go" data-buyg="${gd.id}" ${canMake(gd.rec)?'':'disabled'}>Build</button>`)}
+function gadH(gd){const own=hasGad(gd.id);return cardH('up',hexC(gd.col),gd.name,'Key '+gd.key,gd.desc,'',own?'<button disabled>Built · press '+gd.key+'</button>':recH(gd.rec,gd.name)+`<button class="go" data-buyg="${gd.id}" ${canMake(gd.rec)?'':'disabled'}>Build</button>`)}
 function buyGadget(id){const gd=GADGETS.find(x=>x.id===id);if(!gd||hasGad(id)||!payRecipe(gd.rec))return;(S.gad||(S.gad=[])).push(id);SFX.buy();toast('Built the '+gd.name+' · press '+gd.key,'#8cff4a');renderStore();updRes();save()}
 function toggleBike(){if(!hasGad('bike')){toast('Build a Hoverbike at the Zap Shack first','#ff9a8a');return}if(pl.inside){toast('No hoverbikes indoors','#ff9a8a');return}pl.bike=!pl.bike;pl.swim=false;pl.hook=null;tone(pl.bike?300:500,pl.bike?600:200,.25,'sawtooth',.06);toast(pl.bike?'Hoverbike on · press B to hop off':'Hoverbike parked','#8cff4a')}
 function hookRay(o,d,max){for(let s=1;s<max;s+=.4){const x=o.x+d.x*s,y=o.y+d.y*s,z=o.z+d.z*s,gy=groundAt(x,z);if(y<gy)return new V3(x,gy,z);
@@ -1338,13 +1346,17 @@ const toast=(t,c='#e8c060')=>{const d=document.createElement('div');d.className=
 let txTimer=0,txFull='',txShown=0;
 function transmit(text){txFull=text;txShown=0;$('#txp').textContent='';$('#tx').classList.remove('off');txTimer=Math.max(8,text.length*.07+4);SFX.talk()}
 function banner(h,p){const b=$('#banner');$('#banh').textContent=h;$('#banp').textContent=p;b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
-function updRes(){$('#cred').textContent=fmt(S.credits);$('#inc').textContent=(n=>n?n+(n>1?' farms':' farm')+' growing':'No farms yet')(S.pl.filter(p=>p.f&&p.f.lv).length);$('#rank').textContent=RANKS[conqCount()];$('#cCred').innerHTML='<span class="coin"></span>'+fmt(S.credits)}
+function updRes(){try{updTrack()}catch(e){}$('#cred').textContent=fmt(S.credits);$('#inc').textContent=(n=>n?n+(n>1?' farms':' farm')+' growing':'No farms yet')(S.pl.filter(p=>p.f&&p.f.lv).length);$('#rank').textContent=RANKS[conqCount()];$('#cCred').innerHTML='<span class="coin"></span>'+fmt(S.credits)}
+function gearGap(){if(S.sandbox||coop.guest&&coop.hsb)return 0;const t=T.tier||0;if(t<2)return 0;return Math.max(0,Math.min(5,Math.round(t*5/8))-(S.up.suit||0))+.5*Math.max(0,Math.min(7,Math.round(t*7/8))-(S.up.blaster||0))}
+const gearPen=()=>1+.35*gearGap();
+const gearLi=()=>{const g=gearGap();return '<li class="'+(g?'warn':'')+'">Your gear<span>'+(g?'+'+Math.round(g*35)+'% damage taken':'Ready')+'</span></li>'};
+function gearWarn(){const g=gearGap();if(g)setTimeout(()=>toast('Your gear is behind for '+T.name+'. Mobs hit you '+Math.round(g*35)+'% harder. Build suit and Weapon Power upgrades at the shops on Zorblax.','#ff9a6a'),2500)}
 function updatePlanetHud(){
   const p=S.pl[PI_];$('#pnm').textContent=T.name;$('#ptg').textContent=T.tag;
-  if(p.c){$('#pchk').innerHTML='<li class="own">Part of the Empire of Earl</li><li>'+FARMS[PI_].name+'<span>'+(p.f&&p.f.lv?'Level '+p.f.lv:'Not built')+'</span></li><li>Secrets found<span>'+secretsOf(PI_)+' / 7</span></li>';return}
+  if(p.c){$('#pchk').innerHTML='<li class="own">Part of the Empire of Earl</li><li>'+FARMS[PI_].name+'<span>'+(p.f&&p.f.lv?'Level '+p.f.lv:'Not built')+'</span></li><li>Secrets found<span>'+secretsOf(PI_)+' / 7</span></li>'+gearLi();return}
   const nb=p.b.filter(Boolean).length;const rows=[['Beacons captured',nb+' / '+T.beacons,nb>=T.beacons],[(T.mobPlural||'Drones')+' zapped',Math.min(p.d,T.dReq)+' / '+T.dReq,p.d>=T.dReq],['Outpost built',p.o?'Done':fmt(T.outpost)+' cr',p.o]].filter(r=>T.dReq||!/zapped/.test(r[0]));
   if(T.boss){const left=W.drones.filter(d=>d.alive&&!d.boss&&!d.minion).length;rows.push([T.bossShort+' toppled',p.boss?'Done':W.boss&&W.boss.alive&&!W.boss.dormant?'Fight!':nb<T.beacons?'Take every beacon':left+' mobs left',p.boss])}
-  rows.push(['Secrets found',secretsOf(PI_)+' / 7',secretsOf(PI_)>=7]);$('#pchk').innerHTML=rows.map(r=>`<li class="${r[2]?'ok':''}"><span>${r[0]}</span><span>${r[1]}</span></li>`).join('');
+  rows.push(['Secrets found',secretsOf(PI_)+' / 7',secretsOf(PI_)>=7]);$('#pchk').innerHTML=rows.map(r=>`<li class="${r[2]?'ok':''}"><span>${r[0]}</span><span>${r[1]}</span></li>`).join('')+gearLi();
 }
 function updQuest(){if(coop.guest){$('#qtxt').textContent='Helping your friend';$('#qprog').textContent='Zap enemies and capture beacons together. Your credits and gear stay yours.';return}if(S.sandbox){$('#qtxt').textContent='Testing ground';$('#qprog').textContent='Every planet unlocked, endless credits. Bosses return each visit.';return}const q=Q[S.quest];$('#qtxt').textContent=q.x;let pr='';if(q.n&&(q.t==='collect'||q.t==='kill'||q.t==='target'))pr=S.qp+' / '+q.n;if(q.t==='buy'){const c=UPG[q.k].costs[S.up[q.k]];pr=c===undefined?'':UTIER[q.k]?'Needs '+recipe(UTIER[q.k][S.up[q.k]]).map(([id,n])=>n+' '+matName(id)+' ('+matHave(id)+')').join(', '):'Cost '+fmt(c)+' credits'}if(q.t==='conquer'&&PI_!==q.p)pr='Warp there from the saucer';$('#qprog').textContent=pr}
 function qDone(q){switch(q.t){case'buy':return S.up[q.k]>=q.n;case'warp':return PI_===q.p;case'conquer':return S.pl[q.p].c;case'beacon':return S.pl[q.p].b.every(Boolean);case'outpost':return S.pl[q.p].o;case'collect':case'kill':case'target':return S.qp>=q.n;case'armour':return S.arms.length>1;default:return false}}
@@ -1401,7 +1413,7 @@ function doWarp(p){conOpen=false;setMode('warp');warpT=0;warpTo=p;warpBuilt=fals
 function drawWarp(dt){warpT+=dt;const w=wc.width,h=wc.height,cx=w/2,cy=h/2,t=warpT;const fade=t<.4?t/.4:t>2.2?Math.max(0,1-(t-2.2)/.6):1;
   wg.fillStyle=`rgba(4,6,20,${fade*.85})`;wg.fillRect(0,0,w,h);wg.lineCap='round';
   for(const s of streaks){s.r+=dt*s.s*(.6+Math.min(t,2));if(s.r>1.2)s.r=.02;const r1=s.r*Math.hypot(w,h)*.6,r2=r1*(1+.25*Math.min(t,1.5));wg.strokeStyle=`hsla(${100+s.h*60},90%,70%,${fade*.8})`;wg.lineWidth=1+s.r*3;wg.beginPath();wg.moveTo(cx+Math.cos(s.a)*r1,cy+Math.sin(s.a)*r1);wg.lineTo(cx+Math.cos(s.a)*r2,cy+Math.sin(s.a)*r2);wg.stroke()}
-  if(t>1.1&&!warpBuilt){warpBuilt=true;buildWorld(warpTo);coop.rp=null;syncChange();advance();save();if(Q[S.quest].t==='conquer'&&Q[S.quest].p===warpTo){}}
+  if(t>1.1&&!warpBuilt){warpBuilt=true;buildWorld(warpTo);gearWarn();coop.rp=null;syncChange();advance();save();if(Q[S.quest].t==='conquer'&&Q[S.quest].p===warpTo){}}
   if(t>2.8){warpT=-1;wc.classList.add('hide');banner(T.name,T.tag);setMode('play');requestLock()}}
 
 /* ---------------- input ---------------- */
@@ -1478,7 +1490,7 @@ function interact(){if(!nearThing)return;const n=nearThing;
     if(js.length){const j=js[0];transmit(N.n+': "Did you bring the '+j.n+' '+matName(j.it)+'? You have '+matHave(j.it)+' so far. '+N.n.split(' ').pop()+' '+N.why[j.why||0]+'."');return}
     transmit(N.n+': "'+N.hi+'"');return}
   if(n==='farm'){openStore('farm');return}
-  if(n==='grub'){SFX.talk();if(!ev('talk')){const tips=["Each planet needs its beacons, a pile of zapped drones and an outpost. Then it's yours.","Farms on conquered planets keep growing while you're away. Pop back and collect.","Crystals grow back. If you're short on credits, go for a stroll.","Every world hides four treasure chests, an old ruin, a lookout tower and one of Pearl's notes. Climb the lookout to spot the rest.","Press V to see yourself. You look very festive, Earl.","The Harvest Office makes crystals worth more and farms grow faster. Worth it.","Getting zapped costs you 10% of your credits, so watch your health."];transmit(tips[Math.floor(rand()*tips.length)])}return}
+  if(n==='grub'){SFX.talk();if(!ev('talk')){const tips=["Each planet needs its beacons, a pile of zapped drones and an outpost. Then it's yours.","Farms on conquered planets keep growing while you're away. Pop back and collect.","Zapping mobs is how you earn credits. Crystals are for building gear, and they glow double at night.","Every world hides four treasure chests, an old ruin, a lookout tower and one of Pearl's notes. Climb the lookout to spot the rest.","Press V to see yourself. You look very festive, Earl.","The Harvest Office makes crystals worth more and farms grow faster. Worth it.","Getting zapped costs you 10% of your credits, so watch your health."];transmit(tips[Math.floor(rand()*tips.length)])}return}
   if(n==='pad'){const p=S.pl[PI_];if(!p.b.every(Boolean)){toast('Capture every beacon first','#ff7a6a');return}if(S.credits<T.outpost){toast('Need '+fmt(T.outpost)+' credits','#ff7a6a');return}S.credits-=T.outpost;p.o=true;buildOutpost(true);SFX.buy();toast('Outpost built!','#8cff4a');updatePlanetHud();advance();checkConquest();save()}}
 
 /* ---------------- gameplay update ---------------- */
@@ -1675,6 +1687,8 @@ function onMsg(m){if(!m||!m.t)return;
   case'bossIn':if(gSync()&&W.boss){if(mode==='play')startBossCut(true);else{W.boss.dormant=false}}break;
   case'fx':if(gSync())ringFx(new V3(...m.p),m.r,m.l,m.c,false);break;
   case'slow':if(gSync()){pl.slowT=m.s;toast('Frozen! You move slowly for a moment','#9adfff')}break;
+  case'item':{const id=String(m.id||''),n=Math.floor(+m.n),ok=/^(gc|L\d|G\d)$/.test(id)&&(id==='gc'||(id[0]==='L'?PLANETS[+id[1]]&&PLANETS[+id[1]].loot:FARMS[+id[1]]));if(ok&&n>0&&n<1e6){matGive(id,n);SFX.win();toast('Your friend sent you '+n+' '+matName(id)+'!','#ffd070');updRes();if(mode==='store')renderStore();save()}break}
+  case'fcol':{const p=S.pl[m.pi];if(p&&p.f)p.f.s=Math.max(0,(p.f.s||0)-Math.floor(+m.n||0));break}
   case'gift':{const g=Math.floor(+m.n);if(g>0&&g<1e12){S.credits+=g;SFX.win();toast('Your friend sent you '+fmt(g)+' credits!','#ffd070');updRes();save()}break}}}
 // Progress from either player (beacons, kills, outposts, bosses, conquests and any future buildings) is shared both ways.
 function mergePl(R){let ch=false;R.forEach((r,i)=>{const p=S.pl[i];if(!p||!r)return;const here=i===PI_;
@@ -1689,7 +1703,7 @@ function sendGift(){if(!coopOn())return;const n=Math.floor(+$('#giftAmt').value)
   if(!(n>0)){toast('Type how many credits to give','#ff9a8a');return}if(n>S.credits){toast('You only have '+fmt(S.credits)+' credits','#ff9a8a');return}
   S.credits-=n;send({t:'gift',n});SFX.buy();toast('Sent '+fmt(n)+' credits to your friend','#8cff4a');$('#giftAmt').value='';updRes();save()}
 function gotPlayer(m){if(m.v!==GAME_VERSION&&!coop.vWarn){coop.vWarn=true;toast('Your friend is on a different version ('+(m.v||'older')+'). Both refresh the page to match.','#ff9a8a')}
-  if(m.u)coop.pu=m.u;if(typeof m.n==='string')coop.pn=m.n.slice(0,16);if(m.pi!==undefined&&m.pi!==coop.ppi){coop.ppi=m.pi;syncChange()}
+  if(m.u){coop.pu=m.u;if(!S.sandbox&&!m.sb)['warp','harvest'].forEach(k=>{const v=Math.min(UPG[k].costs.length,Math.floor(+m.u[k]||0));if(v>(S.up[k]||0)){S.up[k]=v;toast(UPG[k].name+' level '+v+' unlocked free, thanks to your friend','#8cff4a');try{renderUpg()}catch(e){}save()}})}if(typeof m.n==='string')coop.pn=m.n.slice(0,16);if(m.pi!==undefined&&m.pi!==coop.ppi){coop.ppi=m.pi;syncChange()}
   if(m.pi!==undefined&&m.pi!==PI_){coop.rp=null;return}
   if(!coop.rp){coop.rp={pos:new V3(m.x,m.y,m.z),to:new V3(),eye:new V3(m.x,m.y+1.3,m.z),yaw:m.yaw,walk:0,arm:null,swingT:0,recoil:0};remoteEarl.rotation.y=m.yaw+Math.PI;paintSkin(RM,!!coop.host)}
   const r=coop.rp;r.to.set(m.x,m.y,m.z);r.yaw=m.yaw;r.w=m.w;r.hb=m.hb;r.bk=m.bk;
@@ -1714,7 +1728,7 @@ function applyWorld(m){if(m.pi!==PI_)return;const own=S.pl[PI_];let ch=false;
   if(o.c&&!own.c){own.c=true;plantFlag();SFX.win();banner(T.name+' conquered',"Your friend's empire grows");ch=true}
   if(ch)updatePlanetHud()}
 function coopTick(dt){if(!coopLive())return;coop.sendT+=dt;coop.wT+=dt;const r2=v=>Math.round(v*100)/100;
-  if(coop.sendT>.066){coop.sendT=0;send({t:'p',x:r2(pl.pos.x),y:r2(pl.pos.y),z:r2(pl.pos.z),yaw:r2(pl.yaw),arm:S.arm,n:myName,w:S.wep,hb:S.up.blaster>0?1:0,bk:pl.bike?1:0,pi:PI_,v:GAME_VERSION,u:{warp:S.up.warp,harvest:S.up.harvest}})}
+  if(coop.sendT>.066){coop.sendT=0;send({t:'p',x:r2(pl.pos.x),y:r2(pl.pos.y),z:r2(pl.pos.z),yaw:r2(pl.yaw),arm:S.arm,n:myName,w:S.wep,hb:S.up.blaster>0?1:0,bk:pl.bike?1:0,sb:S.sandbox?1:0,pi:PI_,v:GAME_VERSION,u:{warp:S.up.warp,harvest:S.up.harvest}})}
   coop.plT+=dt;if(coop.plT>1){coop.plT=0;send({t:'pl',pl:S.pl})}
   if(coop.host&&coop.wT>.1){coop.wT=0;const own=S.pl[PI_];
     send({t:'w',pi:PI_,d:W.drones.map(d=>[r2(d.g.position.x),r2(d.g.position.y),r2(d.g.position.z),r2(d.g.rotation.y),d.alive?1:0,Math.round(d.hp),d.aggro?1:0]),b:W.beacons.map(b=>Math.round(b.prog*1000)/1000),o:{b:own.b,d:own.d,o:own.o,c:own.c,boss:own.boss}})}}
@@ -1723,7 +1737,7 @@ $('#bGift').onclick=sendGift;$('#giftAmt').addEventListener('keydown',e=>{if(e.k
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
 $('#pName').value=myName;$('#pName').addEventListener('input',e=>{myName=e.target.value.trim().slice(0,16);lsSet('earl-name',myName)});
-$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: rivers, cliffs and a new area on every world, weather and day and night, treasure chests, ruins, lookouts and Pearl\'s notes, mining, villages on conquered worlds, swimming, jump pads, a hoverbike and a grappling hook';
+$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: far more mobs, zapping mobs pays credits, slower healing, a damage penalty when your gear is behind, buy materials at the Trading Post, track an upgrade on screen, send materials and share warp drives in co-op';
 
 /* ---------------- world mobs ---------------- */
 function makeWalker(kind,hx,hz,boss){
@@ -1832,8 +1846,14 @@ function farmStoreH(){const F=FARMS[PI_],p=S.pl[PI_],f=p.f,lv=f?f.lv:0,cost=farm
   if(cost!==undefined)h+=cardH('up','#8cff4a',lv?'Upgrade to level '+(lv+1):'Set up the '+F.name,lv?'More crops':'New',lv?`Level ${lv+1} grows ${farmRate(lv+1)} a minute and holds ${farmCap(lv+1)}.`:`Grows ${F.good} even while you're on other planets. Come back to collect.`,'',`<button class="go" data-farmup ${S.credits<cost?'disabled':''}>${lv?'Upgrade':'Build'} · ${fmt(cost)} cr</button>`);
   else h+=cardH('up','#8cff4a','Fully upgraded','','This farm is as big as it gets.','','<button disabled>Maxed out</button>');
   const g=Math.floor(S.goods[PI_]||0);return h+secH('In your bag')+cardH('farm',hexC(F.col),F.good,'',g?`You're carrying ${g}. Sell them or use them for jobs at the Trading Post.`:'Nothing yet.','','')}
+const matPrice=id=>id==='gc'?25:id[0]==='L'?lootVal(+id.slice(1))*3:goodVal(+id.slice(1))*3;
+function buyMatH(){const ids=['gc'];PLANETS.forEach((P,i)=>{if(P.loot&&S.pl[i].v)ids.push('L'+i)});FARMS.forEach((f,i)=>{if(S.pl[i].v)ids.push('G'+i)});
+  return secH('Buy materials · short on something? Old Gloop has stock')+ids.map(id=>{const c=matPrice(id);return cardH(id[0]==='G'?'farm':'loot',hexC(matCol(id)),esc(matName(id)),id==='gc'?'Glow crystals':id[0]==='L'?'Loot from '+PLANETS[+id.slice(1)].name:'Farm goods from '+PLANETS[+id.slice(1)].name,'You have '+fmt(matHave(id))+'. '+fmt(c)+' credits each.','',`<div class="giv"><button class="go" data-bm="${id}:1" ${S.credits<c?'disabled':''}>Buy 1 · ${fmt(c)} cr</button><button class="go" data-bm="${id}:10" ${S.credits<c*10?'disabled':''}>Buy 10 · ${fmt(c*10)} cr</button></div>`)}).join('')}
+function sendItem(){if(!coopOn())return;if(S.sandbox){toast("Testing ground items can't be given away",'#ff9a8a');return}const id=document.getElementById('gvId').value,n=Math.floor(+document.getElementById('gvN').value);
+  if(!(n>0)){toast('Type how many to send','#ff9a8a');return}if(n>matHave(id)){toast('You only have '+fmt(matHave(id))+' '+matName(id),'#ff9a8a');return}
+  matTake(id,n);send({t:'item',id,n});SFX.buy();toast('Sent '+n+' '+matName(id)+' to your friend','#8cff4a');updRes();renderStore();save()}
 function invH(){const mats=['gc'];PLANETS.forEach((P,i)=>{if(P.loot)mats.push('L'+i)});FARMS.forEach((f,i)=>mats.push('G'+i));const have=mats.filter(id=>matHave(id)>0);
-  let h=secH('Materials · used to build weapons, armour and gear')+(have.length?have.map(id=>cardH(id[0]==='G'?'farm':'loot',hexC(matCol(id)),esc(matName(id)),id==='gc'?'Glow crystals from any planet':id[0]==='L'?'Loot from '+PLANETS[+id.slice(1)].name:'Farm goods from '+PLANETS[+id.slice(1)].name,'You have <b>'+fmt(matHave(id))+'</b>.','','')).join(''):cardH('loot','#8cff4a','Nothing yet','','Pick up glow crystals, the loot mobs drop, and goods from your farms.','',''));
+  let h=(coopOn()&&have.length?secH('Send to your friend')+cardH('loot','#8cff4a','Share materials','',(S.sandbox?"Testing ground items can't be given away.":'Pick something from your bag and how many. It goes straight into your friend\'s inventory.'),'',`<div class="giv"><select id="gvId" aria-label="Material to send">${have.map(id=>`<option value="${id}">${esc(matName(id))} (${fmt(matHave(id))})</option>`).join('')}</select><input id="gvN" type="number" min="1" step="1" value="1" aria-label="How many"><button class="go" id="gvGo">Send</button></div>`):'')+secH('Materials · used to build weapons, armour and gear')+(have.length?have.map(id=>cardH(id[0]==='G'?'farm':'loot',hexC(matCol(id)),esc(matName(id)),id==='gc'?'Glow crystals from any planet':id[0]==='L'?'Loot from '+PLANETS[+id.slice(1)].name:'Farm goods from '+PLANETS[+id.slice(1)].name,'You have <b>'+fmt(matHave(id))+'</b>.','','')).join(''):cardH('loot','#8cff4a','Nothing yet','','Pick up glow crystals, the loot mobs drop, and goods from your farms.','',''));
   h+=secH('Weapons')+S.weps.map(id=>{const w=WEAPONS.find(x=>x.id===id);return w?cardH(w.melee?'melee':'ranged',hexC(w.color),w.name,S.wep===id&&S.up.blaster>0?'Equipped · key '+(WEAPONS.indexOf(w)+1):'Key '+(WEAPONS.indexOf(w)+1),w.desc,'',''):''}).join('');
   h+=secH('Armour')+S.arms.map(id=>{const a=ARMOURS.find(x=>x.id===id);return a?cardH('armour',hexC(a.col),a.name,S.arm===id?'Wearing':'',a.desc,'',''):''}).join('');
   h+=secH('Gear and ship')+['blaster','suit','boots','warp','harvest'].map(k=>{const lv=k==='warp'||k==='harvest'?shipLv(k):S.up[k];return cardH('up','#8cff4a',UPG[k].name,'Level '+lv+' of '+UPG[k].costs.length,UPG[k].desc,'','',`<div class="pips">${UPG[k].costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div>`)}).join('');
@@ -1921,32 +1941,35 @@ const secH=t=>`<h3 class="sec">${t}</h3>`;
 const cardH=(icon,col,title,tag,desc,stat,btn,pips='')=>`<div class="up"><div class="uh"><span class="ic" style="--c:${col}">${ICON[icon]}</span><div><h4>${title}</h4>${tag?`<div class="tag">${tag}</div>`:''}</div></div>${pips}<p>${desc}</p>${stat?`<div class="nx">${stat}</div>`:''}${btn}</div>`;
 function upCardH(k){const u=UPG[k],lv=S.up[k],c=u.costs[lv],max=c===undefined;
   let nx='';if(k==='blaster')nx=lv?`Base damage ${dmg()}`:'Unlocks the Zap Blaster';if(k==='suit')nx=`Max health ${maxHp()}`;if(k==='boots')nx=`Speed +${lv*15}%`;
-  return cardH('up','#8cff4a',u.name,'Level '+lv+' of '+u.costs.length,u.desc,nx,max?'<button disabled>Maxed out</button>':recH(recipe(UTIER[k][lv]))+`<button class="go" data-up="${k}" ${canMake(recipe(UTIER[k][lv]))?'':'disabled'}>${lv?'Build upgrade':'Build'}</button>`,`<div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div>`)}
+  return cardH('up','#8cff4a',u.name,'Level '+lv+' of '+u.costs.length,u.desc,nx,max?'<button disabled>Maxed out</button>':recH(recipe(UTIER[k][lv]),u.name+' level '+(lv+1))+`<button class="go" data-up="${k}" ${canMake(recipe(UTIER[k][lv]))?'':'disabled'}>${lv?'Build upgrade':'Build'}</button>`,`<div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div>`)}
 function renderStore(){const k=storeKind,KP=k==='farm'?{name:FARMS[PI_].name,who:'Blip, farmhand',col:hexC(FARMS[PI_].col),hi:"I tend the crops while you're off conquering. Collect what's grown, then sell it at the Trading Post on Zorblax."}:KEEP[k];$('#stName').textContent=KP.name;$('#stCred').innerHTML='<span class="coin"></span>'+fmt(S.credits);$('#store').style.setProperty('--acc',KP.col);
   $('#stIntro').innerHTML=`<span class="kp" style="--c:${KP.col}"></span><span><b>${KP.who}:</b> ${KP.hi}</span>`;let h='';
   if(k==='wep'){const locked=S.up.blaster<1;
     const item=it=>{const own=S.weps.includes(it.id),i=WEAPONS.indexOf(it)+1;let btn;
       if(own&&S.wep===it.id&&!locked)btn='<button disabled>Equipped</button>';else if(own)btn=locked?'<button disabled>Comes with Weapon Power 1</button>':`<button class="go" data-eq="${it.id}">Equip</button>`;
-      else{const r=recipe(WTIER[it.id]);btn=recH(r)+`<button class="go" data-buyi="${it.id}" ${!canMake(r)||locked?'disabled':''}>${locked?'Build Weapon Power 1 first':'Build'}</button>`}
+      else{const r=recipe(WTIER[it.id]);btn=recH(r,it.name)+`<button class="go" data-buyi="${it.id}" ${!canMake(r)||locked?'disabled':''}>${locked?'Build Weapon Power 1 first':'Build'}</button>`}
       const stat=`${Math.round(dmg()*it.mul)} damage${it.beams>1?' × '+it.beams:''} · ${(1/it.cd).toFixed(1)}/sec · ${it.melee?it.reach+'m reach':it.lob?'lobbed, explodes':'range '+it.range+'m'}${it.pierce?' · pierces':''}`;
       return cardH(it.melee?'melee':'ranged',hexC(it.color),it.name,'Key '+i,it.desc,stat,btn)};
     h=secH('Upgrades')+upCardH('blaster')+secH('Ranged')+WEAPONS.filter(w=>!w.melee).map(item).join('')+secH('Melee')+WEAPONS.filter(w=>w.melee).map(item).join('')+secH('Gadgets')+GADGETS.map(gadH).join('')}
   else if(k==='arm'){h=secH('Upgrades')+upCardH('suit')+upCardH('boots')+secH('Armour · wear one at a time')+ARMOURS.map(it=>{const own=S.arms.includes(it.id);
-      const btn=own&&S.arm===it.id?'<button disabled>Wearing</button>':own?`<button class="go" data-eq="${it.id}">Wear</button>`:recH(recipe(ATIER[it.id]))+`<button class="go" data-buyi="${it.id}" ${canMake(recipe(ATIER[it.id]))?'':'disabled'}>Build</button>`;
+      const btn=own&&S.arm===it.id?'<button disabled>Wearing</button>':own?`<button class="go" data-eq="${it.id}">Wear</button>`:recH(recipe(ATIER[it.id]),it.name)+`<button class="go" data-buyi="${it.id}" ${canMake(recipe(ATIER[it.id]))?'':'disabled'}>Build</button>`;
       return cardH('armour',hexC(it.col),it.name,'',it.desc,`Health ×${it.hp}${it.red?' · blocks '+Math.round(it.red*100)+'%':''}${it.shield?' · ice shield':''}${it.regen?' · heals 2× faster':''}${it.speed?' · a bit slower':''}`,btn)}).join('')}
   else if(k==='farm')h=farmStoreH();
   else if(k==='inv')h=invH();
   else{ensureJobs();const have=PLANETS.map((P,i)=>i).filter(i=>(S.loot[i]||0)>0);
     h=secH('Sell loot')+(have.length?have.map(i=>{const n=S.loot[i],v=lootVal(i);return cardH('loot',hexC(PLANETS[i].mobCol),PLANETS[i].loot,'From '+PLANETS[i].name,`You have ${n}. Worth ${fmt(v)} credits each.`,'',`<button class="go" data-sell="${i}">Sell all · ${fmt(n*v)} cr</button>`)}).join(''):cardH('loot','#ffd070','No loot yet','',"Zap mobs on other worlds and walk over the glowing loot they drop. Bosses drop a whole pile.",'','<button disabled>Nothing to sell</button>'))
-      +goodsH()+secH('Job board · swap any job you don\'t want')+S.jobs.map((j,idx)=>{const hv=jobHave(j),done=hv>=j.n;return cardH('job','#c08aff',jobText(j),jobTag(j),jobDesc(j),`${hv} / ${j.n} · reward ${fmt(j.rew)} cr`,j.type==='npc'?`<button disabled>${done?'Ready · hand it over in person':'Not enough yet'}</button><button data-swap="${idx}">Swap job</button>`:`<button class="go" data-job="${idx}" ${done?'':'disabled'}>${done?(j.type==='deliver'||j.type==='farm'?'Hand in':'Claim')+' · '+fmt(j.rew)+' cr':'Not done yet'}</button><button data-swap="${idx}">Swap job</button>`)}).join('')}
+      +goodsH()+buyMatH()+secH('Job board · swap any job you don\'t want')+S.jobs.map((j,idx)=>{const hv=jobHave(j),done=hv>=j.n;return cardH('job','#c08aff',jobText(j),jobTag(j),jobDesc(j),`${hv} / ${j.n} · reward ${fmt(j.rew)} cr`,j.type==='npc'?`<button disabled>${done?'Ready · hand it over in person':'Not enough yet'}</button><button data-swap="${idx}">Swap job</button>`:`<button class="go" data-job="${idx}" ${done?'':'disabled'}>${done?(j.type==='deliver'||j.type==='farm'?'Hand in':'Claim')+' · '+fmt(j.rew)+' cr':'Not done yet'}</button><button data-swap="${idx}">Swap job</button>`)}).join('')}
   $('#stList').innerHTML=h;
   document.querySelectorAll('#stList [data-up]').forEach(b=>b.onclick=()=>buy(b.dataset.up));
   document.querySelectorAll('#stList [data-eq]').forEach(b=>b.onclick=()=>{if(k==='wep')setWeapon(b.dataset.eq);else wearArmour(b.dataset.eq);renderStore();save()});
+  document.querySelectorAll('#stList [data-trk]').forEach(b=>b.onclick=()=>{const n=b.dataset.trk;S.track=S.track&&S.track.n===n?null:{n,r:TRK[n]};toast(S.track?'Tracking '+n+' · its materials show on your screen':'Stopped tracking','#8cff4a');updTrack();renderStore();save()});
+  document.querySelectorAll('#stList [data-bm]').forEach(b=>b.onclick=()=>{const [id,k]=b.dataset.bm.split(':'),n=+k,c=n*matPrice(id);if(S.credits<c)return;S.credits-=c;matGive(id,n);SFX.buy();toast('Bought '+n+' '+matName(id)+' · -'+fmt(c)+' cr','#ffd070');updRes();renderStore();save()});
+  {const gv=document.getElementById('gvGo');if(gv)gv.onclick=sendItem}
   document.querySelectorAll('#stList [data-buyi]').forEach(b=>b.onclick=()=>buyItem(b.dataset.buyi));document.querySelectorAll('#stList [data-buyg]').forEach(b=>b.onclick=()=>buyGadget(b.dataset.buyg));
   document.querySelectorAll('#stList [data-sell]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sell,n=S.loot[i]||0,c=n*lootVal(i);S.loot[i]=0;S.credits+=c;SFX.buy();toast('Sold '+n+' '+PLANETS[i].loot+' · +'+fmt(c)+' cr','#ffd070');updRes();renderStore();save()});
   document.querySelectorAll('#stList [data-swap]').forEach(b=>b.onclick=()=>{S.jobs[+b.dataset.swap]=newJob();SFX.pick();renderStore();save()});
   document.querySelectorAll('#stList [data-sellg]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sellg,n=Math.floor(S.goods[i]||0),c=n*goodVal(i);S.goods[i]-=n;S.credits+=c;SFX.buy();toast('Sold '+n+' '+FARMS[i].good+' · +'+fmt(c)+' cr','#ffd070');updRes();renderStore();save()});
-  document.querySelectorAll('#stList [data-collect]').forEach(b=>b.onclick=()=>{const f=S.pl[PI_].f;if(!f)return;const n=Math.floor(f.s);if(n<1)return;f.s-=n;S.goods[PI_]=(S.goods[PI_]||0)+n;SFX.pick();toast('+'+n+' '+FARMS[PI_].good,'#8cff4a');renderStore();save()});
+  document.querySelectorAll('#stList [data-collect]').forEach(b=>b.onclick=()=>{const f=S.pl[PI_].f;if(!f)return;const n=Math.floor(f.s);if(n<1)return;f.s-=n;S.goods[PI_]=(S.goods[PI_]||0)+n;if(coopOn())send({t:'fcol',pi:PI_,n});SFX.pick();toast('+'+n+' '+FARMS[PI_].good,'#8cff4a');renderStore();save()});
   document.querySelectorAll('#stList [data-farmup]').forEach(b=>b.onclick=()=>{const p=S.pl[PI_],lv=p.f?p.f.lv:0,c=farmCost(PI_,lv);if(c===undefined||S.credits<c)return;S.credits-=c;p.f={lv:lv+1,s:p.f?p.f.s:0};SFX.buy();toast(lv?FARMS[PI_].name+' upgraded to level '+(lv+1):FARMS[PI_].name+' is up and growing!','#8cff4a');buildFarm();updatePlanetHud();updRes();renderStore();save()});
   document.querySelectorAll('#stList [data-job]').forEach(b=>b.onclick=()=>{const j=S.jobs[+b.dataset.job];if(!j||j.type==='npc'||!jobDone(j))return;if(j.type==='deliver')S.loot[j.p]-=j.n;if(j.type==='farm')S.goods[j.p]-=j.n;S.credits+=j.rew;S.jobs.splice(+b.dataset.job,1);ensureJobs();SFX.win();toast('Job complete · +'+fmt(j.rew)+' cr','#ffd070');updRes();renderStore();save()})}
 
@@ -2106,10 +2129,10 @@ function updWorldExtras(dt,t){updPShots(dt);
   for(const s of W.stores){s.disp.rotation.y=t*.8;s.disp.position.y=9.6+Math.sin(t*1.6)*.25;if(rand()<dt*2.5)burst(s.chim.getWorldPosition(new V3()).add(new V3(0,.4,0)),0x8a90a0,1,.8,1.6,1.4)}
   if(pearl.visible&&!cut){pearl.userData.armR.rotation.z=-2.6+Math.sin(t*4)*.3;pearl.position.y=pads[0].h+Math.abs(Math.sin(t*2))*.08}}
 function killDrone(D,by){D.alive=false;D.g.visible=false;D.respawn=S.pl[PI_].c?90+rand()*90:35+rand()*20;SFX.boom();const DC=ctr(D);burst(DC,T.mobCol||0xff6a3a,D.boss?200:50,D.boss?30:12,1.2);burst(DC,D.walker?0xe8eeff:0xffd070,D.boss?80:20,D.boss?20:8,1);
-  const rew=D.boss?T.bossRew:Math.round(1.5*Math.pow(1.7,T.tier)*hMult());if(by==='boom'){}else if(by==='guest')send({t:'kill',rew,loot:D.boss?8:1});else{S.credits+=rew;S.kills++;toast('+'+fmt(rew)+' credits');spawnLoot(DC,D.boss?8:1);jobEvent('kill',PI_)}
+  const rew=D.boss?T.bossRew:Math.round(T.cval*1.3*hMult());if(by==='boom'){}else if(by==='guest')send({t:'kill',rew,loot:D.boss?8:1});else{S.credits+=rew;S.kills++;toast('+'+fmt(rew)+' credits');spawnLoot(DC,D.boss?8:1);jobEvent('kill',PI_)}
   const p=S.pl[PI_];if(!p.c){if(D.boss){p.boss=true;W.boss=null;W.drones.forEach(m=>{if(m.minion&&m.alive){m.alive=false;m.g.visible=false;burst(ctr(m),T.mobCol,30,8,.6)}});banner(T.bossName+' falls',T.krugg?'Pearl is free! She is waiting for you at home':T.palace?'The Kesh Dominion is crumbling':T.name+' is almost yours')}else p.d++}
   ev('kill');updatePlanetHud();updRes();checkConquest()}
-function hurt(n){if(hurtRemote){send({t:'hurt',n});return}if(mode!=='play'||performance.now()<(pl.safeUntil||0))return;n*=1+.3*envNK;const A=armour();n*=1-(A.red||0);if(pl.shield>0){const a=Math.min(pl.shield,n);pl.shield-=a;n-=a;if(a>0)burst(pl.pos.clone().add(new V3(0,1.2,0)),0x9adfff,10,5,.3)}S.hp-=n;pl.hurtT=0;SFX.hurt();$('#vig').style.opacity=.9;setTimeout(()=>$('#vig').style.opacity=0,180);if(S.hp<=0)die()}
+function hurt(n){if(hurtRemote){send({t:'hurt',n});return}if(mode!=='play'||performance.now()<(pl.safeUntil||0))return;n*=1+.3*envNK;const A=armour();n*=1-(A.red||0);n*=gearPen();if(pl.shield>0){const a=Math.min(pl.shield,n);pl.shield-=a;n-=a;if(a>0)burst(pl.pos.clone().add(new V3(0,1.2,0)),0x9adfff,10,5,.3)}S.hp-=n;pl.hurtT=0;SFX.hurt();$('#vig').style.opacity=.9;setTimeout(()=>$('#vig').style.opacity=0,180);if(S.hp<=0)die()}
 function die(){S.hp=0;setMode('dead');const lost=Math.floor(S.credits*.1);S.credits-=lost;$('#deadp').textContent=lost?`Lost ${fmt(lost)} credits in the scramble. The saucer beams him back…`:'The saucer beams him back…';try{document.exitPointerLock()}catch(e){}
   setTimeout(()=>{S.hp=maxHp();spawnPlayer();pl.safeUntil=performance.now()+3000;W.bolts.forEach(b=>world.remove(b.m));W.bolts=[];W.drones.forEach(d=>{d.aggro=false;d.provoked=false});setMode('play');requestLock();save()},2600)}
 
@@ -2136,7 +2159,7 @@ function updatePlayer(dt){
   const r=Math.hypot(pl.pos.x,pl.pos.z);if(r>188){pl.pos.x*=188/r;pl.pos.z*=188/r}
   stepC();let gy=Math.max(groundAt(pl.pos.x,pl.pos.z),colTop(pl.pos.x,pl.pos.z,_g0?Math.max(pl.pos.y,_y0):pl.pos.y));if(pl.bike){const w2=waterAt(pl.pos.x,pl.pos.z);gy=Math.max(gy,w2===null?-1e9:w2,T.liq&&T.liq.lava?T.liq.level:-1e9)+.55}if(pl.pos.y<=gy){pl.pos.y=gy;if(pl.vel.y<0)pl.vel.y=0;pl.ground=true}else pl.ground=pl.pos.y-gy<.05;
   if(pl.ground&&pl.fling>0&&pl.fling<1.3)pl.fling=0;if(T.liq&&T.liq.lava&&height(pl.pos.x,pl.pos.z)<T.liq.level+.1&&pl.pos.y<T.liq.level+.3){if((pl.lavaT=(pl.lavaT||0)-dt)<=0){pl.lavaT=.35;hurt(maxHp()*.12);burst(pl.pos,0xff6a20,10,5,.6,1)}}
-  pl.hurtT+=dt;const A_=armour();if(pl.hurtT>4&&S.hp<maxHp())S.hp=Math.min(maxHp(),S.hp+maxHp()*.12*(A_.regen||1)*dt);if(A_.shield&&pl.hurtT>3)pl.shield=Math.min(maxHp()*A_.shield,(pl.shield||0)+maxHp()*A_.shield*.25*dt);
+  pl.hurtT+=dt;const A_=armour();if(pl.hurtT>8&&S.hp<maxHp())S.hp=Math.min(maxHp(),S.hp+maxHp()*.03*(A_.regen||1)*dt);if(A_.shield&&pl.hurtT>3)pl.shield=Math.min(maxHp()*A_.shield,(pl.shield||0)+maxHp()*A_.shield*.25*dt);
   const moving=Math.hypot(pl.vel.x,pl.vel.z);if(pl.ground)pl.bob+=dt*moving*1.4;
   // camera
   const eye=tmpV.set(pl.pos.x,pl.pos.y+1.65,pl.pos.z);
@@ -2153,7 +2176,7 @@ function updateWorld(dt,t){
   const pp=pl.pos,eye=new V3(pp.x,pp.y+1.3,pp.z);const own=S.pl[PI_];
   // crystals
   for(const c of W.crystals){if(!c.alive){c.t-=dt;if(c.t<=0)placeCrystal(c);continue}c.g.rotation.y+=dt*1.2;c.g.position.y=c.base+Math.sin(t*2+c.base)*.18;
-    const d=c.g.position.distanceTo(eye);if(d<2.3){c.alive=false;c.g.visible=false;c.t=40+rand()*30;const v=Math.round(T.cval*hMult()*(1+.5*envNK));S.credits+=v;S.crystals++;S.gc=(S.gc||0)+1;SFX.pick();burst(c.g.position,T.crystal,24,5,.7,.6);toast('+'+v+' credits · +1 glow crystal');jobEvent('crystal',PI_);ev('collect');updRes()}}
+    const d=c.g.position.distanceTo(eye);if(d<2.3){c.alive=false;c.g.visible=false;c.t=40+rand()*30;const v=envNK>.5?2:1;S.crystals++;S.gc=(S.gc||0)+v;SFX.pick();burst(c.g.position,T.crystal,24,5,.7,.6);toast('+'+v+' glow crystal'+(v>1?'s · night bonus':''),'#8cff4a');jobEvent('crystal',PI_);ev('collect');updRes()}}
   updLoot(dt,t);
   for(const j of S.jobs)if(j.type==='courier'&&j.p===PI_&&!j.have){const b=W.beacons[j.bi%W.beacons.length];if(b&&Math.hypot(pp.x-b.x,pp.z-b.z)<7){j.have=1;SFX.win();toast('Parcel delivered! Collect your pay at the Trading Post','#ffd070');save()}}
   // beacons
