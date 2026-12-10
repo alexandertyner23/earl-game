@@ -203,7 +203,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 <div id="spec" class="hide"><div class="pan"><b id="specName"></b><span>W A S D fly · drag the mouse to look · Space up · C down · Shift fast · 1 – 9 change world · Esc leave</span></div><div id="specW"></div></div>
 <div id="help" class="hide"><span id="aimMode">Cursor aim</span> · <kbd>M</kbd> switch · <kbd>A</kbd><kbd>D</kbd> turn · <kbd>E</kbd> interact · <kbd>I</kbd> inventory · <kbd>V</kbd> camera · <kbd>N</kbd> music · <kbd>B</kbd> bike · <kbd>G</kbd> hook · <kbd>Esc</kbd> pause</div>
 
-<div id="pause" class="ov hide"><h2>Paused</h2><p>Earl is waiting patiently. Click to jump back in.</p><button class="go" id="bResume">Resume</button><button id="bTitle">Title screen</button><button id="bMusic">Music: on</button>
+<div id="pause" class="ov hide"><h2>Paused</h2><p>Earl is waiting patiently. Click to jump back in.</p><button class="go" id="bResume">Resume</button><button id="bTitle">Title screen</button><button id="bMusic">Music: on</button><button id="bGfx">Graphics: Best</button>
 <div id="coopBox"><h3>Co-op</h3><p id="coopSt"></p><div id="nameRow"><input id="pName" maxlength="16" autocomplete="off" placeholder="Your name (shown to your friend)" aria-label="Your name"></div><button class="go" id="bHost">Host a game</button><div id="joinRow"><input id="joinCode" maxlength="8" autocomplete="off" placeholder="Room code" aria-label="Room code"><button id="bJoin">Join</button></div><div id="giftRow" class="hide"><input id="giftAmt" type="number" min="1" step="1" inputmode="numeric" placeholder="Credits" aria-label="Credits to give"><button id="bGift">Give to friend</button></div><button id="bLeave" class="hide">Leave co-op</button></div></div>
 <div id="xfer" class="ov hide"><div class="card"><h2 id="xH" style="margin:0 0 8px"></h2><p id="xP"></p><textarea id="xTa" rows="6" spellcheck="false" aria-label="Save code"></textarea><div class="row"><button class="go" id="xGo"></button><button id="xClose">Close</button></div></div></div>
 <div id="dead" class="ov hide"><h2>Earl got zapped</h2><p id="deadp">The saucer beams him back…</p></div>
@@ -318,7 +318,7 @@ const farmRate=lv=>[0,2,3.5,5.5][lv]||0;const farmCap=lv=>lv*25;
 const farmCost=(i,lv)=>lv>=3?undefined:Math.max(80,Math.round(PLANETS[i].outpost*1.5))*[1,3,8][lv];
 const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
 
-const GAME_VERSION='1.8';
+const GAME_VERSION='1.9';
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
@@ -419,7 +419,8 @@ const conqCount=()=>S.pl.filter(p=>p.c).length;
 /* ---------------- renderer ---------------- */
 const canvas=$('#gl');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-let PR=Math.min(devicePixelRatio,1.5);renderer.setPixelRatio(PR);
+let gfxFast=(()=>{try{return localStorage.getItem('earl-gfx')==='fast'}catch(e){return false}})();const prMax=()=>gfxFast?1:Math.min(devicePixelRatio,1.5);
+let PR=prMax();renderer.setPixelRatio(PR);
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
@@ -438,7 +439,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 const pmrem=new THREE.PMREMGenerator(renderer);
 
 const hemi=new THREE.HemisphereLight(0xffffff,0x333333,.35);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffffff,1.05);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+const sun=new THREE.DirectionalLight(0xffffff,1.05);sun.castShadow=!gfxFast;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,near:1,far:420});sun.shadow.bias=-.0004;sun.shadow.normalBias=.05;
 scene.add(sun,sun.target);
 
@@ -1339,6 +1340,8 @@ function musStep(step,t){const S_=mus.song,c=mus.c,spb=60/c.bpm/4,bar=Math.floor
   const dr=musBoss?3:c.drum;if(dr){if(s%8===0||(musBoss&&s%4===0))mKick(t,.2);if(dr>=2&&s%8===4)mHit(t,.07,1500,.14);if(s%2===0)mHit(t,s%4?.012:.022,7000,.04);if(dr>=3&&s%2===1)mHit(t,.008,8000,.03)}}
 setInterval(()=>{if(!AC||!mus)return;const now=AC.currentTime;if(mus.next<now-.2)mus.next=now+.05;const spb=60/mus.c.bpm/4;while(mus.next<now+.3){musStep(mus.step,mus.next);mus.next+=spb;mus.step++}},50);
 function toggleMusic(){musicOn=!musicOn;lsSet('earl-music',musicOn?'on':'off');if(musicOn)startMusic(PI_);else stopMusic();$('#bMusic').textContent='Music: '+(musicOn?'on':'off');toast(musicOn?'Music on':'Music off','#8cff4a')}
+function setGfx(f){gfxFast=f;try{localStorage.setItem('earl-gfx',f?'fast':'best')}catch(e){}sun.castShadow=!f;PR=prMax();applyPR();const b=document.getElementById('bGfx');if(b)b.textContent='Graphics: '+(f?'Fast':'Best')}
+addEventListener('DOMContentLoaded',()=>{});setTimeout(()=>{const b=document.getElementById('bGfx');if(!b)return;b.textContent='Graphics: '+(gfxFast?'Fast':'Best');b.onclick=()=>{setGfx(!gfxFast);toast(gfxFast?'Fast graphics: no glow or shadows, lower resolution':'Best graphics','#8cff4a')}},0);
 
 /* ---------------- player ---------------- */
 const pl={pos:new V3(),vel:new V3(),yaw:0,pitch:0,ground:false,hurtT:9,fireCD:0,bob:0,recoil:0,third:false,firing:false};
@@ -1741,7 +1744,7 @@ $('#bGift').onclick=sendGift;$('#giftAmt').addEventListener('keydown',e=>{if(e.k
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
 $('#pName').value=myName;$('#pName').addEventListener('input',e=>{myName=e.target.value.trim().slice(0,16);lsSet('earl-name',myName)});
-$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: buildings sit firmly on the ground, and the galaxy map tells you if your gear is ready for each world';
+$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: smoother Voidspire, and a Fast graphics setting in the Esc menu for slower computers';
 
 /* ---------------- world mobs ---------------- */
 function makeWalker(kind,hx,hz,boss){
@@ -1800,13 +1803,13 @@ function makeFlyer(kind,hx,hz,boss){const g=new THREE.Group();let eye,eyeM,r,ani
     for(const s of[-1,1])mesh(cone(.12,.55,6),rock,s*.32,.62,.1,g).rotation.z=-s*.5;
     wing(wingTex('imp'),.45,-.1,1.4,1.1,1);
     anim=(d,t,dt)=>{const f=Math.sin(t*10+d.ph)*.6;for(const w of P.w)w.piv.rotation.z=w.s*f;if(rand()<dt*10)burst(d.g.position.clone().add(new V3(0,-.4*d.g.scale.x,0)),0xff7a2a,1,1.5,.6,.5)};r=1.15}
-  else{const dm=new THREE.MeshStandardMaterial({color:0x2affea,transparent:true,opacity:.55,emissive:0x1affd0,emissiveIntensity:.9,roughness:.1,side:THREE.DoubleSide});
+  else{const dm=makeFlyer.dm||(makeFlyer.dm=new THREE.MeshStandardMaterial({color:0x2affea,transparent:true,opacity:.55,emissive:0x1affd0,emissiveIntensity:.9,roughness:.1,side:THREE.DoubleSide}));
     const dome=mesh(new THREE.SphereGeometry(.85,20,12,0,TAU,0,Math.PI/2),dm,0,0,0,g);
     eyeM=G(0xffffff,3);eye=mesh(sph(.25,12,10),eyeM,0,.25,.1,g);
     const tm=G(0x3affea,1.6);for(let i=0;i<6;i++){const a=i/6*TAU;const piv=new THREE.Group();piv.position.set(Math.cos(a)*.55,0,Math.sin(a)*.55);g.add(piv);mesh(cyl(.05,.015,1.6,5),tm,0,-.8,0,piv);P.t.push({piv,a})}
     anim=(d,t)=>{for(const q of P.t){q.piv.rotation.x=Math.sin(t*3+q.a+d.ph)*.35;q.piv.rotation.z=Math.cos(t*2.6+q.a)*.3}dome.scale.y=1+Math.sin(t*4+d.ph)*.08};r=1.25}
   if(boss){const crown=M(0xe8c050,{metalness:.85,roughness:.25,emissive:0x5a4010,emissiveIntensity:.4});mesh(cyl(.3,.27,.16,10),crown,0,.8,.2,g);for(let i=0;i<5;i++){const a=i/5*TAU;mesh(cone(.07,.24,4),crown,Math.cos(a)*.27,.98,.2+Math.sin(a)*.27,g)}}
-  const s=boss?4:1;g.scale.setScalar(s);world.add(g);g.position.set(hx,height(hx,hz)+(boss?14:5),hz);g.traverse(m=>{if(m.isMesh)m.castShadow=true});
+  const s=boss?4:1;g.scale.setScalar(s);world.add(g);g.position.set(hx,height(hx,hz)+(boss?14:5),hz);{let first=true;g.traverse(m=>{if(m.isMesh){m.castShadow=first;first=false}})}
   const hp=boss?T.bossHp:Math.round(20*Math.pow(1.62,T.tier));
   return{g,eye,eyeM,anim,home:new V3(hx,0,hz),vel:new V3(),hp,max:hp,alive:true,aggro:false,provoked:false,cd:1+rand()*2,ph:rand()*TAU,respawn:0,boss,r:boss?4.2:r,flash:0}}
 function buildArena(){const pd=pads.find(p=>p.z===-110);if(!pd)return;const g=new THREE.Group();g.position.set(0,pd.h,-110);world.add(g);const st=M(0x55555f,{roughness:.9,flatShading:true}),glow=G(T.mobCol,2.4);
@@ -2277,7 +2280,7 @@ function updMarkers(){let n=0;const q=Q[S.quest],own=S.pl[PI_],pp=pl.pos;const a
 /* ---------------- loop ---------------- */
 let last=performance.now(),saveT=0,acc=0,perfAcc=0,perfN=0;
 function applyPR(){renderer.setPixelRatio(PR);renderer.setSize(innerWidth,innerHeight);if(composer){composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight)}}
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1000);last=now;perfAcc+=dt;perfN++;if(perfAcc>2.5){const ft=perfAcc/perfN;perfAcc=0;perfN=0;if(ft>.026&&PR>.75){PR=Math.max(.75,PR-.25);applyPR()}else if(ft<.012&&PR<Math.min(devicePixelRatio,1.5)){PR=Math.min(devicePixelRatio,1.5,PR+.25);applyPR()}}const t=now/1000;
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1000);last=now;perfAcc+=dt;perfN++;if(perfAcc>2.5){const ft=perfAcc/perfN;perfAcc=0;perfN=0;if(ft>.026&&mode==='play'&&!gfxFast&&PR<=.75&&!window._gfxTip){window._gfxTip=1;toast('The game is running slowly. Press Esc and switch Graphics to Fast.','#ffd070')}if(ft>.026&&PR>.6){PR=Math.max(.6,PR-.2);applyPR()}else if(ft<.012&&PR<prMax()){PR=Math.min(prMax(),PR+.25);applyPR()}}const t=now/1000;
   if(mode==='title'){const a=Math.sin(t*.15)*.7+.35;const c=new V3(Math.sin(a)*4.2-1,pads[0].h+2.1,Math.cos(a)*4.2+9);earl.position.set(0,pads[0].h,9);earl.rotation.y=Math.sin(t*.3)*.3;earl.userData.armR.rotation.set(0,0,-2.6+Math.sin(t*4)*.3);setHeld(earl,null);camera.position.copy(c);camera.lookAt(earl.position.x-1.5,earl.position.y+1.6,earl.position.z);fp.visible=false;
     ship.userData.lights.forEach((l,i)=>{l.material.emissiveIntensity=((Math.floor(t*3)+i)%4===0)?.3:(i%4===3?1.1:1.8)});grub.position.y=pads[0].h+Math.abs(Math.sin(t*2.2))*.25;grub.lookAt(camera.position.x,grub.position.y,camera.position.z)}
   if(mode==='cut')updCut(dt,t);
@@ -2300,7 +2303,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1
   skyG.position.copy(cp);updEnv(dt,t,cp);clouds.position.set(cp.x,165,cp.z);cloudMat.uniforms.off.value.set(cp.x/400+t*.004,-cp.z/400+t*.0015);grassU.value=t;
   if(W.emit&&mode!=='title')for(const e of W.emit)if(rand()<dt*2.2&&Math.abs(e.x-cp.x)+Math.abs(e.z-cp.z)<110)burst(new V3(e.x+(rand()-.5),e.y,e.z+(rand()-.5)),rand()<.6?e.c:0x5a5050,2,2.5,1.6,3);
   const sd=skyMat.uniforms.sunD.value;const fc=mode==='play'?pl.pos:earl.position;sun.position.set(fc.x+sd.x*200,fc.y+sd.y*200,fc.z+sd.z*200);sun.target.position.copy(fc);
-  if(composer)composer.render();else renderer.render(scene,camera);
+  if(composer&&!gfxFast)composer.render();else renderer.render(scene,camera);
 }
 function refreshUpgBtns(){document.querySelectorAll('[data-up]').forEach(b=>{const k=b.dataset.up,c=UPG[k].costs[S.up[k]];if(c!==undefined)b.disabled=S.credits<c})}
 
