@@ -23,7 +23,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min
 button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 button.go{background:var(--g);color:#08200a;font-weight:600}
 button.red{background:var(--r);color:#fff;font-weight:600}
-button:disabled{opacity:.4;cursor:not-allowed}
+button:disabled{opacity:.4;cursor:not-allowed}button.go:disabled{background:#3a3f55;color:#a8aecc;box-shadow:none;opacity:.75}
 .hide{display:none!important}
 .ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center}
 /* loading + title */
@@ -156,6 +156,10 @@ td.n,th.n{text-align:right;white-space:nowrap}
 #cutFade{position:absolute;inset:0;background:#000;opacity:0}
 (max-width:760px){#tab-gal{grid-template-columns:1fr;grid-template-rows:minmax(260px,1fr) auto;overflow:auto}#help{display:none}#planet{top:auto;bottom:80px}}
 @media (prefers-reduced-motion:reduce){.toast,#banner.show{animation-duration:.01s}}
+.rec{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12.5px;color:#ff9a8a;margin-top:2px}.rec span.ok{color:#9aff8a}.rec i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;transform:rotate(45deg)}.rec small{opacity:.65}
+#nameRow input{width:100%;box-sizing:border-box;margin:4px 0 8px}
+#spec{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;text-align:center;max-width:94vw}#spec .pan{display:inline-flex;flex-direction:column;gap:4px;padding:10px 16px}#spec .pan span{font-size:13px;color:#c4cae6}
+#specW{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}#specW button{font-size:12px;padding:6px 10px}#specW button.on{outline:2px solid #8cff4a}
 </style>
 </head>
 <body>
@@ -170,15 +174,15 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <p>Earl is a small green alien with a big red hat. When the Kruggs kidnap his wife Pearl, he sets out to build an empire big enough to get her back, one planet at a time.</p>
   <div id="camps"></div>
   <form id="newCamp" class="newc"><input id="campName" maxlength="40" autocomplete="off" placeholder="Name your campaign" aria-label="Campaign name"><button class="go" type="submit">New campaign</button></form>
-  <button id="bImport" type="button">Import a save</button>
-  <div class="keys"><kbd>W / S or ↑ / ↓</kbd><span>Walk forward / back</span><kbd>A / D or ← / →</kbd><span>Turn left / right</span><kbd>Mouse / trackpad</kbd><span>Move the crosshair, click to zap (hold to keep firing)</span><kbd>1 – 8 / scroll</kbd><span>Switch weapons</span><kbd>R / F</kbd><span>Look up / down</span><kbd>Q / Z</kbd><span>Side-step</span><kbd>M</kbd><span>Switch to classic mouse-look</span><kbd>Space / Shift</kbd><span>Jump / sprint</span><kbd>E</kbd><span>Talk, build, board the saucer</span><kbd>V</kbd><span>Look at Earl (third person)</span><kbd>Esc</kbd><span>Pause · play co-op with a friend</span></div>
+  <button id="bImport" type="button">Import a save</button> <button id="bSpec" type="button">Spectator mode</button>
+  <div class="keys"><kbd>W / S or ↑ / ↓</kbd><span>Walk forward / back</span><kbd>A / D or ← / →</kbd><span>Turn left / right</span><kbd>Mouse / trackpad</kbd><span>Move the crosshair, click to zap (hold to keep firing)</span><kbd>1 – 8 / scroll</kbd><span>Switch weapons</span><kbd>R / F</kbd><span>Look up / down</span><kbd>Q / Z</kbd><span>Side-step</span><kbd>M</kbd><span>Switch to classic mouse-look</span><kbd>Space / Shift</kbd><span>Jump / sprint</span><kbd>I</kbd><span>Inventory</span><kbd>E</kbd><span>Talk, build, board the saucer</span><kbd>V</kbd><span>Look at Earl (third person)</span><kbd>Esc</kbd><span>Pause · play co-op with a friend</span></div>
   <p style="font-size:13px;margin-top:16px;color:#8f98bf">Best with keyboard and mouse. Progress saves in this browser.</p>
 </div></div>
 
 <div id="hud" class="hide">
   <div id="marks"></div>
   <div id="vig"></div>
-  <div id="res" class="pan"><div class="big"><span class="coin"></span><span id="cred">0</span></div><div class="sm"><div class="rank" id="rank">Moon Nobody</div><div id="inc">+0 / sec tribute</div></div></div>
+  <div id="res" class="pan"><div class="big"><span class="coin"></span><span id="cred">0</span></div><div class="sm"><div class="rank" id="rank">Moon Nobody</div><div id="inc">No farms yet</div></div></div>
   <div id="quest" class="pan"><div class="lab">Current task</div><div class="txt" id="qtxt"></div><div class="prog" id="qprog"></div></div>
   <div id="planet" class="pan"><div class="nm" id="pnm"></div><div class="tg" id="ptg"></div><ul id="pchk"></ul></div>
   <div id="boss" class="pan hide"><span id="bossn">Kesh Overseer</span><div class="b"><i id="bossb"></i></div></div>
@@ -192,10 +196,11 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div id="tx" class="pan off"><svg viewBox="0 0 60 60" aria-hidden="true"><ellipse cx="30" cy="38" rx="22" ry="18" fill="#8a4dd6"/><ellipse cx="30" cy="38" rx="22" ry="18" fill="url(#gg)"/><defs><radialGradient id="gg" cx=".35" cy=".3"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="30" cy="33" r="9" fill="#fff"/><circle cx="31" cy="34" r="5" fill="#141020"/><circle cx="29" cy="32" r="1.6" fill="#fff"/><path d="M24 44q6 4 12 0" stroke="#2a1440" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M18 24 L30 4 L40 22Z" fill="#2fb34a"/><circle cx="30" cy="4" r="3.5" fill="#fff"/><rect x="16" y="21" width="28" height="5" rx="2.5" fill="#fff"/></svg><div><b>Grub, saucer mechanic</b><p id="txp"></p></div></div>
   <div id="banner"><h3 id="banh"></h3><p id="banp"></p></div>
 </div>
-<div id="help" class="hide"><span id="aimMode">Cursor aim</span> · <kbd>M</kbd> switch · <kbd>A</kbd><kbd>D</kbd> turn · <kbd>E</kbd> interact · <kbd>V</kbd> camera · <kbd>Esc</kbd> pause</div>
+<div id="spec" class="hide"><div class="pan"><b id="specName"></b><span>W A S D fly · drag the mouse to look · Space up · C down · Shift fast · 1 – 9 change world · Esc leave</span></div><div id="specW"></div></div>
+<div id="help" class="hide"><span id="aimMode">Cursor aim</span> · <kbd>M</kbd> switch · <kbd>A</kbd><kbd>D</kbd> turn · <kbd>E</kbd> interact · <kbd>I</kbd> inventory · <kbd>V</kbd> camera · <kbd>N</kbd> music · <kbd>Esc</kbd> pause</div>
 
-<div id="pause" class="ov hide"><h2>Paused</h2><p>Earl is waiting patiently. Click to jump back in.</p><button class="go" id="bResume">Resume</button><button id="bTitle">Title screen</button>
-<div id="coopBox"><h3>Co-op</h3><p id="coopSt"></p><button class="go" id="bHost">Host a game</button><div id="joinRow"><input id="joinCode" maxlength="8" autocomplete="off" placeholder="Room code" aria-label="Room code"><button id="bJoin">Join</button></div><div id="giftRow" class="hide"><input id="giftAmt" type="number" min="1" step="1" inputmode="numeric" placeholder="Credits" aria-label="Credits to give"><button id="bGift">Give to friend</button></div><button id="bLeave" class="hide">Leave co-op</button></div></div>
+<div id="pause" class="ov hide"><h2>Paused</h2><p>Earl is waiting patiently. Click to jump back in.</p><button class="go" id="bResume">Resume</button><button id="bTitle">Title screen</button><button id="bMusic">Music: on</button>
+<div id="coopBox"><h3>Co-op</h3><p id="coopSt"></p><div id="nameRow"><input id="pName" maxlength="16" autocomplete="off" placeholder="Your name (shown to your friend)" aria-label="Your name"></div><button class="go" id="bHost">Host a game</button><div id="joinRow"><input id="joinCode" maxlength="8" autocomplete="off" placeholder="Room code" aria-label="Room code"><button id="bJoin">Join</button></div><div id="giftRow" class="hide"><input id="giftAmt" type="number" min="1" step="1" inputmode="numeric" placeholder="Credits" aria-label="Credits to give"><button id="bGift">Give to friend</button></div><button id="bLeave" class="hide">Leave co-op</button></div></div>
 <div id="xfer" class="ov hide"><div class="card"><h2 id="xH" style="margin:0 0 8px"></h2><p id="xP"></p><textarea id="xTa" rows="6" spellcheck="false" aria-label="Save code"></textarea><div class="row"><button class="go" id="xGo"></button><button id="xClose">Close</button></div></div></div>
 <div id="dead" class="ov hide"><h2>Earl got zapped</h2><p id="deadp">The saucer beams him back…</p></div>
 <canvas id="warp" class="hide"></canvas>
@@ -289,6 +294,19 @@ PLANETS.forEach((P,i)=>{P.income*=.25;const m=MOBDEF[i];if(!m)return;P.mob=m.mob
 // Bosses: each has its own model and ability (7 and 8 keep their classic models).
 const BOSSX={1:{k:'queen',ab:'swarm',min:6,d:'Calls swarms of Glimmer Moths to fight for her'},2:{k:'sandmaw',ab:'burrow',d:'Burrows underground and bursts up right under you'},3:{k:'titan',ab:'roar',d:'Roars a blizzard that freezes you and flings ice shards'},4:{k:'bog',ab:'split',min:9,d:'Splits off baby blobs as she gets hurt, and spits goo'},5:{k:'tyrant',ab:'meteor',d:'Rains meteors from the sky. Get out of the red circles!'},6:{k:'warden',ab:'blink',d:'Blinks around you and fires rings of void bolts'},7:{d:'Fires five-bolt volleys from high above'},8:{d:'Stomps the ground and hurls boulders when you back off'}};
 for(const i in BOSSX){const P=PLANETS[i],b=BOSSX[i];P.bossKind=b.k;P.bossAb=b.ab;P.minions=b.min||0;P.abDesc=b.d}
+PLANETS.forEach(P=>{if(P.bossHp)P.bossHp=Math.round(P.bossHp*1.75/10)*10}); // v1.4: bosses are tougher
+// v1.4: every world has two extra kinds of mob, each with its own skill.
+const VARS={
+ 1:[{n:'Dust Moth',sk:'bomber',tint:0xffd070,hp:.6,sc:.85},{n:'Shimmer Moth',sk:'healer',tint:0x8affc0,hp:.9,sc:1.15}],
+ 2:[{n:'Sand Spitter',sk:'spitter',tint:0x9ad84a,hp:.8,sc:.9},{n:'Dune Charger',sk:'charger',tint:0xff5a3a,hp:1.3,sc:1.15}],
+ 3:[{n:'Snowball Yetling',sk:'spitter',tint:0xffffff,hp:.85,sc:.9,frz:1},{n:'Yetling Brute',sk:'charger',tint:0x4a6aff,hp:2.4,sc:1.4}],
+ 4:[{n:'Boom Blob',sk:'bomber',tint:0xff6a2a,hp:.6,sc:.85},{n:'Spore Blob',sk:'spitter',tint:0xd070ff,hp:.9,sc:1}],
+ 5:[{n:'Magma Bomber',sk:'bomber',tint:0xffe040,hp:.6,sc:.9},{n:'Ember Sniper',sk:'sniper',tint:0xff2a6a,hp:.8,sc:1}],
+ 6:[{n:'Void Mender',sk:'healer',tint:0x8aff8a,hp:.9,sc:1.15},{n:'Blink Wisp',sk:'blinker',tint:0xd040ff,hp:1,sc:1}],
+ 7:[{n:'Kesh Sniper',sk:'sniper',tint:0x40d8ff,hp:.8,sc:.9},{n:'Kesh Bomber',sk:'bomber',tint:0xffd040,hp:.6,sc:.85}],
+ 8:[{n:'Krugg Hurler',sk:'spitter',tint:0x9aa0b0,hp:.9,sc:1,rock:1},{n:'Krugg Brute',sk:'charger',tint:0x1a2a90,hp:2.4,sc:1.4}]};
+const SKILL_TXT={bomber:'dive in and explode',healer:'heal the mobs around them',spitter:'spit from a distance',charger:'charge at you',sniper:'shoot hard from far away',blinker:'teleport around you'};
+for(const i in VARS){const V=VARS[i];PLANETS[i].intro+=` Watch out for ${V[0].n}s, which ${SKILL_TXT[V[0].sk]}, and ${V[1].n}s, which ${SKILL_TXT[V[1].sk]}.`}
 // Farms: one per planet, each makes that planet's own goods once the planet is conquered.
 const FARMS=[{name:'Snowberry Patch',good:'Snowberries',col:0xff4a6a},{name:'Moth Silk Farm',good:'Moth Silk',col:0xff9af0},{name:'Cactus Juicery',good:'Cactus Juice',col:0x5adf9a},{name:'Frost Gem Mine',good:'Frost Gems',col:0x9adfff},{name:'Glowshroom Beds',good:'Glowshrooms',col:0xc8ff3a},{name:'Obsidian Forge',good:'Obsidian',col:0xff7a2a},{name:'Neon Gas Rig',good:'Neon Gas',col:0x3affea},{name:'Royal Tea Garden',good:'Kesh Tea',col:0xe0b050},{name:'Inkberry Orchard',good:'Inkberries',col:0x5a7aff}];
 const goodVal=i=>Math.round(5*Math.pow(1.6,PLANETS[i].tier));
@@ -296,12 +314,12 @@ const farmRate=lv=>[0,2,3.5,5.5][lv]||0;const farmCap=lv=>lv*25;
 const farmCost=(i,lv)=>lv>=3?undefined:Math.max(80,Math.round(PLANETS[i].outpost*1.5))*[1,3,8][lv];
 const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
 
-const GAME_VERSION='1.3';
+const GAME_VERSION='1.4';
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
  boots:{name:'Moon Boots',desc:'Walk faster and jump higher.',costs:[70,320,950,2600]},
- harvest:{name:'Tribute Office',desc:'More credits from crystals and planet tribute.',costs:[200,850,2600,7200]},
+ harvest:{name:'Harvest Office',desc:'Crystals are worth more and every farm grows faster.',costs:[200,850,2600,7200]},
  warp:{name:'Warp Drive',desc:'Each tier reaches one planet deeper into the galaxy.',costs:[100,450,1000,2000,3800,6500,11000,18000]}};
 // Weapons are sold at the Zap Shack, armour at Fur & Plate (both on Zorblax Minor).
 const WEAPONS=[
@@ -319,20 +337,43 @@ const ARMOURS=[
  {id:'reindeer',name:'Reindeer Plate',desc:'Blocks 25% of all damage and +10% health. A little heavy, so slightly slower.',cost:700,hp:1.1,red:.25,speed:.93,col:0x8a5a30,emi:0x4a2a10},
  {id:'frost',name:'Snowflake Shield',desc:'+20% health plus an ice shield that soaks up hits and recharges.',cost:2400,hp:1.2,red:.1,shield:.5,col:0x7ac8ff,emi:0x2a78c0},
  {id:'hide',name:'Krugg-Hide Coat',desc:'Woven from shed Krugg fur. Blocks 40% of damage and heals twice as fast.',cost:9000,hp:1.4,red:.4,regen:2,col:0x7a90ff,emi:0x2a4ad8,hatch:1}];
+// v1.4: weapons, armour and gear upgrades are built from materials. Credits pay for buildings and the ship.
+// Materials: 'gc' glow crystals, 'L<i>' loot from planet i, 'G<i>' farm goods from planet i.
+const WTIER={rapid:1,scatter:2,lobber:3,rail:5,cane:0,sword:3,hammer:6},ATIER={tinsel:0,reindeer:2,frost:4,hide:7},UTIER={blaster:[0,0,1,2,3,4,5,6],suit:[0,1,2,3,4,5],boots:[0,1,3,5]};
+const recipe=t=>{const r=[['gc',5+4*t]];if(t>=1)r.push(['L'+t,2+t],['G'+(t-1),3+2*(t-1)]);return r};
+const matName=id=>id==='gc'?'Glow Crystals':id[0]==='L'?PLANETS[+id.slice(1)].loot:FARMS[+id.slice(1)].good;
+const matCol=id=>id==='gc'?0x8cff4a:id[0]==='L'?PLANETS[+id.slice(1)].mobCol:FARMS[+id.slice(1)].col;
+const matHave=id=>Math.floor(id==='gc'?S.gc||0:id[0]==='L'?S.loot[+id.slice(1)]||0:S.goods[+id.slice(1)]||0);
+function matTake(id,n){if(id==='gc')S.gc-=n;else if(id[0]==='L')S.loot[+id.slice(1)]-=n;else S.goods[+id.slice(1)]-=n}
+function matGive(id,n){if(id==='gc')S.gc=(S.gc||0)+n;else{const i=+id.slice(1),o=id[0]==='L'?S.loot:S.goods;o[i]=(o[i]||0)+n}}
+const canMake=r=>!!S.sandbox||r.every(([id,n])=>matHave(id)>=n);
+function payRecipe(r){if(S.sandbox)return true;if(!canMake(r))return false;r.forEach(([id,n])=>matTake(id,n));return true}
+const recH=r=>'<div class="rec">'+r.map(([id,n])=>{const h=matHave(id);return`<span class="${h>=n||S.sandbox?'ok':''}"><i style="background:${hexC(matCol(id))}"></i>${n} ${esc(matName(id))} <small>(have ${fmt(h)})</small></span>`}).join('')+'</div>';
+// People who post requests on the Trading Post board. One lives by the saucer on each planet.
+const NPCS=[
+ {n:'Granny Snorf',c:0xff9a6a,h:0x2a8a4a,hi:"Hello dear! When I need something I pin a note on the Trading Post board.",why:['is knitting hats for the whole moon','wants to bake a surprise for Grub','is decorating her porch for the holidays']},
+ {n:'Twinkle',c:0xffa8f0,h:0x8a2ad8,hi:"Ooh, a visitor! I look after the shy moths. Check the Trading Post board for my wish list.",why:['is sewing a glitter quilt','needs bait for the shy moths','is throwing a midnight crystal party']},
+ {n:'Sheriff Dusty',c:0xe0a050,h:0x6a3a1a,hi:"Howdy, partner. I post bounties and odd jobs on the Trading Post board back on Zorblax.",why:['is entering the big dune rodeo','needs supplies for the town jail','is fixing the town water pump']},
+ {n:'Chef Brrr',c:0x9adfff,h:0xf4ece0,hi:"Brrr! Hungry? No? Well, I always need ingredients. Look for my notes on the Trading Post board.",why:['is cooking a frozen feast','ran out of soup ingredients','is carving a giant ice sculpture']},
+ {n:'Mama Sludge',c:0x8aff5a,h:0x5a3a1a,hi:"Mind the puddles, sweetie. If I need anything I'll post it on the Trading Post board.",why:['is brewing a pot of swamp stew','wants to cheer up her sad blobs','is patching the roof of her mud hut']},
+ {n:'Smithy Cinder',c:0xff7a2a,h:0x2a2a2a,hi:"Hot work, this. I post orders on the Trading Post board when the forge runs low.",why:['is forging a brand new anvil','needs fuel for the great forge','is making armour for her apprentices']},
+ {n:'Professor Hum',c:0x3affea,h:0x5a2ad8,hi:"Fascinating! A living Earl! I post research requests on the Trading Post board.",why:['is running a delicate void experiment','wants samples for the galaxy museum','is repairing the big star telescope']},
+ {n:'Lady Vexa',c:0xff6a8a,h:0xe0b050,hi:"The Dominion has fallen, but a lady still entertains. My requests are on the Trading Post board.",why:['is hosting a royal banquet','wants gifts for the new palace staff','is redecorating the throne room']},
+ {n:'Inky',c:0x6a8aff,h:0xe8eeff,hi:"Hi! I'm a Krugg but I'm a nice one! I put my wishes on the Trading Post board.",why:['wants to make friends with the other Krugg kids','is building a giant pillow fort','wants to give Pearl a present']}];
 const RANKS=['Moon Nobody','Local Warlord','Sector Boss','System Baron','Star Duke','Nebula Overlord','Void Regent','Grand Marshal','Kesh Conqueror','Galactic Emperor'];
 
 const Q=[
  {t:'talk',x:'Talk to Grub beside your saucer',m:"Earl! The Kruggs took Pearl! They grabbed her and blasted off toward the galactic rim. We can't fight them like this. We need weapons, armour, a whole empire. Come talk to me, I'm by the saucer."},
  {t:'collect',n:5,r:15,x:'Collect 5 glow-crystals',m:"First things first. Every empire starts with pocket change. Grab 5 glow-crystals, the green sparkly bits. Just walk into them."},
- {t:'buy',k:'blaster',n:1,x:'Buy the Zap Blaster at the Zap Shack',m:"Nice haul. The Zap Shack is the shop with the giant ray gun on the roof. Walk up, press E and buy a Zap Blaster. Please don't point it at me."},
+ {t:'buy',k:'blaster',n:1,x:'Build the Zap Blaster at the Zap Shack',m:"Nice haul. The Zap Shack is the shop with the giant ray gun on the roof. Zib builds weapons from materials, not credits. Hand over 5 glow-crystals for a Zap Blaster. Please don't point it at me."},
  {t:'target',n:3,r:30,x:'Hit 3 targets at the shooting range',m:"Now practise. The shooting range has cardboard Kruggs, the only Kruggs I'm brave enough to face. Point at one and click to zap it."},
- {t:'armour',r:20,x:'Buy any armour at Fur & Plate',m:"Good shooting! Real Kruggs claw back though. Fur & Plate, the shop with the big shield on top, sells armour. Buy something and it'll show on your sleeves."},
+ {t:'armour',r:20,x:'Build any armour at Fur & Plate',m:"Good shooting! Real Kruggs claw back though. Fur & Plate, the shop with the big shield on top, makes armour from materials. Grab a few more glow-crystals, build something and it'll show on your sleeves."},
  {t:'beacon',p:0,x:'Capture the old beacon on the ridge',m:"There's an old beacon out past the trees. Follow the gold marker and stand in its ring until it turns green."},
  {t:'outpost',p:0,x:'Build an outpost on the glowing pad',m:"The beacon is ours! Now build an outpost on the glowing pad near the saucer. Every empire needs a shed."},
  {t:'conquer',p:0,x:'Claim Zorblax Minor',m:"Almost there. Check the list in the top right corner and finish whatever is left."},
- {t:'buy',k:'warp',n:1,x:'Upgrade the warp drive to tier 1',m:"Zorblax Minor is officially your base, and it pays tribute every second. Pearl is out there. Upgrade the warp drive at the saucer console and we go after her."}];
-const EXTRA={1:{t:'buy',k:'suit',n:1,x:'Buy Santa Suit Plating',m:"Glimmerwick is ours! Before we go further, warp home to Zorblax and buy Suit Plating at Fur & Plate. The drones out there aren't scrap."},
- 2:{t:'buy',k:'harvest',n:1,x:'Open a Tribute Office',m:"Two planets paying tribute! Open a Tribute Office so the credits roll in faster."},
+ {t:'buy',k:'warp',n:1,x:'Upgrade the warp drive to tier 1',m:"Zorblax Minor is officially your base. Set up the Snowberry Patch on the farm plot so it starts earning credits. Pearl is out there. Upgrade the warp drive at the saucer console and we go after her."}];
+const EXTRA={1:{t:'buy',k:'suit',n:1,x:'Build Suit Plating at Fur & Plate',m:"Glimmerwick is ours! Before we go further, warp home to Zorblax and have Suit Plating built at Fur & Plate. Bring glow-crystals. The moths out there aren't kidding."},
+ 2:{t:'buy',k:'harvest',n:1,x:'Open a Harvest Office',m:"Two planets in the empire! Open a Harvest Office at the saucer console. Crystals are worth more and every farm grows faster."},
  3:{t:'buy',k:'blaster',n:4,x:'Get Weapon Power to level 4 at the Zap Shack',m:"Frostooth fell! The drones ahead are tough. Pop home and get Weapon Power to level 4. Try the Scatter Zapper while you're there."},
  7:{t:'buy',k:'blaster',n:7,x:'Get Weapon Power to level 7 at the Zap Shack',m:"The Kesh Dominion has fallen! And I've found Pearl's signal: Kruggtopia, past the galactic rim. Get Weapon Power to level 7 before we go get her. The Krugg Buster would help too."},
  5:{t:'buy',k:'boots',n:2,x:'Upgrade Moon Boots to level 2',m:"Cinderhowl is ours. Faster Moon Boots from Fur & Plate will help you dodge the Voidspire patrols."}};
@@ -342,11 +383,11 @@ for(let p=1;p<PLANETS.length;p++){
   Q.push({t:'conquer',p,x:`Conquer ${PLANETS[p].name}`,m:PLANETS[p].intro});
   if(EXTRA[p])Q.push(EXTRA[p]);
 }
-Q.push({t:'done',x:'Rule the galaxy. Pearl is home.',m:"You did it, Emperor Earl! Pearl is safe at home, the Kruggs bow to you, and every planet pays tribute. The galaxy is yours."});
+Q.push({t:'done',x:'Rule the galaxy. Pearl is home.',m:"You did it, Emperor Earl! Pearl is safe at home, the Kruggs bow to you, and every planet's farms are growing. The galaxy is yours."});
 
 /* ---------------- state ---------------- */
 const KEY='earl-galaxy-v1',SLOTS='earl-campaigns-v1';
-const fresh=()=>({credits:0,planet:0,quest:0,qp:0,hp:100,up:{blaster:0,suit:0,boots:0,harvest:0,warp:0},pl:PLANETS.map((P,i)=>({b:Array(P.beacons).fill(false),d:0,o:false,c:false,v:i===0,boss:false})),won:false,kills:0,crystals:0,qv:2,loot:{},jobs:[],goods:{},weps:['zap'],wep:'zap',arms:['santa'],arm:'santa'});
+const fresh=()=>({credits:0,planet:0,quest:0,qp:0,hp:100,up:{blaster:0,suit:0,boots:0,harvest:0,warp:0},pl:PLANETS.map((P,i)=>({b:Array(P.beacons).fill(false),d:0,o:false,c:false,v:i===0,boss:false})),won:false,kills:0,crystals:0,qv:2,loot:{},jobs:[],goods:{},gc:0,weps:['zap'],wep:'zap',arms:['santa'],arm:'santa'});
 const loadState=o=>{const s=Object.assign(fresh(),o);if(!o.qv&&!o.sandbox&&s.quest>=4)s.quest++;s.qv=2;if(s.sandbox){s.weps=WEAPONS.map(w=>w.id);s.arms=ARMOURS.map(a=>a.id)}if(!Array.isArray(s.weps))s.weps=['zap'];if(!s.loot||typeof s.loot!=='object')s.loot={};if(!s.goods||typeof s.goods!=='object')s.goods={};if(!Array.isArray(s.jobs))s.jobs=[];if(!Array.isArray(s.arms))s.arms=['santa'];s.up=Object.assign(fresh().up,o.up);const F=fresh();if(!Array.isArray(s.pl))s.pl=F.pl;PLANETS.forEach((P,i)=>{if(!s.pl[i])s.pl[i]=F.pl[i]});return s};
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const slotKey=id=>'earl-camp-'+id;
@@ -364,7 +405,7 @@ const armour=()=>ARMOURS.find(a=>a.id===S.arm)||ARMOURS[0],weapon=()=>WEAPONS.fi
 const maxHp=()=>Math.round(100*Math.pow(1.38,S.up.suit)*armour().hp);
 const dmg=()=>Math.round(10*Math.pow(1.5,Math.max(0,S.up.blaster-1)));
 const hMult=()=>1+.35*shipLv('harvest');
-const income=()=>S.pl.reduce((a,p,i)=>a+(p.c?PLANETS[i].income:0),0)*hMult();
+const income=()=>0; // v1.4: no passive income. Farms, loot, jobs and requests earn the credits.
 const conqCount=()=>S.pl.filter(p=>p.c).length;
 
 /* ---------------- renderer ---------------- */
@@ -420,6 +461,9 @@ const EM={
  gold:M(0xc9a24a,{metalness:.75,roughness:.3,emissive:0x6a4a10,emissiveIntensity:.3}),
  shine:new THREE.MeshBasicMaterial({color:0xffffff}),
  sack:M(0x2f9a40,{emissive:0x1a6a2a,emissiveIntensity:.4,roughness:.5})};
+// In co-op the player who joins is a blue alien on both screens. Suits keep their real armour colours.
+const SKIN={g:[0x86f040,0x6ee030],m:[0x3faa36,0x2a8a20]},SKIN2={g:[0x5ac8ff,0x2a90e8],m:[0x3a7ad8,0x1a4aa8]};
+function paintSkin(E,guest){const s=guest?SKIN2:SKIN;E.green.color.set(s.g[0]);E.green.emissive.set(s.g[1]);E.mitt.color.set(s.m[0]);E.mitt.emissive.set(s.m[1])}
 function makeEarl(E=EM,wife=false){
   const g=new THREE.Group();
   // legs + boots
@@ -479,7 +523,7 @@ const earl=makeEarl();earl.scale.setScalar(.8);scene.add(earl);
 const PM=Object.assign({},EM,{red:M(0xe0386a,{emissive:0xb02050,emissiveIntensity:.5,roughness:.45,map:furTex}),green:M(0x9af060,{emissive:0x7ae040,emissiveIntensity:.6,roughness:.35}),cheek:M(0xff7aa8,{emissive:0xff5a90,emissiveIntensity:.6}),bow:M(0xff9ad0,{emissive:0xff6ab0,emissiveIntensity:.6,roughness:.4})});
 const pearl=makeEarl(PM,true);pearl.scale.setScalar(.74);pearl.visible=false;scene.add(pearl);
 // armour changes the colour of Earl's suit (and the sleeve you see in first person)
-function applyArmour(){const a=armour();EM.red.color.set(a.col);EM.red.emissive.set(a.emi);if(coop.guest){EM.red.color.offsetHSL(.5,0,0);EM.red.emissive.offsetHSL(.5,0,0)}EM.red.map=a.hatch?hatchTex:furTex;EM.red.needsUpdate=true}
+function applyArmour(){const a=armour();EM.red.color.set(a.col);EM.red.emissive.set(a.emi);paintSkin(EM,coop.guest);EM.red.map=a.hatch?hatchTex:furTex;EM.red.needsUpdate=true}
 
 /* first person arm + blaster */
 const fp=new THREE.Group();camera.add(fp);
@@ -529,6 +573,45 @@ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:
  vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform vec3 top,hor,bot,sunC,sunD;varying vec3 vD;void main(){vec3 d=normalize(vD);float h=d.y;vec3 c=mix(hor,top,smoothstep(-.02,.55,h));c=mix(c,bot,smoothstep(0.,-.25,h));float s=max(dot(d,normalize(sunD)),0.);c+=sunC*(smoothstep(.9975,.999,s)*1.6+pow(s,10.)*.32+pow(s,200.)*.6);gl_FragColor=vec4(c,1.);}'});
 const skyG=new THREE.Group();scene.add(skyG);
+// v1.4 graphics: drifting cloud layer, textured ground, swaying grass and a landmark for every world
+const cloudTex=canTex(256,256,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);for(let i=0;i<70;i++){const x=rand()*w,y=rand()*h,r=14+rand()*38;for(const ox of[-w,0,w])for(const oy of[-h,0,h]){const X=x+ox,Y=y+oy;if(X<-r||X>w+r||Y<-r||Y>h+r)continue;const gr=g.createRadialGradient(X,Y,0,X,Y,r);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(X-r,Y-r,r*2,r*2)}}});
+cloudTex.wrapS=cloudTex.wrapT=THREE.RepeatWrapping;
+const cloudMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,uniforms:{map:{value:cloudTex},off:{value:new THREE.Vector2()},col:{value:new THREE.Color()},op:{value:.5}},
+  vertexShader:'varying vec2 vUv;varying vec2 vP;void main(){vUv=uv;vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform sampler2D map;uniform vec2 off;uniform vec3 col;uniform float op;varying vec2 vUv;varying vec2 vP;void main(){float a=texture2D(map,vUv*3.+off).r;a=smoothstep(.12,.75,a);float e=1.-smoothstep(260.,620.,length(vP));gl_FragColor=vec4(col*(.85+a*.3),a*op*e);}'});
+const clouds=new THREE.Mesh(new THREE.PlaneGeometry(1300,1300),cloudMat);clouds.rotation.x=-Math.PI/2;clouds.renderOrder=-5;clouds.frustumCulled=false;scene.add(clouds);
+const CLOUD=[[0xffffff,.55],[0xffd0f0,.45],[0xfff0d8,.3],[0xffffff,.6],[0xc8e0a0,.55],[0x3a2020,.6],[0x8a6aff,.25],[0xffe0c0,.35],[0xd8e0ff,.5]];
+const LAND=[['flowers'],['arch'],['mesa'],['glacier'],['mangrove'],['vent'],['floatRock'],['obelisk'],['kruggHut']];
+const GTEX={};
+function groundTex(pi){if(GTEX[pi])return GTEX[pi];const kind=['grass','crystal','sand','snow','mud','basalt','void','grass','ink'][pi],R=mulberry(pi*31+7);
+  const t=canTex(512,512,(g,w,h)=>{g.fillStyle='#d8d8d8';g.fillRect(0,0,w,h);
+    const wrap=(x,y,f)=>{for(const ox of[-w,0,w])for(const oy of[-h,0,h]){const X=x+ox,Y=y+oy;if(X<-40||X>w+40||Y<-40||Y>h+40)continue;f(X,Y)}};
+    for(let i=0;i<150;i++){const x=R()*w,y=R()*h,r=20+R()*60,l=R()<.5;wrap(x,y,(X,Y)=>{const gr=g.createRadialGradient(X,Y,0,X,Y,r);gr.addColorStop(0,l?'rgba(255,255,255,.1)':'rgba(0,0,0,.1)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(X-r,Y-r,r*2,r*2)})}
+    const blades=(n,len,a1,a2)=>{for(let i=0;i<n;i++){const x=R()*w,y=R()*h,L=len*(.5+R()),a=-Math.PI/2+(R()-.5)*1.4,b=(R()-.5)*4;g.strokeStyle=R()<.5?`rgba(255,255,255,${a1})`:`rgba(0,0,0,${a2})`;g.lineWidth=1+R()*1.2;wrap(x,y,(X,Y)=>{g.beginPath();g.moveTo(X,Y);g.quadraticCurveTo(X+Math.cos(a)*L*.5+b,Y+Math.sin(a)*L*.5,X+Math.cos(a)*L,Y+Math.sin(a)*L);g.stroke()})}};
+    const specks=(n,a,s)=>{for(let i=0;i<n;i++){g.fillStyle=R()<.5?`rgba(255,255,255,${a})`:`rgba(0,0,0,${a})`;g.fillRect(R()*w,R()*h,s*(.5+R()),s*(.5+R()))}};
+    const cracks=(n,a)=>{g.strokeStyle=`rgba(0,0,0,${a})`;for(let i=0;i<n;i++){let x=R()*w,y=R()*h;g.lineWidth=.8+R()*1.5;g.beginPath();g.moveTo(x,y);for(let k=0;k<6;k++){x+=(R()-.5)*40;y+=(R()-.5)*40;g.lineTo(x,y)}g.stroke()}};
+    if(kind==='grass'){blades(5200,12,.22,.2);specks(2000,.1,2)}
+    else if(kind==='mud'){blades(2600,10,.16,.22);for(let i=0;i<70;i++){const x=R()*w,y=R()*h,r=8+R()*22;g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.ellipse(x,y,r,r*.6,R()*3,0,TAU);g.fill()}}
+    else if(kind==='sand'){for(let y=0;y<h;y+=7){g.strokeStyle=(y/7)%2?'rgba(255,255,255,.13)':'rgba(0,0,0,.12)';g.lineWidth=2;g.beginPath();for(let x=0;x<=w;x+=8)g.lineTo(x,y+Math.sin(x/w*TAU*3+y*.05)*4+Math.sin(x/w*TAU*7)*1.5);g.stroke()}specks(6000,.1,1.5)}
+    else if(kind==='snow'){specks(3000,.07,2);g.fillStyle='rgba(255,255,255,.8)';for(let i=0;i<500;i++)g.fillRect(R()*w,R()*h,1.5,1.5);cracks(30,.1)}
+    else if(kind==='crystal'){specks(3000,.12,2);g.fillStyle='rgba(255,255,255,.28)';for(let i=0;i<500;i++){const x=R()*w,y=R()*h,s=2+R()*5;g.beginPath();g.moveTo(x,y-s);g.lineTo(x+s*.5,y);g.lineTo(x,y+s);g.lineTo(x-s*.5,y);g.fill()}}
+    else if(kind==='basalt'){specks(4000,.15,2);cracks(170,.35)}
+    else if(kind==='void'){specks(5000,.14,1.5);cracks(40,.2)}
+    else{g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=1.2;for(let i=0;i<1400;i++){const x=R()*w,y=R()*h,L=8+R()*14;wrap(x,y,(X,Y)=>{g.beginPath();g.moveTo(X,Y);g.lineTo(X+L,Y-L);g.stroke()})}specks(1500,.1,2)}});
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(70,70);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());GTEX[pi]=t;return t}
+const FLORA=[{n:7000,c:0x5aa860,h:.75},{n:3200,c:0xe07ad0,h:.6,e:.3},{n:900,c:0xc0a060,h:.6},{n:1400,c:0xd8ecff,h:.5},{n:7500,c:0x6a8a30,h:.95},{n:0},{n:1800,c:0x3affea,h:.6,e:.8},{n:3800,c:0xd8b048,h:.75},{n:3200,c:0x7a9aff,h:.7}];
+const grassU={value:0},grassTex=canTex(64,64,(g,w,h)=>{g.clearRect(0,0,w,h);for(let i=0;i<9;i++){const x=5+rand()*54,top=6+rand()*30,bend=(rand()-.5)*16;const gr=g.createLinearGradient(0,h,0,top);gr.addColorStop(0,'#5a5a5a');gr.addColorStop(1,'#ffffff');g.fillStyle=gr;g.beginPath();g.moveTo(x-2.4,h);g.quadraticCurveTo(x+bend*.3,(h+top)/2,x+bend,top);g.quadraticCurveTo(x+bend*.3+1,(h+top)/2,x+2.4,h);g.fill()}});
+function grassGeo(){const Pp=[],U=[],I=[];for(let k=0;k<3;k++){const a=k*Math.PI/3,c=Math.cos(a)*.5,s=Math.sin(a)*.5,b=Pp.length/3;Pp.push(-c,0,-s,c,0,s,c,1,s,-c,1,-s);U.push(0,0,1,0,1,1,0,1);I.push(b,b+1,b+2,b,b+2,b+3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(Pp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(Pp.map((v,i)=>i%3===1?1:0),3));g.setIndex(I);return g}
+function plantGrass(rng){const F=FLORA[PI_];if(!F.n)return;
+  const mat=new THREE.MeshStandardMaterial({map:grassTex,alphaTest:.45,side:THREE.DoubleSide,color:F.c,roughness:.9,emissive:F.e?F.c:0,emissiveIntensity:F.e||0});
+  mat.onBeforeCompile=sh=>{sh.uniforms.uTime=grassU;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat hh=max(position.y,0.);\n#ifdef USE_INSTANCING\nvec3 ip=instanceMatrix[3].xyz;\n#else\nvec3 ip=vec3(0.);\n#endif\ntransformed.x+=sin(uTime*1.8+ip.x*.35+ip.z*.2)*hh*.22;transformed.z+=cos(uTime*1.4+ip.z*.3)*hh*.14;')};
+  const im=new THREE.InstancedMesh(grassGeo(),mat,F.n),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),col=new THREE.Color(),UP=new V3(0,1,0);let n=0;
+  for(let tries=0;n<F.n&&tries<F.n*4;tries++){const a=rng()*TAU,r=6+Math.sqrt(rng())*182,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+.5))continue;const y=height(x,z);if(T.liq&&y<T.liq.level+.25)continue;
+    if(Math.abs(height(x+1,z)-height(x-1,z))+Math.abs(height(x,z+1)-height(x,z-1))>1.6)continue;
+    const s=.6+rng()*.8;q.setFromAxisAngle(UP,rng()*TAU);m4.compose(new V3(x,y-.05,z),q,new V3(s*1.2,s*F.h*(.8+rng()*.6),s*1.2));im.setMatrixAt(n,m4);col.setScalar(.75+rng()*.5);im.setColorAt(n,col);n++}
+  im.count=n;im.receiveShadow=true;im.frustumCulled=false;world.add(im)}
 const skyM=new THREE.Mesh(new THREE.SphereGeometry(1600,32,16),skyMat);skyM.renderOrder=-10;skyG.add(skyM);
 const starGeo=new THREE.BufferGeometry();{const n=3500,p=new Float32Array(n*3),c=new Float32Array(n*3);for(let i=0;i<n;i++){const v=new V3(rand()*2-1,rand()*1.2-.2,rand()*2-1).normalize().multiplyScalar(1450);p.set([v.x,v.y,v.z],i*3);const t=rand();const col=new THREE.Color().setHSL(.55+rand()*.2,.5*t,.6+rand()*.4);c.set([col.r,col.g,col.b],i*3)}starGeo.setAttribute('position',new THREE.BufferAttribute(p,3));starGeo.setAttribute('color',new THREE.BufferAttribute(c,3))}
 const starMat=new THREE.PointsMaterial({size:2.2,sizeAttenuation:false,vertexColors:true,transparent:true,depthWrite:false,fog:false});
@@ -562,7 +645,7 @@ function rawH(x,z){
   const r=Math.hypot(x,z),e=sstep(145,215,r);h+=e*e*(60+fbm(x*.03,z*.03,T.seed+5,3)*70);
   return h;
 }
-function height(x,z){let h=rawH(x,z);for(const p of pads){const d=Math.hypot(x-p.x,z-p.z);if(d<p.r+16){const k=sstep(p.r,p.r+16,d);h=p.h*(1-k)+h*k}}return h}
+function height(x,z){for(const p of pads){const dx=x-p.x,dz=z-p.z;if(dx*dx+dz*dz<p.r*p.r&&p.h!==undefined)return p.h}let h=rawH(x,z);for(const p of pads){const d=Math.hypot(x-p.x,z-p.z);if(d<p.r+16){const k=sstep(p.r,p.r+16,d);h=p.h*(1-k)+h*k}}return h}
 const groundAt=(x,z)=>{let g=T.liq&&!T.liq.lava?Math.max(height(x,z),T.liq.level-.9):height(x,z);if(T.palace){const m=Math.max(Math.abs(x),Math.abs(z+110));if(m<13){const pd=pads[pads.length-1];g=Math.max(g,pd.h+(m<6?4.5:m<9.5?3:1.5))}}return g};
 
 function disposeTree(o){o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material){(Array.isArray(c.material)?c.material:[c.material]).forEach(m=>m.dispose())}})}
@@ -588,6 +671,15 @@ const DECOR={
  basalt:()=>{const c=M(0x1a1414,{roughness:.6,flatShading:true});const e=G(0xff5010,2.2);return{n:90,s:[.8,2.2],sy:1,col:[1.25,3.1],parts:[P(cyl(.6,.6,3,6),c,0,1.5,0),P(cyl(.5,.5,4.2,6),c,.95,2.1,.3),P(cyl(.45,.45,2,6),c,-.8,1,.4),P(cyl(.62,.62,.08,6),e,0,.35,0)]}},
  ember:()=>({n:80,s:[.3,.9],tilt:1,parts:[P(new THREE.IcosahedronGeometry(1,0),G(0xff7020,2.4,{flatShading:true}),0,0,0)]}),
  inkTree:()=>{const tr=new THREE.MeshStandardMaterial({map:hatchTex,color:0x9aa8e8,roughness:.8}),lf=M(0x3a5ae0,{emissive:0x1a2a90,emissiveIntensity:.45,flatShading:true});return{n:85,s:[.9,1.9],col:[.3,4.5],parts:[P(cyl(.16,.3,3.2,7),tr,0,1.6,0,[1,1,1],[0,0,.12]),P(cone(1.2,1.6,5),lf,.25,3.5,0,[1,1,1],[0,0,.3]),P(cone(.9,1.4,5),lf,-.3,3.9,.3,[1,1,1],[.4,0,-.3]),P(cone(.7,1.2,5),lf,.1,4.6,-.2,[1,1,1],[-.3,0,.2]),P(sph(.12,8,6),G(0xbfe0ff,2.2),.9,3.2,.4)]}},
+ flowers:()=>{const st=M(0x2a6a3a);return{n:240,s:[.7,1.3],parts:[P(cyl(.025,.03,.5,5),st,0,.25,0),P(sph(.11,8,6),G(0xff8ad0,1.4),0,.52,0),P(cyl(.02,.025,.4,5),st,.15,.2,.05),P(sph(.09,8,6),G(0xffe060,1.4),.15,.42,.05),P(cyl(.02,.025,.45,5),st,-.12,.22,-.08),P(sph(.1,8,6),G(0x8ad0ff,1.4),-.12,.47,-.08)]}},
+ arch:()=>{const c=G(0xff6ad8,.7,{roughness:.15,metalness:.2,transparent:true,opacity:.88});return{n:9,s:[2.2,3.4],parts:[P(new THREE.TorusGeometry(3,.45,6,16,Math.PI),c,0,0,0),P(cone(.6,2.2,5),c,3,.7,0),P(cone(.6,2.2,5),c,-3,.7,0),P(new THREE.OctahedronGeometry(.6),G(0xffd0f8,2.4),0,3.3,0)]}},
+ mesa:()=>{const r=M(new THREE.Color(T.ground[1]).multiplyScalar(.8).getHex(),{roughness:.95,flatShading:true}),band=M(new THREE.Color(T.ground[2]).multiplyScalar(.9).getHex(),{roughness:.95,flatShading:true});return{n:12,s:[1,1.7],col:[2.6,9.2],y:-.5,parts:[P(cyl(2.4,3.2,9,7),r,0,4.5,0),P(cyl(2.52,2.62,.8,7),band,0,5.5,0),P(cyl(2.3,2.42,.6,7),band,0,8.7,0)]}},
+ glacier:()=>{const c=M(0xbfe8ff,{roughness:.08,metalness:.1,emissive:0x5aa8e0,emissiveIntensity:.3,transparent:true,opacity:.9,flatShading:true});return{n:16,s:[1.4,2.6],tilt:.4,y:-.3,col:[1.7,2.6],parts:[P(new THREE.IcosahedronGeometry(2,0),c,0,1.4,0,[1,.8,1.2])]}},
+ mangrove:()=>{const b=M(0x3a3020,{roughness:.9}),l=M(0x2a5a2a,{roughness:.8,emissive:0x0a2a0a,emissiveIntensity:.3});const p=[P(cyl(.25,.35,4,7),b,0,3,0)];for(let k=0;k<5;k++){const a=k/5*TAU;p.push(P(cyl(.08,.14,2.4,5),b,Math.cos(a)*.7,.8,Math.sin(a)*.7,[1,1,1],[Math.sin(a)*.5,0,-Math.cos(a)*.5]))}p.push(P(sph(2.2,10,8),l,0,5.4,0,[1,.55,1]),P(sph(1.4,10,8),l,1.2,4.9,.4,[1,.6,1]),P(sph(.12,6,4),G(0xfff06a,2.4),.8,4.4,1));return{n:34,s:[.9,1.4],wet:1,col:[.45,4.6],parts:p}},
+ vent:()=>({n:26,s:[.8,1.5],emit:0xff7a2a,col:[1.4,1.7],parts:[P(cone(1.6,1.8,8),M(0x1a1010,{roughness:.8,flatShading:true}),0,.9,0),P(cyl(.5,.6,.15,10),G(0xff5010,3),0,1.78,0)]}),
+ floatRock:()=>({n:22,s:[1,2.2],y:9,parts:[P(rockGeo(T.seed+3),M(0x1a1a2e,{roughness:.8,flatShading:true}),0,0,0,[2,1,2]),P(cone(1.6,2.2,6),M(0x101020,{flatShading:true}),0,-1.4,0,[1,1,1],[Math.PI,0,0]),P(sph(.25,8,6),G(0x3affea,2.6),0,-2.6,0),P(cyl(.04,.04,.8,4),G(0xd040ff,2.4),.9,.9,0)]}),
+ obelisk:()=>{const g=M(0xe0b050,{metalness:.85,roughness:.28});return{n:14,s:[1,1.5],col:[1.1,9.2],parts:[P(new THREE.BoxGeometry(1.8,.6,1.8),g,0,.3,0),P(cyl(.45,.75,7.5,4),g,0,4.3,0,[1,1,1],[0,Math.PI/4,0]),P(cone(.62,1.2,4),g,0,8.6,0,[1,1,1],[0,Math.PI/4,0]),P(new THREE.OctahedronGeometry(.4),G(0xff3a6a,2.6),0,5.5,.55)]}},
+ kruggHut:()=>{const w=new THREE.MeshStandardMaterial({map:hatchTex,color:0xc8d0f0,roughness:.85});return{n:12,s:[1,1.4],col:[2.6,3.4],parts:[P(new THREE.SphereGeometry(2.8,16,10,0,TAU,0,Math.PI/2),w,0,0,0,[1,.9,1]),P(new THREE.BoxGeometry(1.3,1.7,.6),M(0x1a1a2a),0,.85,2.5),P(cyl(.06,.06,2.2,5),M(0x5a4a3a),0,3.5,0),P(sph(.2,8,6),G(0x6a9aff,2),0,4.6,0)]}},
  nest:()=>{const st=M(0x8a7a66,{roughness:.95,flatShading:true});return{n:22,s:[.9,1.4],parts:[P(tor(1.5,.38,6,14),st,0,.3,0,[1,1,.7],[Math.PI/2,0,0]),P(sph(.32,12,10),G(0x6a9aff,1.3),.3,.45,.2,[1,1.3,1]),P(sph(.3,12,10),G(0x6a9aff,1.3),-.4,.42,-.1,[1,1.3,1]),P(sph(.28,12,10),G(0x6a9aff,1.3),.05,.4,-.5,[1,1.3,1])]}},
  spire:()=>{const c=M(0x0a0a18,{metalness:.8,roughness:.15});return{n:60,s:[1,3],col:[.8,10],parts:[P(new THREE.BoxGeometry(1.2,10,1.2),c,0,5,0),P(new THREE.BoxGeometry(.08,9,.08),G(0x3affea,3),.62,5,.62),P(new THREE.BoxGeometry(.08,9,.08),G(0xd040ff,3),-.62,5,-.62),P(new THREE.OctahedronGeometry(.6),G(0x3affea,2.5),0,10.8,0)]}},
  orbs:()=>({n:50,s:[.6,1.4],parts:[P(sph(.6,16,12),G(0xd060ff,2.4),0,5,0),P(tor(1,.04,6,32),G(0x3affea,2.5),0,5,0,[1,1,1],[1.2,0,.3])]}),
@@ -604,7 +696,7 @@ function placeDecor(type,rng){
     const s=D.s[0]+rng()*(D.s[1]-D.s[0]);
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(D.tilt?(rng()-.5)*D.tilt:0,rng()*TAU,D.tilt?(rng()-.5)*D.tilt:0));
     const syv=D.sy?.6+rng()*.8:1;mats.push(new THREE.Matrix4().compose(new V3(x,y+(D.y||0)*s,z),q,new V3(s,s*syv,s)));
-    if(D.col){const b=y+(D.y||0)*s;W.cols.push({x,z,r:D.col[0]*s,top:b+D.col[1]*s*syv,base:b-.5})}
+    if(D.emit)W.emit.push({x,y:y+1.9*s,z,c:D.emit});if(D.col){const b=y+(D.y||0)*s;W.cols.push({x,z,r:D.col[0]*s,top:b+D.col[1]*s*syv,base:b-.5})}
   }
   const tmp=new THREE.Matrix4();
   for(const part of D.parts){const im=new THREE.InstancedMesh(part.geo,part.mat,mats.length);mats.forEach((m,i)=>im.setMatrixAt(i,tmp.multiplyMatrices(m,part.m)));im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;world.add(im)}
@@ -617,7 +709,7 @@ const droneMat={body:M(0x2a2d3a,{metalness:.85,roughness:.28}),fin:M(0x4a4e60,{m
 
 function buildWorld(pi){
   if(world){scene.remove(world);disposeTree(world)}
-  PI_=pi;T=PLANETS[pi];S.planet=pi;S.pl[pi].v=true;W.cols=[];
+  PI_=pi;T=PLANETS[pi];S.planet=pi;S.pl[pi].v=true;W.cols=[];W.emit=[];
   world=new THREE.Group();scene.add(world);
   const rng=mulberry(T.seed*99);
   // pads
@@ -647,17 +739,21 @@ function buildWorld(pi){
   const c0=new THREE.Color(T.ground[0]),c1=new THREE.Color(T.ground[1]),c2=new THREE.Color(T.ground[2]),c=new THREE.Color(),rock=c0.clone().lerp(c1,.3).multiplyScalar(.55);
   for(let i=0;i<pa.count;i++){const x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i);const t=clamp((y+T.amp)/(T.amp*2.4),0,1)+(fbm(x*.06,z*.06,T.seed+9,3)-.5)*.35;
     c.copy(c0).lerp(c1,sstep(.15,.55,t));c.lerp(c2,sstep(.62,.95,t));const slope=1-nr.getY(i);c.lerp(rock,clamp(slope*3.2-.15,0,.85));
-    const hv=h2(Math.round(x*3),Math.round(z*3),T.seed);const sp=T.speckle?(hv<.22?.35:hv>.8?1.35:.85+hv*.25):.9+hv*.2;cols.set([c.r*sp,c.g*sp,c.b*sp],i*3)}
+    const hv=h2(Math.round(x*3),Math.round(z*3),T.seed);const sp=T.speckle?(hv<.22?.35:hv>.8?1.35:.85+hv*.25):.9+hv*.2;cols.set([c.r*sp*1.15,c.g*sp*1.15,c.b*sp*1.15],i*3)}
   geo.setAttribute('color',new THREE.BufferAttribute(cols,3));
-  terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0}));terrain.receiveShadow=true;world.add(terrain);
+  terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0,map:groundTex(pi),bumpMap:groundTex(pi),bumpScale:.35}));terrain.receiveShadow=true;world.add(terrain);
   liquid=null;
   if(T.liq){const L=T.liq;liquid=new THREE.Mesh(new THREE.PlaneGeometry(SZ,SZ,1,1),L.lava?new THREE.MeshStandardMaterial({color:L.color,emissive:L.emi,emissiveIntensity:1.6,roughness:.5}):new THREE.MeshStandardMaterial({color:L.color,emissive:L.emi,emissiveIntensity:.6,roughness:.08,metalness:.4,transparent:true,opacity:L.op}));liquid.rotation.x=-Math.PI/2;liquid.position.y=L.level;world.add(liquid)}
   // decor
   for(const d of T.decor)placeDecor(d,rng);
+  // v1.4: landmarks, grass and clouds for every world
+  {const r2=mulberry(T.seed*131+5);for(const d of LAND[pi])placeDecor(d,r2);plantGrass(mulberry(T.seed*77+1))}
+  {const C=CLOUD[pi];cloudMat.uniforms.col.value.set(T.hor).lerp(new THREE.Color(C[0]),.6);cloudMat.uniforms.op.value=C[1]}
   // spawn pad ring
   const ring=new THREE.Mesh(new THREE.RingGeometry(6.5,7,64),new THREE.MeshBasicMaterial({color:0x8cff4a,transparent:true,opacity:.35,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=pads[0].h+.06;world.add(ring);
   ship.position.set(0,pads[0].h,0);
   grub.visible=pi===0;grub.position.set(-9,pads[0].h,5);grub.rotation.y=.8;
+  {const g=makeNpc(pi);g.position.set(9,pads[0].h,-7);g.rotation.y=-.9;world.add(g);W.npc={g,x:9,z:-7,y:pads[0].h};W.cols.push({x:9,z:-7,r:.75,top:pads[0].h+1.6,base:pads[0].h-.5})}
   W.pshots.forEach(s=>scene.remove(s.m));W.pshots=[];W.stores=[];W.targets=[];W.loot=[];W.fx=[];W.farm=null;bcut=null;
   if(T.home){W.stores.push(makeStore('wep',pads[2]),makeStore('arm',pads[3]),makeStore('trade',pads[5]));for(let i=0;i<5;i++)W.targets.push(makeTarget(6+i*5,40+(i%2)*6,Math.PI));
     const rope=M(0xd8222a,{roughness:.6});for(let i=0;i<9;i++){const x=2+i*3.5;mesh(cyl(.07,.07,.8,6),M(0x7a5434),x,height(x,30)+.4,30,world);}const bar=mesh(new THREE.BoxGeometry(28,.1,.1),rope,16,height(16,30)+.75,30,world);}
@@ -671,23 +767,23 @@ function buildWorld(pi){
   {const p=pads[1];const g=new THREE.Group();g.position.set(p.x,p.h,p.z);world.add(g);
    const holo=new THREE.Mesh(new THREE.CylinderGeometry(4,4,.15,48),new THREE.MeshBasicMaterial({color:0x8cff4a,transparent:true,opacity:.28}));holo.position.y=.08;g.add(holo);
    const wire=new THREE.Mesh(new THREE.CylinderGeometry(3,4,4,12,1,true),new THREE.MeshBasicMaterial({color:0x8cff4a,wireframe:true,transparent:true,opacity:.35}));wire.position.y=2;g.add(wire);
-   W.pad={g,holo,wire,x:p.x,z:p.z,y:p.h};W.outpost=null;if(S.pl[pi].o)buildOutpost(false)}
+   W.pad={g,holo,wire,x:p.x,z:p.z,y:p.h};W.outpost=null;W.outRoof=null;W.outInfo=null;if(S.pl[pi].o)buildOutpost(false)}
   if(T.palace){const pd=pads.find(p=>p.z===-110);const g=new THREE.Group();g.position.set(0,pd.h,-110);world.add(g);
     const gold=M(0xe0b050,{metalness:.85,roughness:.28}),crim=M(0x8a1428,{roughness:.5,emissive:0x3a0610,emissiveIntensity:.5});
     [[26,1.5],[19,1.5],[12,1.5]].forEach(([s,h],i)=>mesh(new THREE.BoxGeometry(s,h,s),i%2?crim:gold,0,h/2+i*1.5,0,g));
     mesh(new THREE.BoxGeometry(3,5,1),gold,0,7,-2,g);mesh(new THREE.BoxGeometry(2.4,1.2,2),crim,0,5.1,-1,g);
-    for(const[x,z]of[[-11,-11],[11,-11],[-11,11],[11,11]]){mesh(cyl(.8,1,14,12),gold,x,7,z,g);mesh(sph(1,16,12),G(0xff3a6a,2),x,14.8,z,g)}}
+    for(const[x,z]of[[-11,-11],[11,-11],[-11,11],[11,11]]){W.cols.push({x,z:z-110,r:1.05,top:pd.h+14,base:pd.h-1});mesh(cyl(.8,1,14,12),gold,x,7,z,g);mesh(sph(1,16,12),G(0xff3a6a,2),x,14.8,z,g)}}
   if(T.krugg){const pd=pads.find(p=>p.z===-110);const g=new THREE.Group();g.position.set(0,pd.h,-110);world.add(g);
     const st=M(0x8a7a66,{roughness:.95,flatShading:true}),gr=M(0x5a5c64,{flatShading:true,roughness:.9});
     const n=mesh(tor(7,1.6,8,28),st,0,.8,0,g);n.rotation.x=Math.PI/2;n.scale.z=.6;
     for(let i=0;i<5;i++){const a=i/5*TAU;const e=mesh(sph(1,16,12),G(0x6a9aff,1.4),Math.cos(a)*3.5,1.2,Math.sin(a)*3.5,g);e.scale.y=1.35}
-    for(let i=0;i<12;i++){const a=i/12*TAU;const s=mesh(new THREE.BoxGeometry(2.2,7+((i*7)%4),1.6),gr,Math.cos(a)*19,3.5,Math.sin(a)*19,g);s.rotation.y=-a;s.rotation.z=(i%3-1)*.08;mesh(sph(.35,8,6),G(0x5a8aff,2.2),Math.cos(a)*19,7.6+((i*7)%4),Math.sin(a)*19,g)}}
+    for(let i=0;i<12;i++){const a=i/12*TAU;W.cols.push({x:Math.cos(a)*19,z:-110+Math.sin(a)*19,r:1.3,top:pd.h+7+((i*7)%4),base:pd.h-1});const s=mesh(new THREE.BoxGeometry(2.2,7+((i*7)%4),1.6),gr,Math.cos(a)*19,3.5,Math.sin(a)*19,g);s.rotation.y=-a;s.rotation.z=(i%3-1)*.08;mesh(sph(.35,8,6),G(0x5a8aff,2.2),Math.cos(a)*19,7.6+((i*7)%4),Math.sin(a)*19,g)}}
   if(T.boss&&!T.krugg&&!T.palace)buildArena();
   W.flag=null;if(S.pl[pi].c)plantFlag();buildFarm();
   // drones
   droneMat.bolt.color.setRGB(...(T.boltCol||[4,.9,.5]));
   W.drones=[];W.bolts.forEach(b=>scene.remove(b.m));W.bolts=[];W.boss=null;
-  for(let i=0;i<T.drones;i++){let hx,hz;if(i<T.beacons*2&&bpos.length){const b=bpos[i%bpos.length];hx=b[0]+(rng()-.5)*20;hz=b[1]+(rng()-.5)*20}else{const a=rng()*TAU,r=35+rng()*120;hx=Math.cos(a)*r;hz=Math.sin(a)*r}W.drones.push(makeDrone(hx,hz,false))}
+  for(let i=0;i<T.drones;i++){let hx,hz;if(i<T.beacons*2&&bpos.length){const b=bpos[i%bpos.length];hx=b[0]+(rng()-.5)*20;hz=b[1]+(rng()-.5)*20}else{const a=rng()*TAU,r=35+rng()*120;hx=Math.cos(a)*r;hz=Math.sin(a)*r}const D=makeDrone(hx,hz,false);if(VARS[pi]&&i%3)applyVar(D,VARS[pi][i%3-1]);W.drones.push(D)}
   if(T.boss&&(!S.pl[pi].boss||(coop.guest?coop.hsb:S.sandbox))){W.boss=T.bossKind?makeBoss(T.bossKind):makeDrone(0,-110,true);W.boss.ab=T.bossAb;if(T.krugg)W.boss.rocks=1;W.drones.push(W.boss);
     // the boss waits out of sight until every beacon is taken and every other mob is beaten
     for(let i=0;i<(T.minions||0);i++){const m=makeDrone(0,-110,false);m.minion=true;W.drones.push(m)}
@@ -702,9 +798,18 @@ function buildWorld(pi){
   spawnPlayer();
   updatePlanetHud();
 }
+function makeNpc(i){const N=NPCS[i],g=new THREE.Group(),skin=M(N.c,{roughness:.45,emissive:N.c,emissiveIntensity:.18}),hat=M(N.h,{roughness:.6});
+  mesh(lathe([[0,0],[.5,.05],[.62,.4],[.55,.9],[.38,1.2],[0,1.3]],24),skin,0,0,0,g);mesh(tor(.52,.07,8,24),hat,0,.42,0,g).rotation.x=Math.PI/2;
+  const H=new THREE.Group();H.position.y=1.25;g.add(H);mesh(sph(.48,20,14),skin,0,.3,0,H);
+  for(const s of[-1,1]){mesh(sph(.14,12,10),M(0xffffff,{roughness:.2}),s*.18,.38,.38,H);mesh(sph(.07,8,6),EM.black,s*.18,.38,.5,H)}
+  mesh(tor(.1,.022,6,12,Math.PI),EM.black,0,.17,.44,H).rotation.z=Math.PI;
+  if(i%3===0){mesh(cyl(.3,.34,.45,14),hat,0,.88,0,H);mesh(cyl(.56,.56,.05,18),hat,0,.66,0,H)}else if(i%3===1){mesh(cone(.36,.8,12),hat,0,1.05,0,H);mesh(sph(.08,8,6),G(0xffe080,2),0,1.47,0,H)}else{mesh(new THREE.SphereGeometry(.5,16,8,0,TAU,0,Math.PI/2),hat,0,.5,0,H);mesh(sph(.1,8,6),G(0xffe080,2),0,1.02,0,H)}
+  for(const s of[-1,1])mesh(cyl(.08,.07,.6,8),skin,s*.58,.8,0,g).rotation.z=s*.5;
+  const bang=new THREE.Group();bang.position.y=2.75;g.add(bang);mesh(cyl(.09,.05,.45,8),G(0xffd070,2.6),0,.32,0,bang);mesh(sph(.08,8,6),G(0xffd070,2.6),0,0,0,bang);
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true});g.userData={H,bang};return g}
 function placeCrystal(cr,rng=rand,near){let x,z;for(let k=0;k<30;k++){const a=rng()*TAU,r=near?16+rng()*25:18+rng()*150;x=Math.cos(a)*r;z=Math.sin(a)*r;if(!T.liq||height(x,z)>T.liq.level+.3)break}const y=height(x,z);cr.g.position.set(x,y+.9,z);cr.base=y+.9;cr.alive=true;cr.g.visible=true}
 function makeBeacon(x,z,i){
-  const y=height(x,z),g=new THREE.Group();g.position.set(x,y,z);world.add(g);
+  const y=height(x,z),g=new THREE.Group();g.position.set(x,y,z);world.add(g);W.cols.push({x,z,r:2.1,top:y+.45,base:y-1},{x,z,r:.45,top:y+8,base:y-1});
   const steel=M(0x8a90a4,{metalness:.85,roughness:.3});
   mesh(cyl(1.6,2,.6,8),steel,0,.3,0,g);mesh(cyl(.25,.4,7,8),steel,0,3.8,0,g);
   const own=S.pl[PI_].b[i];const om=G(own?0x8cff4a:0xff3a3a,2.6);const orb=mesh(sph(.6,20,14),om,0,7.6,0,g);
@@ -714,15 +819,39 @@ function makeBeacon(x,z,i){
   return{g,x,z,i,prog:0,orb,rg,zone,beam,mats:[om,rg.material,zone.material,beam.material]};
 }
 function setBeaconOwned(b){for(const m of b.mats){m.color.set(0x8cff4a);if(m.emissive)m.emissive.set(0x8cff4a)}}
+// v1.4: the outpost is a real building you can walk into. Its door faces the saucer.
 function buildOutpost(fx){
-  const p=W.pad;p.holo.visible=false;p.wire.visible=false;const g=new THREE.Group();p.g.add(g);
-  const hull=M(0xd0d6e4,{metalness:.7,roughness:.3});
-  mesh(cyl(3.6,3.9,.5,24),hull,0,.25,0,g);
-  mesh(new THREE.SphereGeometry(2.6,32,16,0,TAU,0,Math.PI/2),M(0x9cff70,{transparent:true,opacity:.55,emissive:0x40a020,emissiveIntensity:.6,roughness:.05}),0,.5,0,g);
-  mesh(cyl(.25,.35,7,10),hull,2.8,3.5,-1,g);mesh(sph(.45,16,12),G(0x8cff4a,2.6),2.8,7.2,-1,g);
-  const dish=mesh(new THREE.SphereGeometry(1.1,20,10,0,TAU,0,1.1),hull,-2.6,2.6,1.2,g);dish.rotation.x=-.8;mesh(cyl(.12,.12,2,8),hull,-2.6,1.2,1.2,g);
-  for(let i=0;i<8;i++){const a=i/8*TAU;mesh(sph(.12,8,6),G([0xff2a2a,0x40ff40,0xffc040][i%3],2.6),Math.cos(a)*3.7,.55,Math.sin(a)*3.7,g)}
-  W.outpost=g;if(fx){burst(new V3(p.x,p.y+3,p.z),0x8cff4a,90,14,1.4)}
+  const p=W.pad;p.holo.visible=false;p.wire.visible=false;const g=new THREE.Group();p.g.add(g);const th=Math.atan2(-p.x,-p.z);g.rotation.y=th;
+  const hull=M(0xd0d6e4,{metalness:.55,roughness:.35}),trim=M(0x2a2d38,{metalness:.6,roughness:.4}),glow=G(0x8cff4a,2.2),floorM=M(0x8a7a6a,{roughness:.8,map:plankTex}),wood=M(0x6a4428,{map:plankTex,roughness:.85}),glass=M(0x9cff70,{transparent:true,opacity:.35,emissive:0x40a020,emissiveIntensity:.5,roughness:.05});
+  const W2=5,D2=4,Hh=4,t=.3;
+  mesh(new THREE.BoxGeometry(W2*2+.6,3.6,D2*2+.6),M(0x6a6e7a,{roughness:.95,flatShading:true}),0,-1.7,0,g);
+  mesh(new THREE.BoxGeometry(W2*2,.2,D2*2),floorM,0,.1,0,g);
+  mesh(new THREE.BoxGeometry(W2*2,Hh,t),hull,0,Hh/2,-D2,g);
+  for(const s of[-1,1])mesh(new THREE.BoxGeometry(t,Hh,D2*2),hull,s*W2,Hh/2,0,g);
+  for(const s of[-1,1])mesh(new THREE.BoxGeometry(W2-1.2,Hh,t),hull,s*(W2+1.2)/2,Hh/2,D2,g);
+  mesh(new THREE.BoxGeometry(2.4,Hh-2.8,t),hull,0,2.8+(Hh-2.8)/2,D2,g);
+  for(const s of[-1,1])mesh(new THREE.BoxGeometry(t+.06,.7,4.5),glass,s*W2,2.6,0,g);
+  mesh(new THREE.BoxGeometry(5,.7,t+.06),glass,0,2.6,-D2,g);
+  for(const z of[-D2,D2])mesh(new THREE.BoxGeometry(W2*2+.1,.25,t+.1),trim,0,.35,z,g);
+  mesh(new THREE.BoxGeometry(W2*2+.5,.3,D2*2+.5),trim,0,Hh+.15,0,g);
+  const roof=new THREE.Group();g.add(roof);mesh(new THREE.BoxGeometry(W2*2+.2,.25,D2*2+.2),hull,0,Hh+.42,0,roof);mesh(new THREE.SphereGeometry(1.8,24,12,0,TAU,0,Math.PI/2),glass,0,Hh+.5,0,roof);
+  mesh(cyl(.2,.28,4,10),hull,W2-1,Hh+2.5,-D2+1,roof);mesh(sph(.4,14,10),glow,W2-1,Hh+4.6,-D2+1,roof);
+  const dish=mesh(new THREE.SphereGeometry(1,20,10,0,TAU,0,1.1),hull,-W2+1.3,Hh+1.6,-D2+1.3,roof);dish.rotation.x=-.8;mesh(cyl(.1,.1,1.2,8),hull,-W2+1.3,Hh+.9,-D2+1.3,roof);
+  for(let i=0;i<10;i++)mesh(sph(.1,8,6),G([0xff2a2a,0x40ff40,0xffc040,0x60a0ff][i%4],2.4),-W2+.5+i*(W2*2-1)/9,Hh+.32,D2+.28,roof).castShadow=false;
+  for(const s of[-1,1])mesh(new THREE.BoxGeometry(.14,2.8,.14),glow,s*1.25,1.4,D2+.2,g);
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(3.2,.7),new THREE.MeshBasicMaterial({map:signTex('OUTPOST','#8cff4a')}));sg.position.set(0,3.4,D2+.17);g.add(sg);
+  mesh(new THREE.BoxGeometry(3,.5,1.4),wood,-W2+1.8,.45,-D2+1,g);mesh(new THREE.BoxGeometry(2.8,.25,1.2),M(0xd8222a,{roughness:.8,map:furTex}),-W2+1.8,.82,-D2+1,g);mesh(new THREE.BoxGeometry(.8,.22,1),M(0xf4ece0,{roughness:.9}),-W2+.8,1.02,-D2+1,g);
+  mesh(cyl(1,1.1,.9,20),trim,0,.55,-.6,g);mesh(cyl(1.05,1.05,.06,24),glow,0,1.02,-.6,g);const holo=new THREE.Group();holo.position.set(0,1.9,-.6);g.add(holo);mesh(sph(.42,18,12),G(0x3affea,1.4),0,0,0,holo);mesh(tor(.75,.03,6,32),G(0xff9af0,2),0,0,0,holo).rotation.x=1.3;mesh(sph(.1,8,6),G(0xffd070,2.4),.75,0,0,holo);
+  mesh(new THREE.BoxGeometry(2.2,1.2,.6),trim,W2-1.4,.7,-D2+.6,g);const scr=mesh(new THREE.BoxGeometry(2,1,.08),G(0x8cff4a,1.2),W2-1.4,2,-D2+.35,g);scr.rotation.x=-.2;
+  for(const[x,z,s]of[[W2-1,D2-1.2,.9],[W2-1.9,D2-1,.7],[W2-1.1,D2-1.1,.6]])mesh(new THREE.BoxGeometry(s,s,s),wood,x,s/2+.2,z+(s<.7?-.9:0),g);
+  mesh(sph(.25,12,10),G(0xfff1b0,2.6),0,Hh-.25,0,g);mesh(new THREE.BoxGeometry(1.6,.05,1),M(0x2a8a4a,{roughness:.9}),0,.22,1.6,g);
+  g.traverse(o=>{if(o.isMesh&&o.material!==glass){o.castShadow=true;o.receiveShadow=true}});
+  const bw=(lx,lz)=>[p.x+lx*Math.cos(th)+lz*Math.sin(th),p.z-lx*Math.sin(th)+lz*Math.cos(th)];const bk=bw(-W2+1.8,-D2+1);
+  W.outpost=g;W.outRoof=roof;W.outHolo=holo;W.outInfo={x:p.x,z:p.z,y:p.y,th,bx:bk[0],bz:bk[1]};
+  W.cols=W.cols.filter(c=>c.tag!=='out');const bc=(lx,lz,hw,hd,top,base)=>boxCol(p.x,p.y,p.z,th,lx,lz,hw,hd,top,'out',base);
+  bc(0,-D2,W2,.2,Hh+.6);bc(-W2,0,.2,D2,Hh+.6);bc(W2,0,.2,D2,Hh+.6);bc(-(W2+1.2)/2,D2,(W2-1.2)/2,.2,Hh+.6);bc((W2+1.2)/2,D2,(W2-1.2)/2,.2,Hh+.6);bc(0,D2,1.2,.2,Hh+.6,2.85);
+  bc(0,0,W2,D2,Hh+.55,Hh+.1);bc(-W2+1.8,-D2+1,1.5,.7,.95);bc(0,-.6,1.1,1.1,1.05);bc(W2-1.4,-D2+.6,1.1,.3,1.3);
+  if(fx){burst(new V3(p.x,p.y+3,p.z),0x8cff4a,90,14,1.4)}
 }
 const flagTex=canTex(256,160,(g,w,h)=>{g.fillStyle='#1c6a1e';g.fillRect(0,0,w,h);g.fillStyle='#e8262d';g.fillRect(0,0,w,26);g.fillStyle='#fff6ea';g.fillRect(0,26,w,8);g.fillStyle='#8cff4a';g.beginPath();g.ellipse(128,92,42,50,0,0,TAU);g.fill();g.fillStyle='#050507';g.save();g.translate(110,90);g.rotate(.5);g.beginPath();g.ellipse(0,0,11,19,0,0,TAU);g.fill();g.restore();g.save();g.translate(146,90);g.rotate(-.5);g.beginPath();g.ellipse(0,0,11,19,0,0,TAU);g.fill();g.restore();g.strokeStyle='#050507';g.lineWidth=3;g.beginPath();g.arc(128,116,9,.3,Math.PI-.3);g.stroke()});
 function plantFlag(){const g=new THREE.Group();g.position.set(-8,pads[0].h,-6);world.add(g);mesh(cyl(.08,.1,9,8),M(0xe0e4ee,{metalness:.8,roughness:.3}),0,4.5,0,g);const f=mesh(new THREE.PlaneGeometry(3.6,2.25,12,1),new THREE.MeshStandardMaterial({map:flagTex,side:THREE.DoubleSide,emissive:0xffffff,emissiveMap:flagTex,emissiveIntensity:.35}),1.85,7.7,0,g);mesh(sph(.2),EM.gold,0,9.1,0,g);W.flag={g,f};}
@@ -778,7 +907,7 @@ function updKrugg(d,dt,t,pp,eye){
   const vx=tx-dp.x,vz=tz-dp.z,L=Math.hypot(vx,vz);let mv=0;
   if(L>.3&&spd>0){const k=Math.min(spd*dt,L);dp.x+=vx/L*k;dp.z+=vz/L*k;mv=spd}
   const r=Math.hypot(dp.x,dp.z);if(r>185){dp.x*=185/r;dp.z*=185/r}
-  dp.y=height(dp.x,dp.z);
+  pushCols(dp,true);dp.y=height(dp.x,dp.z);
   const face=d.aggro?Math.atan2(pp.x-dp.x,pp.z-dp.z):Math.atan2(vx,vz);d.g.rotation.y+=angW(face-d.g.rotation.y)*Math.min(1,dt*7);
   // animation: stride, bob, swishing tail, clawing arms
   d.walk+=dt*mv*(d.boss?.45:1.1);const sw=Math.sin(d.walk);
@@ -788,12 +917,39 @@ function updKrugg(d,dt,t,pp,eye){
   const ab=d.armBase===undefined?-1:d.armBase;U.armL.rotation.x=ab+sw*.3-at*1.1;U.armR.rotation.x=ab-sw*.3-at*1.1;
   d.flash-=dt;d.skin.emissiveIntensity=d.flash>0?1.3:.15;
   // claw / stomp
-  d.cd-=dt;if(d.aggro&&d2<reach&&d.cd<=0){d.cd=d.boss?2.4:1.3;d.swing=.4;
-    if(d.boss){SFX.boom();burst(new V3(dp.x,dp.y+.5,dp.z),T.mobCol||0x3a5ae0,90,20,.9,.4);if(d2<reach+1.5)hurt(Math.round(7*Math.pow(1.45,T.tier)))}
+  d.cd-=dt;if(d.aggro&&d2<reach&&d.cd<=0&&!d.noMelee){d.cd=d.boss?1.9:1.3;d.swing=.4;
+    if(d.boss){SFX.boom();burst(new V3(dp.x,dp.y+.5,dp.z),T.mobCol||0x3a5ae0,90,20,.9,.4);if(d2<reach+1.5)hurt(Math.round(9.5*Math.pow(1.45,T.tier)))}
     else{SFX.hit();hurt(Math.round(4*Math.pow(1.45,T.tier)))}}
   // King Krugg hurls boulders when you keep your distance
-  if(d.rocks&&d.aggro&&d2>13&&dist<90){d.rcd-=dt;if(d.rcd<=0){d.rcd=2.6;d.swing=.4;const m=new THREE.Mesh(rockGeoS,kruggRock);const from=c.clone().add(new V3(0,d.cy*.5,0));m.position.copy(from);m.scale.setScalar(1.6);world.add(m);W.bolts.push({m,v:eye.clone().sub(from).normalize().multiplyScalar(26),life:5,dmg:Math.round(5*Math.pow(1.45,T.tier)),rock:1});SFX.bolt()}}
+  if(d.rocks&&d.aggro&&d2>13&&dist<90){d.rcd-=dt;if(d.rcd<=0){d.rcd=1.9;d.swing=.4;const m=new THREE.Mesh(rockGeoS,kruggRock);const from=c.clone().add(new V3(0,d.cy*.5,0));m.position.copy(from);m.scale.setScalar(1.6);world.add(m);W.bolts.push({m,v:eye.clone().sub(from).normalize().multiplyScalar(26),life:5,dmg:Math.round(7*Math.pow(1.45,T.tier)),rock:1});SFX.bolt()}}
 }
+function applyVar(d,V){const map=new Map(),tc=new THREE.Color(V.tint);
+  d.g.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;let m=map.get(o.material);if(!m){m=o.material.clone();m.color.lerp(tc,.5);if(m.emissive&&m.emissiveIntensity>1)m.emissive.lerp(tc,.65);map.set(o.material,m)}o.material=m});
+  if(d.skin)d.skin=map.get(d.skin)||d.skin;if(d.eyeM)d.eyeM=map.get(d.eyeM)||d.eyeM;else if(d.eye&&d.eye.material)d.eyeM=d.eye.material;
+  const hy=d.walker?(d.bodyY||1.5)+1.1:1.05,a=new THREE.Group();a.position.y=hy;d.g.add(a);d.acc=a;const gl=G(V.tint,2.6);
+  if(V.sk==='healer'){mesh(tor(.45,.06,8,24),gl,0,0,0,a).rotation.x=Math.PI/2;mesh(new THREE.BoxGeometry(.12,.4,.06),G(0x8aff8a,2.6),0,.35,0,a);mesh(new THREE.BoxGeometry(.4,.12,.06),G(0x8aff8a,2.6),0,.35,0,a)}
+  else if(V.sk==='bomber'){a.position.y=d.walker?(d.bodyY||1)*.9:-.55;mesh(sph(.34,14,10),G(0xff4a1a,2.4),0,0,d.walker?.9:0,a);mesh(cyl(.03,.03,.3,5),EM.black,0,.3,d.walker?.9:0,a)}
+  else if(V.sk==='spitter'){for(const s of[-1,1])mesh(cyl(.1,.14,.5,8),gl,s*.25,0,0,a).rotation.x=-.5}
+  else if(V.sk==='charger'){for(const s of[-1,1]){const h=mesh(cone(.14,.7,8),M(0xf4ece0,{roughness:.4}),s*.35,-.1,.35,a);h.rotation.x=1.2;h.rotation.z=-s*.3}}
+  else if(V.sk==='sniper'){mesh(cyl(.05,.05,1.1,8),M(0x2a2d38,{metalness:.7,roughness:.3}),0,-.7,.6,a).rotation.x=Math.PI/2;mesh(sph(.09,8,6),gl,0,-.7,1.2,a)}
+  else{for(let k=0;k<2;k++)mesh(sph(.14,10,8),gl,Math.cos(k*Math.PI)*.7,0,Math.sin(k*Math.PI)*.7,a)}
+  a.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  d.g.scale.multiplyScalar(V.sc);d.r*=V.sc;if(d.cy)d.cy*=V.sc;d.hp=d.max=Math.round(d.max*V.hp);d.sk=V.sk;d.vn=V.n;d.vfrz=V.frz;d.vrock=V.rock;d.vtint=V.tint;
+  if(d.walker){d.baseSpd=d.spd||9.5;if(V.sk==='spitter'){d.noMelee=true;d.reach=14}}}
+const skMats={};function skMat(d){const k=d.vtint;if(!skMats[k]){const c=new THREE.Color(k);skMats[k]=new THREE.MeshBasicMaterial({color:new THREE.Color(c.r*3.5+.3,c.g*3.5+.3,c.b*3.5+.3)})}return skMats[k]}
+function updSkill(d,dt,t,pp,eye){const C=ctr(d),dist=C.distanceTo(eye),tier=Math.pow(1.45,T.tier);d.skT=(d.skT===undefined?2+rand()*3:d.skT)-dt;
+  if(d.acc){d.acc.rotation.y+=dt*2;if(d.sk==='bomber')d.acc.scale.setScalar(1+Math.sin(t*(d.aggro?14:4))*.15)}
+  if(!d.aggro)return;
+  switch(d.sk){
+  case'bomber':if(dist<3.4){aoe(new V3(C.x,C.y-1,C.z),5,Math.round(7*tier));burst(C,0xff7a2a,90,14,.9);SFX.boom();killDrone(d,'boom')}break;
+  case'healer':if(d.skT<=0){d.skT=3.5;let n=0;for(const o of W.drones)if(o!==d&&o.alive&&!o.boss&&o.hp<o.max&&o.g.position.distanceTo(d.g.position)<26){o.hp=Math.min(o.max,o.hp+o.max*.3);burst(ctr(o),0x8aff8a,16,4,.6,1);n++}if(n){burst(C,0x8aff8a,30,6,.6);tone(660,990,.25,'sine',.05)}}break;
+  case'spitter':if(d.skT<=0&&dist<48){d.skT=2.2+rand();const from=C.clone().add(new V3(0,d.walker?(d.cy||1.5)*.35:0,0));let b;
+    if(d.vrock){const m=new THREE.Mesh(rockGeoS,kruggRock);m.position.copy(from);world.add(m);b={m,v:eye.clone().sub(from).normalize().multiplyScalar(24),life:5,dmg:Math.round(4.5*tier),rock:1};W.bolts.push(b)}
+    else b=aimBolt(from,eye,0,22,Math.round(3.5*tier),1.3,d.vfrz?iceMat:skMat(d));if(d.vfrz)b.frz=1;d.swing=.4;SFX.bolt()}break;
+  case'charger':if(d.dashT>0){d.dashT-=dt;d.spd=d.baseSpd*3;if(rand()<dt*30)burst(new V3(d.g.position.x,d.g.position.y+.3,d.g.position.z),0xd8c0a0,2,3,.5,1);if(d.dashT<=0)d.spd=d.baseSpd}
+    else if(d.skT<=0&&dist>6&&dist<32){d.skT=4+rand()*2;d.dashT=.9;tone(180,90,.3,'sawtooth',.06)}break;
+  case'sniper':if(d.skT<=0&&dist<85){d.skT=3.2+rand();d.flash=.25;aimBolt(C,eye,0,48,Math.round(6*tier),1.1,skMat(d));SFX.bolt()}break;
+  case'blinker':if(d.skT<=0){d.skT=4.5+rand()*2;burst(C,0xd040ff,40,10,.6);const a=rand()*TAU,r=8+rand()*8;d.g.position.set(pp.x+Math.cos(a)*r,Math.max(height(pp.x,pp.z),pp.y)+4+rand()*3,pp.z+Math.sin(a)*r);d.vel.set(0,0,0);burst(ctr(d),0xd040ff,40,10,.6);tone(900,300,.2,'sine',.05)}break}}
 function makeDrone(hx,hz,boss){
   if(T.mob==='krugg')return makeKrugg(hx,hz,boss);
   if(T.mob==='scuttler'||T.mob==='yetling'||T.mob==='blob')return makeWalker(T.mob,hx,hz,boss);
@@ -826,7 +982,8 @@ const motes=new THREE.Points(mGeo,moteMat);motes.frustumCulled=false;scene.add(m
 
 /* ---------------- audio ---------------- */
 let AC=null,master=null,amb=null;
-function audioInit(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);setAmbient(PI_)}catch(e){AC=null}}
+addEventListener('pointerdown',()=>{if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})});addEventListener('keydown',()=>{if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})});
+function audioInit(){if(AC){if(AC.state==='suspended')AC.resume().catch(()=>{});return}try{AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);setAmbient(PI_)}catch(e){AC=null}}
 function tone(f,f2,d,type='sine',v=.2,delay=0){if(!AC)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.05)}
 function noise(d,v=.2,f=1200){if(!AC)return;const b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(rand()*2-1)*(1-i/a.length);const s=AC.createBufferSource();s.buffer=b;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=f;const g=AC.createGain();g.gain.value=v;s.connect(fl);fl.connect(g);g.connect(master);s.start()}
 const SFX={zap:()=>{tone(1400,180,.14,'square',.07);tone(700,90,.16,'sawtooth',.05)},pick:()=>{tone(880,0,.08,'sine',.15);tone(1320,0,.12,'sine',.12,.06)},hit:()=>noise(.08,.18,3000),boom:()=>{noise(.5,.35,700);tone(160,40,.4,'sine',.3)},hurt:()=>{tone(220,90,.2,'sawtooth',.12);noise(.1,.1,900)},buy:()=>{[523,659,784,1046].forEach((f,i)=>tone(f,0,.18,'triangle',.12,i*.07))},warp:()=>{tone(80,1600,2.2,'sawtooth',.08);tone(120,2400,2.2,'sine',.08)},bolt:()=>tone(500,240,.12,'triangle',.04),
@@ -834,7 +991,38 @@ const SFX={zap:()=>{tone(1400,180,.14,'square',.07);tone(700,90,.16,'sawtooth',.
 function setAmbient(pi){if(!AC)return;if(amb){const a=amb;a.g.gain.setTargetAtTime(0,AC.currentTime,.5);setTimeout(()=>a.o.forEach(o=>o.stop()),2000)}
  const base=[55,73.4,61.7,49,43.6,41.2,36.7,46.2,38.9][pi];const g=AC.createGain();g.gain.value=0;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=600;f.connect(g);g.connect(master);
  const o=[base,base*1.5,base*2.005,base*3.01].map((fr,i)=>{const x=AC.createOscillator();x.type=i%2?'sine':'triangle';x.frequency.value=fr;const gg=AC.createGain();gg.gain.value=[.5,.25,.18,.08][i];x.connect(gg);gg.connect(f);x.start();return x});
- g.gain.setTargetAtTime(.06,AC.currentTime,1.5);amb={o,g}}
+ g.gain.setTargetAtTime(.035,AC.currentTime,1.5);amb={o,g};startMusic(pi)}
+/* ---------------- music: every planet has its own tune, played live with Web Audio (no files) ---------------- */
+const MUS=[
+ {r:57,m:[0,2,4,7,9],bpm:88,lead:'triangle',arp:0,drum:1,prog:[0,3,2,4]},
+ {r:62,m:[0,2,4,6,7,9,11],bpm:100,lead:'sine',arp:1,drum:0,prog:[0,4,5,3]},
+ {r:55,m:[0,1,4,5,7,8,10],bpm:96,lead:'sawtooth',arp:0,drum:2,prog:[0,1,0,6]},
+ {r:64,m:[0,2,3,5,7,8,10],bpm:72,lead:'sine',arp:1,drum:0,prog:[0,5,2,6]},
+ {r:50,m:[0,3,5,7,10],bpm:82,lead:'triangle',arp:0,drum:1,prog:[0,3,2,0]},
+ {r:52,m:[0,1,3,5,7,8,10],bpm:132,lead:'square',arp:0,drum:3,prog:[0,1,5,6]},
+ {r:60,m:[0,2,3,6,7,9,10],bpm:108,lead:'sine',arp:2,drum:2,prog:[0,6,3,1]},
+ {r:58,m:[0,2,3,5,7,8,11],bpm:112,lead:'sawtooth',arp:0,drum:3,prog:[0,3,4,0]},
+ {r:53,m:[0,2,4,5,7,9,10],bpm:120,lead:'square',arp:1,drum:2,prog:[0,6,3,4]}];
+let mus=null,musNoise=null,musBoss=false,musicOn=lsGet('earl-music')!=='off';
+const mf=n=>440*Math.pow(2,(n-69)/12);
+function makeSong(pi){const c=MUS[pi],R=mulberry(PLANETS[pi].seed*7+3),L=c.m.length;const deg=d=>{const o=Math.floor(d/L),k=((d%L)+L)%L;return c.r+c.m[k]+12*o};
+  const mot=[];for(let i=0;i<16;i++)mot.push(R()<(i%4===0?.85:i%2===0?.55:.3)?Math.floor(R()*6)-1:null);
+  const mot2=mot.map((v,i)=>i>=8&&R()<.6?(v===null?Math.floor(R()*5):v+(R()<.5?1:-1)):v);return{c,deg,mot,mot2}}
+function startMusic(pi){stopMusic();if(!AC||!musicOn)return;if(!musNoise){musNoise=AC.createBuffer(1,AC.sampleRate*.4,AC.sampleRate);const a=musNoise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=rand()*2-1}
+  const g=AC.createGain();g.gain.value=0;g.connect(master);g.gain.setTargetAtTime(.9,AC.currentTime+.3,1.2);mus={pi,g,song:makeSong(pi),c:MUS[pi],step:0,next:AC.currentTime+.4}}
+function stopMusic(){if(!mus)return;const g=mus.g;mus=null;try{g.gain.setTargetAtTime(0,AC.currentTime,.4);setTimeout(()=>g.disconnect(),2500)}catch(e){}}
+function mNote(f,t,dur,type,vol,att,lp){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  if(lp){const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=lp;o.connect(fl);fl.connect(g)}else o.connect(g);g.connect(mus.g);o.start(t);o.stop(t+dur+.05)}
+function mHit(t,vol,hp,dec){const s=AC.createBufferSource(),g=AC.createGain(),fl=AC.createBiquadFilter();s.buffer=musNoise;fl.type='highpass';fl.frequency.value=hp;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dec);s.connect(fl);fl.connect(g);g.connect(mus.g);s.start(t);s.stop(t+dec+.02)}
+function mKick(t,vol){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.22);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.28);o.connect(g);g.connect(mus.g);o.start(t);o.stop(t+.3)}
+function musStep(step,t){const S_=mus.song,c=mus.c,spb=60/c.bpm/4,bar=Math.floor(step/16)%8,s=step%16,ch=c.prog[bar%4],deg=S_.deg,soft=c.lead==='square'||c.lead==='sawtooth';
+  if(s===0)for(const k of[0,2,4])mNote(mf(deg(ch+k)),t,spb*16,'sine',.022,.5,900);
+  if(s===0||s===8||(c.drum>=2&&s===12)||(musBoss&&s%4===0))mNote(mf(deg(ch)-12),t,spb*3.4,'triangle',.08,.01,600);
+  if(c.arp){const every=c.arp===2?1:2;if(s%every===0){const k=[0,2,4,7][(s/every)%4];mNote(mf(deg(ch+k)+12),t,spb*1.4,'sine',.02,.005)}}
+  if(s%2===0&&!((bar===3||bar===7)&&s>=8)){const v=(bar>=4?S_.mot2:S_.mot)[((bar%2)*8+s/2)%16];if(v!==null)mNote(mf(deg(ch+v)+12),t,spb*1.8,c.lead,soft?.026:.05,.01,soft?2400:0)}
+  const dr=musBoss?3:c.drum;if(dr){if(s%8===0||(musBoss&&s%4===0))mKick(t,.2);if(dr>=2&&s%8===4)mHit(t,.07,1500,.14);if(s%2===0)mHit(t,s%4?.012:.022,7000,.04);if(dr>=3&&s%2===1)mHit(t,.008,8000,.03)}}
+setInterval(()=>{if(!AC||!mus)return;const now=AC.currentTime;if(mus.next<now-.2)mus.next=now+.05;const spb=60/mus.c.bpm/4;while(mus.next<now+.3){musStep(mus.step,mus.next);mus.next+=spb;mus.step++}},50);
+function toggleMusic(){musicOn=!musicOn;lsSet('earl-music',musicOn?'on':'off');if(musicOn)startMusic(PI_);else stopMusic();$('#bMusic').textContent='Music: '+(musicOn?'on':'off');toast(musicOn?'Music on':'Music off','#8cff4a')}
 
 /* ---------------- player ---------------- */
 const pl={pos:new V3(),vel:new V3(),yaw:0,pitch:0,ground:false,hurtT:9,fireCD:0,bob:0,recoil:0,third:false,firing:false};
@@ -846,15 +1034,15 @@ const toast=(t,c='#e8c060')=>{const d=document.createElement('div');d.className=
 let txTimer=0,txFull='',txShown=0;
 function transmit(text){txFull=text;txShown=0;$('#txp').textContent='';$('#tx').classList.remove('off');txTimer=Math.max(8,text.length*.07+4);SFX.talk()}
 function banner(h,p){const b=$('#banner');$('#banh').textContent=h;$('#banp').textContent=p;b.classList.remove('show');void b.offsetWidth;b.classList.add('show')}
-function updRes(){$('#cred').textContent=fmt(S.credits);$('#inc').textContent='+'+income().toFixed(1)+' / sec tribute';$('#rank').textContent=RANKS[conqCount()];$('#cCred').innerHTML='<span class="coin"></span>'+fmt(S.credits)}
+function updRes(){$('#cred').textContent=fmt(S.credits);$('#inc').textContent=(n=>n?n+(n>1?' farms':' farm')+' growing':'No farms yet')(S.pl.filter(p=>p.f&&p.f.lv).length);$('#rank').textContent=RANKS[conqCount()];$('#cCred').innerHTML='<span class="coin"></span>'+fmt(S.credits)}
 function updatePlanetHud(){
   const p=S.pl[PI_];$('#pnm').textContent=T.name;$('#ptg').textContent=T.tag;
-  if(p.c){$('#pchk').innerHTML='<li class="own">Part of the Empire of Earl</li><li>Tribute<span>+'+(T.income*hMult()).toFixed(1)+'/s</span></li><li>'+FARMS[PI_].name+'<span>'+(p.f&&p.f.lv?'Level '+p.f.lv:'Not built')+'</span></li>';return}
+  if(p.c){$('#pchk').innerHTML='<li class="own">Part of the Empire of Earl</li><li>'+FARMS[PI_].name+'<span>'+(p.f&&p.f.lv?'Level '+p.f.lv:'Not built')+'</span></li>';return}
   const nb=p.b.filter(Boolean).length;const rows=[['Beacons captured',nb+' / '+T.beacons,nb>=T.beacons],[(T.mobPlural||'Drones')+' zapped',Math.min(p.d,T.dReq)+' / '+T.dReq,p.d>=T.dReq],['Outpost built',p.o?'Done':fmt(T.outpost)+' cr',p.o]].filter(r=>T.dReq||!/zapped/.test(r[0]));
   if(T.boss){const left=W.drones.filter(d=>d.alive&&!d.boss&&!d.minion).length;rows.push([T.bossShort+' toppled',p.boss?'Done':W.boss&&W.boss.alive&&!W.boss.dormant?'Fight!':nb<T.beacons?'Take every beacon':left+' mobs left',p.boss])}
   $('#pchk').innerHTML=rows.map(r=>`<li class="${r[2]?'ok':''}"><span>${r[0]}</span><span>${r[1]}</span></li>`).join('');
 }
-function updQuest(){if(coop.guest){$('#qtxt').textContent='Helping your friend';$('#qprog').textContent='Zap enemies and capture beacons together. Your credits and gear stay yours.';return}if(S.sandbox){$('#qtxt').textContent='Testing ground';$('#qprog').textContent='Every planet unlocked, endless credits. Bosses return each visit.';return}const q=Q[S.quest];$('#qtxt').textContent=q.x;let pr='';if(q.n&&(q.t==='collect'||q.t==='kill'||q.t==='target'))pr=S.qp+' / '+q.n;if(q.t==='buy'){const c=UPG[q.k].costs[S.up[q.k]];pr=c!==undefined?'Cost '+fmt(c)+' credits':''}if(q.t==='conquer'&&PI_!==q.p)pr='Warp there from the saucer';$('#qprog').textContent=pr}
+function updQuest(){if(coop.guest){$('#qtxt').textContent='Helping your friend';$('#qprog').textContent='Zap enemies and capture beacons together. Your credits and gear stay yours.';return}if(S.sandbox){$('#qtxt').textContent='Testing ground';$('#qprog').textContent='Every planet unlocked, endless credits. Bosses return each visit.';return}const q=Q[S.quest];$('#qtxt').textContent=q.x;let pr='';if(q.n&&(q.t==='collect'||q.t==='kill'||q.t==='target'))pr=S.qp+' / '+q.n;if(q.t==='buy'){const c=UPG[q.k].costs[S.up[q.k]];pr=c===undefined?'':UTIER[q.k]?'Needs '+recipe(UTIER[q.k][S.up[q.k]]).map(([id,n])=>n+' '+matName(id)+' ('+matHave(id)+')').join(', '):'Cost '+fmt(c)+' credits'}if(q.t==='conquer'&&PI_!==q.p)pr='Warp there from the saucer';$('#qprog').textContent=pr}
 function qDone(q){switch(q.t){case'buy':return S.up[q.k]>=q.n;case'warp':return PI_===q.p;case'conquer':return S.pl[q.p].c;case'beacon':return S.pl[q.p].b.every(Boolean);case'outpost':return S.pl[q.p].o;case'collect':case'kill':case'target':return S.qp>=q.n;case'armour':return S.arms.length>1;default:return false}}
 function advance(silent){if(coop.guest)return;let moved=false;while(S.quest<Q.length-1&&qDone(Q[S.quest])){const q=Q[S.quest];if(q.r){S.credits+=q.r;toast('Task reward +'+q.r,'#8cff4a')}S.quest++;S.qp=0;moved=true}
   if(moved&&!silent){transmit(Q[S.quest].m);SFX.pick()}updQuest();updRes();save()}
@@ -862,7 +1050,7 @@ function ev(type){if(coop.guest)return false;const q=Q[S.quest];if((type==='coll
 
 function checkConquest(){const p=S.pl[PI_];if(p.c||S.sandbox||gSync())return;if(p.b.every(Boolean)&&p.d>=T.dReq&&p.o&&(!T.boss||p.boss)){p.c=true;plantFlag();SFX.win();
   for(const d of W.drones)if(d.alive){d.alive=false;d.g.visible=false;d.respawn=60+rand()*90;burst(d.g.position,0xff5a3a,30,10)}
-  const last=conqCount()===PLANETS.length;banner(last?'EARL RULES THE GALAXY':T.name+' joins the Empire of Earl',last?'Every world pays tribute to Emperor Earl.':'+'+(T.income*hMult()).toFixed(1)+' credits every second, forever');
+  const last=conqCount()===PLANETS.length;banner(last?'EARL RULES THE GALAXY':T.name+' joins the Empire of Earl',last?'Every world bows to Emperor Earl.':'Set up a farm here to start earning credits');
   if(last)S.won=true;buildFarm();updatePlanetHud();advance();if(!S.farmTip){S.farmTip=1;setTimeout(()=>transmit(T.name+' is yours! Set up a '+FARMS[PI_].name+' on the farm plot. It grows '+FARMS[PI_].good+' while you explore, and the Trading Post buys them.'),4200)}}}
 
 /* ---------------- console ---------------- */
@@ -891,17 +1079,17 @@ function drawGal(){const{c,w,h}=galRect();if(!w)return;const dpr=Math.min(device
 $('#gcv').addEventListener('click',e=>{const{c,w,h}=galRect();const b=c.getBoundingClientRect();const mx=e.clientX-b.left,my=e.clientY-b.top;let best=-1,bd=40;PLANETS.forEach((p,i)=>{const[x,y]=galPos(p,w,h);const d=Math.hypot(mx-x,my-y);if(d<bd){bd=d;best=i}});if(best>=0){selP=best;drawGal();galInfo()}});
 function galInfo(){const p=PLANETS[selP],st=S.pl[selP],reach=selP<=shipLv('warp');const nb=st.b.filter(Boolean).length;
   let status=st.c?'Conquered':st.v?'Contested':'Unexplored';if(coopOn()&&coop.ppi===selP)status+=' · your friend is here';
-  $('#gInfo').innerHTML=`<h3></h3><div class="tg"></div><dl><dt>Status</dt><dd>${status}</dd><dt>Threat</dt><dd>${'●'.repeat(p.tier+1)}${'○'.repeat(Math.max(0,8-p.tier))}</dd><dt>Beacons</dt><dd>${nb} / ${p.beacons}</dd><dt>Gravity</dt><dd>${(p.grav/20).toFixed(2)} g</dd><dt>Crystal value</dt><dd>${fmt(p.cval*hMult())} cr</dd><dt>Tribute when conquered</dt><dd>+${(p.income*hMult()).toFixed(1)}/s</dd></dl>
+  $('#gInfo').innerHTML=`<h3></h3><div class="tg"></div><dl><dt>Status</dt><dd>${status}</dd><dt>Threat</dt><dd>${'●'.repeat(p.tier+1)}${'○'.repeat(Math.max(0,8-p.tier))}</dd><dt>Beacons</dt><dd>${nb} / ${p.beacons}</dd><dt>Gravity</dt><dd>${(p.grav/20).toFixed(2)} g</dd><dt>Crystal value</dt><dd>${fmt(p.cval*hMult())} cr</dd><dt>Farm</dt><dd>${FARMS[selP].name}</dd></dl>
   <button class="go" id="bWarp" style="width:100%"></button><p id="wNote"></p>`;
   $('#gInfo h3').textContent=p.name;$('#gInfo .tg').textContent=p.tag;const b=$('#bWarp');
   if(selP===PI_){b.textContent='You are here';b.disabled=true}else if(!reach){b.textContent='Needs warp drive tier '+selP;b.disabled=true;$('#wNote').textContent='Buy warp drive upgrades in the Upgrades tab.'}else{b.textContent='Warp to '+p.name;b.onclick=()=>doWarp(selP)}}
-function renderUpg(){$('#upList').innerHTML='<p style="grid-column:1/-1;margin:0;color:#c4cae6">Weapons, armour and boots are sold at the Zap Shack and Fur &amp; Plate on Zorblax Minor.'+(coopOn()?' In co-op, ship upgrades are shared: you both use the best level either of you owns.':'')+'</p>'+Object.entries(UPG).filter(([k])=>k==='warp'||k==='harvest').map(([k,u])=>{const lv=S.up[k],c=u.costs[lv];const max=c===undefined;
-  let nx='';if(k==='blaster')nx=lv?`Damage ${dmg()} per zap`:'Not owned yet';if(k==='suit')nx=`Max health ${maxHp()}`;if(k==='boots')nx=`Speed +${lv*15}%`;if(k==='harvest')nx=`Credits ×${hMult().toFixed(2)}`+(shipLv(k)>lv?' (friend\'s level '+shipLv(k)+')':'');if(k==='warp'&&shipLv(k)>lv)nx='Using your friend\'s tier '+shipLv(k)+'. ';if(k==='warp')nx+=lv<PLANETS.length-1?`Next tier reaches ${PLANETS[lv+1].name}`:'Reaches the whole galaxy';
-  return `<div class="up"><h4>${u.name}</h4><div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div><p>${u.desc}</p><div class="nx">${nx}</div><button class="go" data-up="${k}" ${max||S.credits<c?'disabled':''}>${max?'Maxed out':(lv?'Upgrade':'Buy')+' · '+fmt(c)+' cr'}</button></div>`}).join('');
+function renderUpg(){$('#upList').innerHTML='<p style="grid-column:1/-1;margin:0;color:#c4cae6">Credits pay for the ship. Weapons, armour and boots are built from materials at the Zap Shack and Fur &amp; Plate on Zorblax Minor.'+(coopOn()?' In co-op, ship upgrades are shared: you both use the best level either of you owns.':'')+'</p>'+Object.entries(UPG).filter(([k])=>k==='warp'||k==='harvest').map(([k,u])=>{const lv=S.up[k],c=u.costs[lv];const max=c===undefined;
+  let nx='';if(k==='blaster')nx=lv?`Damage ${dmg()} per zap`:'Not owned yet';if(k==='suit')nx=`Max health ${maxHp()}`;if(k==='boots')nx=`Speed +${lv*15}%`;if(k==='harvest')nx=`Credits ×${hMult().toFixed(2)}`+(shipLv(k)>lv?' (friend\'s level '+shipLv(k)+')':'');if(k==='warp')nx=shipLv(k)>lv?'Using your friend\'s tier '+shipLv(k)+': reaches '+PLANETS[shipLv(k)].name:lv<PLANETS.length-1?`Next tier reaches ${PLANETS[lv+1].name}`:'Reaches the whole galaxy';
+  return `<div class="up"><h4>${u.name}</h4><div class="pips">${u.costs.map((_,i)=>`<i class="${i<Math.max(lv,shipLv(k))?'on':''}"></i>`).join('')}</div><p>${u.desc}</p><div class="nx">${nx}</div><button class="go" data-up="${k}" ${max||S.credits<c?'disabled':''}>${max?'Maxed out':(lv?'Upgrade':'Buy')+' · '+fmt(c)+' cr'}</button></div>`}).join('');
   document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>buy(b.dataset.up))}
-function buy(k){const c=UPG[k].costs[S.up[k]];if(c===undefined||S.credits<c)return;S.credits-=c;S.up[k]++;SFX.buy();toast(UPG[k].name+' level '+S.up[k],'#8cff4a');if(k==='suit')S.hp=maxHp();gun.visible=S.up.blaster>0;renderWep();syncGunVis();if(mode==='store')renderStore();renderUpg();advance();updRes()}
-function renderEmp(){const rows=PLANETS.map((p,i)=>{const st=S.pl[i];return`<tr><td>${p.name}</td><td>${st.c?'Conquered':st.v?'Contested':i<=shipLv('warp')?'Reachable':'Out of range'}</td><td class="n">${st.c?'+'+(p.income*hMult()).toFixed(1)+'/s':'–'}</td></tr>`}).join('');
-  $('#empList').innerHTML=`<div class="emp-top"><div>Rank<b>${RANKS[conqCount()]}</b></div><div>Planets<b>${conqCount()} / ${PLANETS.length}</b></div><div>Tribute<b>+${income().toFixed(1)}/s</b></div><div>Drones zapped<b>${fmt(S.kills)}</b></div><div>Crystals<b>${fmt(S.crystals)}</b></div></div><table><thead><tr><th>Planet</th><th>Status</th><th class="n">Tribute</th></tr></thead><tbody>${rows}</tbody></table>`}
+function buy(k){const c=UPG[k].costs[S.up[k]];if(c===undefined)return;if(UTIER[k]){if(!payRecipe(recipe(UTIER[k][S.up[k]])))return}else{if(S.credits<c)return;S.credits-=c}S.up[k]++;SFX.buy();toast(UPG[k].name+' level '+S.up[k],'#8cff4a');if(k==='suit')S.hp=maxHp();gun.visible=S.up.blaster>0;renderWep();syncGunVis();if(mode==='store')renderStore();renderUpg();advance();updRes()}
+function renderEmp(){const rows=PLANETS.map((p,i)=>{const st=S.pl[i];return`<tr><td>${p.name}</td><td>${st.c?'Conquered':st.v?'Contested':i<=shipLv('warp')?'Reachable':'Out of range'}</td><td class="n">${st.f&&st.f.lv?'Level '+st.f.lv:'–'}</td></tr>`}).join('');
+  $('#empList').innerHTML=`<div class="emp-top"><div>Rank<b>${RANKS[conqCount()]}</b></div><div>Planets<b>${conqCount()} / ${PLANETS.length}</b></div><div>Farms<b>${S.pl.filter(p=>p.f&&p.f.lv).length}</b></div><div>Drones zapped<b>${fmt(S.kills)}</b></div><div>Crystals<b>${fmt(S.crystals)}</b></div></div><table><thead><tr><th>Planet</th><th>Status</th><th class="n">Farm</th></tr></thead><tbody>${rows}</tbody></table>`}
 
 /* ---------------- warp ---------------- */
 const wc=$('#warp'),wg=wc.getContext('2d');let warpT=-1,warpTo=0,warpBuilt=false;const streaks=Array.from({length:260},()=>({a:rand()*TAU,r:rand(),s:.4+rand()*1.6,h:rand()}));
@@ -927,9 +1115,12 @@ addEventListener('keydown',e=>{if(e.target&&(e.target.tagName==='INPUT'||e.targe
   if(mode==='cut'&&(e.code==='Space'||e.code==='Escape'||e.code==='Enter')){endCut();return}
   if(mode==='bcut'&&(e.code==='Space'||e.code==='Escape'||e.code==='Enter')){endBossCut();return}
   if(e.code==='KeyE'){if(mode==='console')closeCon();else if(mode==='store')closeStore();else if(mode==='play')interact()}
+  if(mode==='spec'){if(/^Digit[1-9]$/.test(e.code))specWorld(+e.code.slice(5)-1);if(e.code==='Escape')setMode('title');return}
   if(mode==='play'&&/^Digit[1-8]$/.test(e.code)){const w=WEAPONS[+e.code.slice(5)-1];if(S.up.blaster>0)setWeapon(w.id)}
   if(e.code==='Escape'){if(mode==='store')closeStore();else if(mode==='console')closeCon();else if(mode==='play'&&!mouseLook)setMode('paused')}
   if(e.code==='KeyV'&&mode==='play')pl.third=!pl.third;
+  if(e.code==='KeyN'&&(mode==='play'||mode==='spec'))toggleMusic();
+  if(e.code==='KeyI'){if(mode==='play')openStore('inv');else if(mode==='store'&&storeKind==='inv')closeStore()}
   if(e.code==='KeyM'&&mode==='play'){mouseLook=!mouseLook;updAimUI();if(mouseLook)requestLock();else{try{document.exitPointerLock()}catch(_){}}toast(mouseLook?'Mouse look on: click to grab the mouse':'Cursor aim on: point and click to zap','#8cff4a')}
   if(e.code==='KeyP'&&mode==='play'){setMode('paused');try{document.exitPointerLock()}catch(_){}}});
 addEventListener('keyup',e=>{keys[e.code]=false});
@@ -937,6 +1128,7 @@ addEventListener('wheel',e=>{if(mode==='play'&&S.up.blaster>0&&Math.abs(e.deltaY
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;pl.firing=false});
 $('#bResume').onclick=()=>{setMode('play');requestLock()};
 $('#pause').addEventListener('click',e=>{if(e.target.id==='pause'){setMode('play');requestLock()}});
+$('#bMusic').onclick=toggleMusic;$('#bMusic').textContent='Music: '+(musicOn?'on':'off');
 $('#bTitle').onclick=()=>{if(coop.peer)leaveCoop();save();setMode('title')};
 function startGame(){audioInit();if(!S.sandbox)advance(true);save();gun.visible=S.up.blaster>0;applyArmour();setWeapon(S.weps.includes(S.wep)?S.wep:'zap',true);pl.shield=0;S.hp=Math.min(S.hp||maxHp(),maxHp());buildWorld(S.planet);setMode('play');requestLock();updRes();updQuest();setTimeout(()=>transmit(S.sandbox?"Welcome to the testing ground, Earl! Everything's unlocked and the credits never run out. Board the saucer and warp anywhere. Planets stay hostile and bosses come back every time you visit.":Q[S.quest].m),900)}
 function renderCamps(){const box=$('#camps');box.innerHTML='';
@@ -950,7 +1142,23 @@ function renderCamps(){const box=$('#camps');box.innerHTML='';
 function playCamp(id){let o=null;try{o=JSON.parse(lsGet(slotKey(id))||'null')}catch(e){}S=o?loadState(o):fresh();slots.cur=id;startGame()}
 $('#newCamp').addEventListener('submit',e=>{e.preventDefault();const name=$('#campName').value.trim()||'Campaign '+(slots.list.length+1);const id=Date.now().toString(36)+Math.floor(rand()*1e4).toString(36);slots.list.push({id,name,at:Date.now()});S=fresh();slots.cur=id;save();playIntro()});
 
-function setMode(m){mode=m;$('#title').classList.toggle('hide',m!=='title');$('#hud').classList.toggle('hide',m==='title'||m==='load'||m==='cut'||m==='bcut');$('#store').classList.toggle('hide',m!=='store');$('#help').classList.toggle('hide',m!=='play');$('#pause').classList.toggle('hide',m!=='paused');$('#con').classList.toggle('hide',m!=='console');$('#dead').classList.toggle('hide',m!=='dead');
+/* ---------------- spectator mode: fly around any world (nothing is saved) ---------------- */
+const spec={yaw:0,pitch:-.3,pos:new V3(),drag:false};
+function startSpec(){audioInit();if(coop.peer)leaveCoop();S=sandboxGear(sandboxState());S.spec=true;slots.cur=null;S.pl.forEach(p=>{p.v=true;p.o=true;p.f={lv:3,s:0}});
+  $('#specW').innerHTML=PLANETS.map((P,i)=>`<button data-sw="${i}">${i+1} · ${P.name}</button>`).join('');document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>specWorld(+b.dataset.sw));
+  setMode('spec');specWorld(0)}
+function specWorld(i){buildWorld(i);earl.visible=false;fp.visible=false;remoteEarl.visible=false;pl.pos.set(0,-2000,0);
+  if(W.boss&&W.boss.dormant){W.boss.dormant=false;W.boss.alive=true;W.boss.g.visible=true}
+  spec.pos.set(0,pads[0].h+26,46);spec.yaw=0;spec.pitch=-.35;$('#specName').textContent=T.name+' · '+T.tag;document.querySelectorAll('[data-sw]').forEach(b=>b.classList.toggle('on',+b.dataset.sw===i))}
+function updSpec(dt){const f=new V3(-Math.sin(spec.yaw)*Math.cos(spec.pitch),Math.sin(spec.pitch),-Math.cos(spec.yaw)*Math.cos(spec.pitch)),r=new V3(Math.cos(spec.yaw),0,-Math.sin(spec.yaw)),v=new V3();
+  if(keys.KeyW||keys.ArrowUp)v.add(f);if(keys.KeyS||keys.ArrowDown)v.sub(f);if(keys.KeyD)v.add(r);if(keys.KeyA)v.sub(r);if(keys.Space||keys.KeyE)v.y+=1;if(keys.KeyC||keys.KeyQ)v.y-=1;
+  if(keys.ArrowLeft)spec.yaw+=dt*1.6;if(keys.ArrowRight)spec.yaw-=dt*1.6;
+  if(v.lengthSq())spec.pos.addScaledVector(v.normalize(),(keys.ShiftLeft||keys.ShiftRight?60:22)*dt);const R=Math.hypot(spec.pos.x,spec.pos.z);if(R>260){spec.pos.x*=260/R;spec.pos.z*=260/R}
+  spec.pos.y=clamp(spec.pos.y,groundAt(spec.pos.x,spec.pos.z)+1.2,260);camera.position.copy(spec.pos);camera.rotation.set(spec.pitch,spec.yaw,0);fp.visible=false;pl.pos.set(spec.pos.x,-2000,spec.pos.z)}
+canvas.addEventListener('mousedown',e=>{if(mode==='spec'){spec.drag=true;audioInit()}});addEventListener('mouseup',()=>{spec.drag=false});
+addEventListener('mousemove',e=>{if(mode==='spec'&&spec.drag){spec.yaw-=e.movementX*.004;spec.pitch=clamp(spec.pitch-e.movementY*.004,-1.5,1.5)}});
+$('#bSpec').onclick=startSpec;
+function setMode(m){mode=m;$('#title').classList.toggle('hide',m!=='title');$('#hud').classList.toggle('hide',m==='title'||m==='load'||m==='cut'||m==='bcut'||m==='spec');$('#spec').classList.toggle('hide',m!=='spec');$('#store').classList.toggle('hide',m!=='store');$('#help').classList.toggle('hide',m!=='play');$('#pause').classList.toggle('hide',m!=='paused');$('#con').classList.toggle('hide',m!=='console');$('#dead').classList.toggle('hide',m!=='dead');
   if(m==='title'){renderCamps();const keepP=S.planet;buildWorld(0);S.planet=keepP;earl.visible=true}
   if(m!=='play'){pl.firing=false;for(const k in keys)keys[k]=false}}
 
@@ -958,8 +1166,14 @@ let nearThing=null;
 function interact(){if(!nearThing)return;const n=nearThing;
   if(n.startsWith('store:')){openStore(n.slice(6));return}
   if(n==='ship'){openCon();return}
+  if(n==='rest'){S.hp=maxHp();pl.shield=0;SFX.pick();tone(392,0,.4,'sine',.08,.1);tone(523,0,.5,'sine',.08,.3);burst(pl.pos.clone().add(new V3(0,1,0)),0x8cff4a,30,3,.8,1);toast('Earl has a quick nap · full health','#8cff4a');return}
+  if(n==='npc'){SFX.talk();const N=NPCS[PI_],js=S.jobs.filter(j=>j.type==='npc'&&j.p===PI_),ready=js.find(jobDone);
+    if(ready){matTake(ready.it,ready.n);S.credits+=ready.rew;matGive(ready.gift[0],ready.gift[1]);S.jobs.splice(S.jobs.indexOf(ready),1);ensureJobs();SFX.win();
+      transmit(N.n+': "'+matName(ready.it)+'! Just what I needed. Here, take '+fmt(ready.rew)+' credits and '+ready.gift[1]+' '+matName(ready.gift[0])+'. Thank you, Earl!"');toast('Request complete · +'+fmt(ready.rew)+' cr · +'+ready.gift[1]+' '+matName(ready.gift[0]),'#ffd070');updRes();save();return}
+    if(js.length){const j=js[0];transmit(N.n+': "Did you bring the '+j.n+' '+matName(j.it)+'? You have '+matHave(j.it)+' so far. '+N.n.split(' ').pop()+' '+N.why[j.why||0]+'."');return}
+    transmit(N.n+': "'+N.hi+'"');return}
   if(n==='farm'){openStore('farm');return}
-  if(n==='grub'){SFX.talk();if(!ev('talk')){const tips=["Each planet needs its beacons, a pile of zapped drones and an outpost. Then it's yours.","Conquered planets pay tribute every second, even while you're away exploring.","Crystals grow back. If you're short on credits, go for a stroll.","Press V to see yourself. You look very festive, Earl.","The Tribute Office upgrade boosts crystals and tribute. Worth it.","Getting zapped costs you 10% of your credits, so watch your health."];transmit(tips[Math.floor(rand()*tips.length)])}return}
+  if(n==='grub'){SFX.talk();if(!ev('talk')){const tips=["Each planet needs its beacons, a pile of zapped drones and an outpost. Then it's yours.","Farms on conquered planets keep growing while you're away. Pop back and collect.","Crystals grow back. If you're short on credits, go for a stroll.","Press V to see yourself. You look very festive, Earl.","The Harvest Office makes crystals worth more and farms grow faster. Worth it.","Getting zapped costs you 10% of your credits, so watch your health."];transmit(tips[Math.floor(rand()*tips.length)])}return}
   if(n==='pad'){const p=S.pl[PI_];if(!p.b.every(Boolean)){toast('Capture every beacon first','#ff7a6a');return}if(S.credits<T.outpost){toast('Need '+fmt(T.outpost)+' credits','#ff7a6a');return}S.credits-=T.outpost;p.o=true;buildOutpost(true);SFX.buy();toast('Outpost built!','#8cff4a');updatePlanetHud();advance();checkConquest();save()}}
 
 /* ---------------- gameplay update ---------------- */
@@ -1033,12 +1247,9 @@ function makeTarget(x,z,face){const g=new THREE.Group();const y=height(x,z);g.po
 let storeKind=null;
 function openStore(k){storeKind=k;setMode('store');renderStore();try{document.exitPointerLock()}catch(e){}}
 function closeStore(){storeKind=null;setMode('play');requestLock()}
-function upCard(k){const u=UPG[k],lv=S.up[k],c=u.costs[lv],max=c===undefined;
-  let nx='';if(k==='blaster')nx=lv?`Damage ${dmg()} base per zap`:'Unlocks the Zap Blaster';if(k==='suit')nx=`Max health ${maxHp()}`;if(k==='boots')nx=`Speed +${lv*15}%`;if(k==='harvest')nx=`Credits ×${hMult().toFixed(2)}`;if(k==='warp')nx=lv<PLANETS.length-1?`Next tier reaches ${PLANETS[lv+1].name}`:'Reaches the whole galaxy';
-  return `<div class="up"><h4>${u.name}</h4><div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div><p>${u.desc}</p><div class="nx">${nx}</div><button class="go" data-up="${k}" ${max||S.credits<c?'disabled':''}>${max?'Maxed out':(lv?'Upgrade':'Buy')+' · '+fmt(c)+' cr'}</button></div>`}
 function wearArmour(id){if(!S.arms.includes(id))return;const f=S.hp/maxHp();S.arm=id;applyArmour();S.hp=Math.max(1,Math.round(f*maxHp()));pl.shield=0;toast('Wearing '+armour().name,'#8cff4a')}
-function buyItem(id){const isW=storeKind==='wep',it=(isW?WEAPONS:ARMOURS).find(x=>x.id===id);if(!it||S.credits<it.cost)return;
-  S.credits-=it.cost;(isW?S.weps:S.arms).push(id);SFX.buy();toast('Bought '+it.name,'#8cff4a');if(isW)setWeapon(id,true);else wearArmour(id);advance();renderStore();updRes();save()}
+function buyItem(id){const isW=storeKind==='wep',it=(isW?WEAPONS:ARMOURS).find(x=>x.id===id);if(!it||S.weps.includes(id)&&isW||!payRecipe(recipe(isW?WTIER[id]:ATIER[id])))return;
+  (isW?S.weps:S.arms).push(id);SFX.buy();toast('Built '+it.name,'#8cff4a');if(isW)setWeapon(id,true);else wearArmour(id);advance();renderStore();updRes();save()}
 $('#stClose').onclick=closeStore;
 
 /* ---------------- opening cutscene: the Kruggs take Pearl ---------------- */
@@ -1105,7 +1316,9 @@ $('#xClose').onclick=closeXfer;$('#bImport').onclick=()=>openXfer('import');
 
 /* ---------------- co-op: free peer-to-peer play with PeerJS ---------------- */
 // The host's game runs the enemies, beacons and outposts. The guest keeps their own credits and gear.
-const RM=Object.assign({},EM,{red:EM.red.clone()});
+const RM=Object.assign({},EM,{red:EM.red.clone(),green:EM.green.clone(),mitt:EM.mitt.clone()});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let myName=(lsGet('earl-name')||'').slice(0,16);const friendName=()=>coop.pn||(coop.host?'Your friend':'The host');
 const remoteEarl=makeEarl(RM);remoteEarl.scale.setScalar(.8);remoteEarl.visible=false;scene.add(remoteEarl);
 function loadPeer(){return new Promise((res,rej)=>{if(window.Peer)return res();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';s.onload=()=>res();s.onerror=rej;document.head.appendChild(s)})}
 const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',peerId=c=>'earl-galactic-conquest-'+c;
@@ -1114,7 +1327,7 @@ function send(m){if(coopLive())try{coop.conn.send(m)}catch(e){}}
 function coopStatus(s){$('#coopSt').textContent=s;renderCoopUI()}
 function renderCoopUI(){const on=!!coop.peer;$('#bHost').classList.toggle('hide',on);$('#joinRow').classList.toggle('hide',on);$('#bLeave').classList.toggle('hide',!on);
   const h=$('#coopHud');h.classList.toggle('hide',!on);if(!on)return;
-  h.innerHTML=coop.host?`Co-op room <b>${coop.code}</b> · ${coopLive()?'Friend connected':'Waiting for a friend… (Esc for details)'}`:(coop.guest?(together()||coop.ppi<0?"Co-op · You're in your friend's world":"Co-op · Exploring on your own"):'Co-op · Connecting…');if(coopOn()&&coop.ppi>=0&&coop.ppi!==PI_)h.innerHTML+=' · Friend is on <b>'+PLANETS[coop.ppi].name+'</b>';$('#giftRow').classList.toggle('hide',!coopOn())}
+  h.innerHTML=coop.host?`Co-op room <b>${coop.code}</b> · ${coopLive()?'Friend connected':'Waiting for a friend… (Esc for details)'}`:(coop.guest?(together()||coop.ppi<0?"Co-op · You're in your friend's world":"Co-op · Exploring on your own"):'Co-op · Connecting…');if(coopOn()&&coop.ppi>=0&&coop.ppi!==PI_)h.innerHTML+=' · '+esc(friendName())+' is on <b>'+PLANETS[coop.ppi].name+'</b>';$('#giftRow').classList.toggle('hide',!coopOn())}
 function coopFail(msg){leaveCoop();coopStatus(msg)}
 async function hostCoop(){if(coop.peer)return;coop.peer={};coopStatus('Starting…');try{await loadPeer()}catch(e){coop.peer=null;coopStatus("Couldn't load co-op. Check your internet connection.");return}
   let code='';for(let i=0;i<5;i++)code+=CODE_CH[Math.floor(rand()*CODE_CH.length)];
@@ -1131,7 +1344,7 @@ async function joinCoop(code){code=String(code||'').toUpperCase().replace(/[^A-Z
   peer.on('open',()=>{const c=peer.connect(peerId(code),{reliable:true});coop.conn=c;c.on('open',renderCoopUI);c.on('data',m=>{if(m&&m.t==='init')clearTimeout(timer);onMsg(m)});
     c.on('close',()=>{if(coop.conn!==c)return;const was=coop.guest;leaveCoop();if(was)toast('Co-op ended','#ff9a8a')})});
   peer.on('error',e=>{clearTimeout(timer);coopFail(e.type==='peer-unavailable'?'No game found with code '+code+'. Check the code and that your friend is still hosting.':'Co-op stopped ('+(e.type||'network')+').')})}
-function leaveCoop(){const p=coop.peer,c=coop.conn,wasGuest=coop.guest;coop.peer=null;coop.conn=null;coop.host=false;coop.guest=false;coop.rp=null;coop.ppi=-1;coop.pu=null;coop.wasT=true;coop.vWarn=false;remoteEarl.visible=false;
+function leaveCoop(){const p=coop.peer,c=coop.conn,wasGuest=coop.guest;coop.peer=null;coop.conn=null;coop.host=false;coop.guest=false;coop.rp=null;coop.ppi=-1;coop.pu=null;coop.pn='';coop.wasT=true;coop.vWarn=false;remoteEarl.visible=false;
   try{c&&c.close&&c.close()}catch(e){}try{p&&p.destroy&&p.destroy()}catch(e){}
   if(wasGuest){applyArmour();coop.rp=null}if(wasGuest&&coop.backup){S.won=!!coop.backup.won;Object.assign(S,coop.backup);coop.backup=null;if(mode!=='title'){buildWorld(S.planet);updQuest();updRes()}save()}
   coopStatus('Play this world with a friend. Free, no account needed.')}
@@ -1145,13 +1358,13 @@ function onMsg(m){if(!m||!m.t)return;
     if(mode==='paused'||mode==='console'||mode==='store'){conOpen=false;setMode('play');requestLock()}break;
   case'p':gotPlayer(m);break;
   case'w':if(coop.guest)applyWorld(m);break;
-  case'beam':if(together())drawBeam(new V3(...m.a),new V3(...m.b),m.c,m.w,m.l);break;
+  case'beam':if(together()){drawBeam(new V3(...m.a),new V3(...m.b),m.c,m.w,m.l);if(coop.rp)coop.rp.recoil=1}break;
   case'lob':{if(!together())break;const mm=new THREE.Mesh(sph(.34,12,10),new THREE.MeshBasicMaterial({color:new THREE.Color(3.2,.9,2.6)}));mm.position.set(...m.p);world.add(mm);W.pshots.push({m:mm,v:new V3(...m.v),life:4,dmg:0,splash:7,fake:true});break}
   case'bolt':if(gSync()){const mm=new THREE.Mesh(m.r?rockGeoS:droneGeo.bolt,m.r?kruggRock:droneMat.bolt);mm.position.set(...m.p);mm.scale.setScalar(m.s);world.add(mm);W.bolts.push({m:mm,v:new V3(...m.v),life:5,dmg:0,remote:true,rock:m.r})}break;
   case'hurt':if(gSync())hurt(m.n);break;
   case'hit':if(coop.host&&together()){const D=W.drones[m.i];if(D&&D.alive)damageDrone(D,m.a,'guest')}break;
   case'kill':if(coop.guest){S.credits+=m.rew;S.kills++;toast('+'+fmt(m.rew)+' credits');gainLoot(PI_,m.loot||0);jobEvent('kill',PI_);updRes()}break;
-  case'swing':if(together())burst(new V3(...m.p),m.c,m.s?50:14,m.s?10:3,.4);break;
+  case'swing':if(together()){burst(new V3(...m.p),m.c,m.s?50:14,m.s?10:3,.4);if(coop.rp)coop.rp.swingT=.3}break;
   case'banner':if(gSync())banner(m.h,m.p);break;
   case'pl':if(Array.isArray(m.pl))mergePl(m.pl);break;
   case'bossIn':if(gSync()&&W.boss){if(mode==='play')startBossCut(true);else{W.boss.dormant=false}}break;
@@ -1171,15 +1384,15 @@ function sendGift(){if(!coopOn())return;const n=Math.floor(+$('#giftAmt').value)
   if(!(n>0)){toast('Type how many credits to give','#ff9a8a');return}if(n>S.credits){toast('You only have '+fmt(S.credits)+' credits','#ff9a8a');return}
   S.credits-=n;send({t:'gift',n});SFX.buy();toast('Sent '+fmt(n)+' credits to your friend','#8cff4a');$('#giftAmt').value='';updRes();save()}
 function gotPlayer(m){if(m.v!==GAME_VERSION&&!coop.vWarn){coop.vWarn=true;toast('Your friend is on a different version ('+(m.v||'older')+'). Both refresh the page to match.','#ff9a8a')}
-  if(m.u)coop.pu=m.u;if(m.pi!==undefined&&m.pi!==coop.ppi){coop.ppi=m.pi;syncChange()}
+  if(m.u)coop.pu=m.u;if(typeof m.n==='string')coop.pn=m.n.slice(0,16);if(m.pi!==undefined&&m.pi!==coop.ppi){coop.ppi=m.pi;syncChange()}
   if(m.pi!==undefined&&m.pi!==PI_){coop.rp=null;return}
-  if(!coop.rp){coop.rp={pos:new V3(m.x,m.y,m.z),to:new V3(),eye:new V3(m.x,m.y+1.3,m.z),yaw:m.yaw,walk:0,arm:null};remoteEarl.rotation.y=m.yaw+Math.PI}
-  const r=coop.rp;r.to.set(m.x,m.y,m.z);r.yaw=m.yaw;
-  if(r.arm!==m.arm){r.arm=m.arm;const a=ARMOURS.find(x=>x.id===m.arm)||ARMOURS[0];RM.red.color.set(a.col);RM.red.emissive.set(a.emi);if(coop.host){RM.red.color.offsetHSL(.5,0,0);RM.red.emissive.offsetHSL(.5,0,0)}RM.red.map=a.hatch?hatchTex:furTex;RM.red.needsUpdate=true}}
+  if(!coop.rp){coop.rp={pos:new V3(m.x,m.y,m.z),to:new V3(),eye:new V3(m.x,m.y+1.3,m.z),yaw:m.yaw,walk:0,arm:null,swingT:0,recoil:0};remoteEarl.rotation.y=m.yaw+Math.PI;paintSkin(RM,!!coop.host)}
+  const r=coop.rp;r.to.set(m.x,m.y,m.z);r.yaw=m.yaw;r.w=m.w;r.hb=m.hb;
+  if(r.arm!==m.arm){r.arm=m.arm;const a=ARMOURS.find(x=>x.id===m.arm)||ARMOURS[0];RM.red.color.set(a.col);RM.red.emissive.set(a.emi);RM.red.map=a.hatch?hatchTex:furTex;RM.red.needsUpdate=true}}
 function updRemote(dt,t){const r=coop.rp;if(!r||!coopLive()){remoteEarl.visible=false;return}
   const px=r.pos.x,pz=r.pos.z;r.pos.lerp(r.to,1-Math.exp(-12*dt));const sp=Math.hypot(r.pos.x-px,r.pos.z-pz)/Math.max(dt,1e-3);r.eye.set(r.pos.x,r.pos.y+1.3,r.pos.z);
   r.walk+=dt*Math.min(sp,14)*1.3;remoteEarl.visible=true;remoteEarl.position.copy(r.pos);remoteEarl.position.y+=Math.abs(Math.sin(r.walk))*.08*Math.min(1,sp/3);
-  remoteEarl.rotation.y+=angW(r.yaw+Math.PI-remoteEarl.rotation.y)*Math.min(1,dt*12);const U=remoteEarl.userData;U.armL.rotation.x=Math.sin(r.walk)*.6*Math.min(1,sp/3);U.armR.rotation.z=-2.6+Math.sin(t*3)*.15}
+  remoteEarl.rotation.y+=angW(r.yaw+Math.PI-remoteEarl.rotation.y)*Math.min(1,dt*12);const U=remoteEarl.userData;U.armL.rotation.x=Math.sin(r.walk)*.6*Math.min(1,sp/3);r.swingT=Math.max(0,(r.swingT||0)-dt);r.recoil=Math.max(0,(r.recoil||0)-dt*6);holdPose(remoteEarl,r.w,!!r.hb,r.swingT,r.recoil,t)}
 function coopTarget(d,pp,eye){if(coop.host&&coop.rp&&coopLive()){const dp=d.g.position;if(coop.rp.eye.distanceTo(dp)<eye.distanceTo(dp)-2)return{pp:coop.rp.pos,eye:coop.rp.eye,r:true}}return{pp,eye,r:false}}
 function nearestEye(dp){const e=new V3(pl.pos.x,pl.pos.y+1.3,pl.pos.z);return coop.rp&&coopLive()&&coop.rp.eye.distanceTo(dp)<e.distanceTo(dp)?coop.rp.eye:e}
 function updGuestDrones(dt,t){for(const d of W.drones){if(!d.alive||!d.net)continue;const dp=d.g.position,px=dp.x,pz=dp.z;dp.lerp(d.net.to,1-Math.exp(-10*dt));const sp=Math.hypot(dp.x-px,dp.z-pz)/Math.max(dt,1e-3);d.flash-=dt;
@@ -1196,7 +1409,7 @@ function applyWorld(m){if(m.pi!==PI_)return;const own=S.pl[PI_];let ch=false;
   if(o.c&&!own.c){own.c=true;plantFlag();SFX.win();banner(T.name+' conquered',"Your friend's empire grows");ch=true}
   if(ch)updatePlanetHud()}
 function coopTick(dt){if(!coopLive())return;coop.sendT+=dt;coop.wT+=dt;const r2=v=>Math.round(v*100)/100;
-  if(coop.sendT>.066){coop.sendT=0;send({t:'p',x:r2(pl.pos.x),y:r2(pl.pos.y),z:r2(pl.pos.z),yaw:r2(pl.yaw),arm:S.arm,pi:PI_,v:GAME_VERSION,u:{warp:S.up.warp,harvest:S.up.harvest}})}
+  if(coop.sendT>.066){coop.sendT=0;send({t:'p',x:r2(pl.pos.x),y:r2(pl.pos.y),z:r2(pl.pos.z),yaw:r2(pl.yaw),arm:S.arm,n:myName,w:S.wep,hb:S.up.blaster>0?1:0,pi:PI_,v:GAME_VERSION,u:{warp:S.up.warp,harvest:S.up.harvest}})}
   coop.plT+=dt;if(coop.plT>1){coop.plT=0;send({t:'pl',pl:S.pl})}
   if(coop.host&&coop.wT>.1){coop.wT=0;const own=S.pl[PI_];
     send({t:'w',pi:PI_,d:W.drones.map(d=>[r2(d.g.position.x),r2(d.g.position.y),r2(d.g.position.z),r2(d.g.rotation.y),d.alive?1:0,Math.round(d.hp),d.aggro?1:0]),b:W.beacons.map(b=>Math.round(b.prog*1000)/1000),o:{b:own.b,d:own.d,o:own.o,c:own.c,boss:own.boss}})}}
@@ -1204,7 +1417,8 @@ let coopLast=performance.now();setInterval(()=>{const n=performance.now(),dt=Mat
 $('#bGift').onclick=sendGift;$('#giftAmt').addEventListener('keydown',e=>{if(e.key==='Enter')sendGift()});$('#bHost').onclick=hostCoop;$('#bJoin').onclick=()=>joinCoop($('#joinCode').value);$('#bLeave').onclick=leaveCoop;
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
-$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: farms, new Trading Post jobs, unique bosses with cutscenes, mobs return on conquered worlds';
+$('#pName').value=myName;$('#pName').addEventListener('input',e=>{myName=e.target.value.trim().slice(0,16);lsSet('earl-name',myName)});
+$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: build gear from materials, requests from characters on every planet, inventory (I), music, new enemies, walk-in outposts, spectator mode and a graphics overhaul';
 
 /* ---------------- world mobs ---------------- */
 function makeWalker(kind,hx,hz,boss){
@@ -1273,7 +1487,7 @@ function makeFlyer(kind,hx,hz,boss){const g=new THREE.Group();let eye,eyeM,r,ani
   const hp=boss?T.bossHp:Math.round(20*Math.pow(1.62,T.tier));
   return{g,eye,eyeM,anim,home:new V3(hx,0,hz),vel:new V3(),hp,max:hp,alive:true,aggro:false,provoked:false,cd:1+rand()*2,ph:rand()*TAU,respawn:0,boss,r:boss?4.2:r,flash:0}}
 function buildArena(){const pd=pads.find(p=>p.z===-110);if(!pd)return;const g=new THREE.Group();g.position.set(0,pd.h,-110);world.add(g);const st=M(0x55555f,{roughness:.9,flatShading:true}),glow=G(T.mobCol,2.4);
-  for(let i=0;i<10;i++){const a=i/10*TAU,h=5+((i*7)%3)*1.5;const s=mesh(new THREE.CylinderGeometry(.9,1.3,h,6),st,Math.cos(a)*20,h/2,Math.sin(a)*20,g);s.rotation.y=a;mesh(new THREE.OctahedronGeometry(.6,0),glow,Math.cos(a)*20,h+.9,Math.sin(a)*20,g)}
+  for(let i=0;i<10;i++){const a=i/10*TAU,h=5+((i*7)%3)*1.5;const s=mesh(new THREE.CylinderGeometry(.9,1.3,h,6),st,Math.cos(a)*20,h/2,Math.sin(a)*20,g);W.cols.push({x:Math.cos(a)*20,z:-110+Math.sin(a)*20,r:1.25,top:pd.h+h,base:pd.h-1});s.rotation.y=a;mesh(new THREE.OctahedronGeometry(.6,0),glow,Math.cos(a)*20,h+.9,Math.sin(a)*20,g)}
   const ring=new THREE.Mesh(new THREE.RingGeometry(17,17.6,64),new THREE.MeshBasicMaterial({color:T.mobCol,transparent:true,opacity:.4,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.08;g.add(ring)}
 
 /* ---------------- loot + jobs ---------------- */
@@ -1285,18 +1499,24 @@ function updLoot(dt,t){const pp=pl.pos;for(let i=W.loot.length-1;i>=0;i--){const
 function gainLoot(pi,n){if(!n||!PLANETS[pi].loot)return;S.loot[pi]=(S.loot[pi]||0)+n;SFX.pick();toast('+'+n+' '+PLANETS[pi].loot,'#ffd070');
   if(!S.lootTip){S.lootTip=1;setTimeout(()=>transmit("Ooh, "+PLANETS[pi].loot+"! Sell loot at the Trading Post back on Zorblax, or take a job from its board for a bigger payout. That's how real empires get paid."),700)}}
 function newJob(){const ps=[],fs=[];S.pl.forEach((p,i)=>{if(i>0&&p.v&&PLANETS[i].loot)ps.push(i);if(p.f&&p.f.lv)fs.push(i)});const pick=a=>a[Math.floor(rand()*a.length)];const r=rand();
-  const W_=fs.length?[['farm',.3],['courier',.25],['gather',.2],['deliver',.15],['hunt',.1]]:[['courier',.35],['gather',.3],['deliver',.2],['hunt',.15]];
+  const W_=fs.length?[['npc',.36],['farm',.2],['courier',.14],['gather',.12],['deliver',.1],['hunt',.08]]:[['npc',.4],['courier',.2],['gather',.2],['deliver',.12],['hunt',.08]];
   let type='gather',acc=0;for(const[k,w]of W_){acc+=w;if(r<acc){type=k;break}}
   if((type==='deliver'||type==='hunt'||type==='courier')&&!ps.length)type='gather';
+  if(type==='npc'){const dests=PLANETS.map((P,i)=>i).filter(i=>i<=shipLv('warp')&&S.pl[i].v);const p=pick(dests.length?dests:[0]);
+    const items=['gc'];S.pl.forEach((q,i)=>{if(i>0&&q.v&&PLANETS[i].loot)items.push('L'+i);if(q.f&&q.f.lv)items.push('G'+i)});
+    let opts=items.filter(id=>id==='gc'||+id.slice(1)!==p);if(!opts.length)opts=items;const it=pick(opts);
+    const base=it==='gc'?PLANETS[0].cval*2:it[0]==='L'?lootVal(+it.slice(1)):goodVal(+it.slice(1)),n=it==='gc'?6+Math.floor(rand()*8):3+Math.floor(rand()*6);
+    const gift=p>0&&PLANETS[p].loot&&rand()<.6?['L'+p,2+Math.floor(rand()*3)]:['gc',4+Math.floor(rand()*5)];
+    return{type,p,it,n,have:0,why:Math.floor(rand()*3),gift,rew:Math.round(n*base*2.4+40*Math.pow(1.5,PLANETS[p].tier))}}
   if(type==='farm'){const i=pick(fs),n=6+Math.floor(rand()*10);return{type,p:i,n,have:0,rew:Math.round(n*goodVal(i)*1.8)}}
   if(type==='courier'){const i=pick(ps);return{type,p:i,n:1,have:0,bi:Math.floor(rand()*PLANETS[i].beacons),rew:Math.round(40*Math.pow(1.7,PLANETS[i].tier))}}
   if(type==='gather'){const i=ps.length&&rand()<.6?pick(ps):0,n=8+Math.floor(rand()*8);return{type,p:i,n,have:0,rew:Math.round(n*PLANETS[i].cval*2.2)}}
   const i=pick(ps);if(type==='deliver'){const n=3+Math.floor(rand()*6);return{type,p:i,n,have:0,rew:Math.round(n*lootVal(i)*1.8)}}
   const n=5+Math.floor(rand()*8);return{type:'hunt',p:i,n,have:0,rew:Math.round(n*lootVal(i)*1.4)}}
-const jobText=j=>({gather:`Gather ${j.n} crystals on ${PLANETS[j.p].name}`,deliver:`Deliver ${j.n} ${PLANETS[j.p].loot}`,hunt:`Zap ${j.n} ${PLANETS[j.p].mobPlural} on ${PLANETS[j.p].name}`,farm:`Deliver ${j.n} ${FARMS[j.p].good}`,courier:`Carry a parcel to ${PLANETS[j.p].name}`})[j.type]||'Job';
-const jobTag=j=>({gather:'Gathering',deliver:'Loot delivery',hunt:'Hunt',farm:'Farm order',courier:'Courier'})[j.type];
-const jobDesc=j=>j.type==='deliver'?'Bring the loot here. You keep it until you hand it in.':j.type==='farm'?'Bring goods from your '+FARMS[j.p].name+'. No fighting needed.':j.type==='courier'?'Fly to '+PLANETS[j.p].name+' and walk the parcel to the marked beacon.':'Progress counts on '+PLANETS[j.p].name+' only.';
-const jobHave=j=>j.type==='deliver'?Math.min(j.n,S.loot[j.p]||0):j.type==='farm'?Math.min(j.n,Math.floor(S.goods[j.p]||0)):j.have;
+const jobText=j=>({gather:`Gather ${j.n} crystals on ${PLANETS[j.p].name}`,deliver:`Deliver ${j.n} ${PLANETS[j.p].loot}`,hunt:`Zap ${j.n} ${PLANETS[j.p].mobPlural} on ${PLANETS[j.p].name}`,farm:`Deliver ${j.n} ${FARMS[j.p].good}`,npc:`Bring ${j.n} ${j.it?matName(j.it):''} to ${NPCS[j.p].n} on ${PLANETS[j.p].name}`,courier:`Carry a parcel to ${PLANETS[j.p].name}`})[j.type]||'Job';
+const jobTag=j=>({gather:'Gathering',deliver:'Loot delivery',hunt:'Hunt',farm:'Farm order',courier:'Courier',npc:'Request'})[j.type];
+const jobDesc=j=>j.type==='npc'?`${NPCS[j.p].n} ${NPCS[j.p].why[j.why||0]}. Fly to ${PLANETS[j.p].name} and hand it over in person. Reward: ${fmt(j.rew)} credits plus ${j.gift[1]} ${matName(j.gift[0])}.`:j.type==='deliver'?'Bring the loot here. You keep it until you hand it in.':j.type==='farm'?'Bring goods from your '+FARMS[j.p].name+'. No fighting needed.':j.type==='courier'?'Fly to '+PLANETS[j.p].name+' and walk the parcel to the marked beacon.':'Progress counts on '+PLANETS[j.p].name+' only.';
+const jobHave=j=>j.type==='npc'?Math.min(j.n,matHave(j.it)):j.type==='deliver'?Math.min(j.n,S.loot[j.p]||0):j.type==='farm'?Math.min(j.n,Math.floor(S.goods[j.p]||0)):j.have;
 function goodsH(){const have=FARMS.map((f,i)=>i).filter(i=>(S.goods[i]||0)>=1);
   return secH('Sell farm goods')+(have.length?have.map(i=>{const n=Math.floor(S.goods[i]),v=goodVal(i);return cardH('farm',hexC(FARMS[i].col),FARMS[i].good,'From '+PLANETS[i].name,`You have ${n}. Worth ${fmt(v)} credits each.`,'',`<button class="go" data-sellg="${i}">Sell all · ${fmt(n*v)} cr</button>`)}).join('')
     :cardH('farm','#8cff4a','No farm goods yet','',"Conquer a planet, then set up a farm on its farm plot. Farms keep growing goods while you explore.",'','<button disabled>Nothing to sell</button>'))}
@@ -1307,7 +1527,13 @@ function farmStoreH(){const F=FARMS[PI_],p=S.pl[PI_],f=p.f,lv=f?f.lv:0,cost=farm
   if(cost!==undefined)h+=cardH('up','#8cff4a',lv?'Upgrade to level '+(lv+1):'Set up the '+F.name,lv?'More crops':'New',lv?`Level ${lv+1} grows ${farmRate(lv+1)} a minute and holds ${farmCap(lv+1)}.`:`Grows ${F.good} even while you're on other planets. Come back to collect.`,'',`<button class="go" data-farmup ${S.credits<cost?'disabled':''}>${lv?'Upgrade':'Build'} · ${fmt(cost)} cr</button>`);
   else h+=cardH('up','#8cff4a','Fully upgraded','','This farm is as big as it gets.','','<button disabled>Maxed out</button>');
   const g=Math.floor(S.goods[PI_]||0);return h+secH('In your bag')+cardH('farm',hexC(F.col),F.good,'',g?`You're carrying ${g}. Sell them or use them for jobs at the Trading Post.`:'Nothing yet.','','')}
-function ensureJobs(){while(S.jobs.length<3)S.jobs.push(newJob())}
+function invH(){const mats=['gc'];PLANETS.forEach((P,i)=>{if(P.loot)mats.push('L'+i)});FARMS.forEach((f,i)=>mats.push('G'+i));const have=mats.filter(id=>matHave(id)>0);
+  let h=secH('Materials · used to build weapons, armour and gear')+(have.length?have.map(id=>cardH(id[0]==='G'?'farm':'loot',hexC(matCol(id)),esc(matName(id)),id==='gc'?'Glow crystals from any planet':id[0]==='L'?'Loot from '+PLANETS[+id.slice(1)].name:'Farm goods from '+PLANETS[+id.slice(1)].name,'You have <b>'+fmt(matHave(id))+'</b>.','','')).join(''):cardH('loot','#8cff4a','Nothing yet','','Pick up glow crystals, the loot mobs drop, and goods from your farms.','',''));
+  h+=secH('Weapons')+S.weps.map(id=>{const w=WEAPONS.find(x=>x.id===id);return w?cardH(w.melee?'melee':'ranged',hexC(w.color),w.name,S.wep===id&&S.up.blaster>0?'Equipped · key '+(WEAPONS.indexOf(w)+1):'Key '+(WEAPONS.indexOf(w)+1),w.desc,'',''):''}).join('');
+  h+=secH('Armour')+S.arms.map(id=>{const a=ARMOURS.find(x=>x.id===id);return a?cardH('armour',hexC(a.col),a.name,S.arm===id?'Wearing':'',a.desc,'',''):''}).join('');
+  h+=secH('Gear and ship')+['blaster','suit','boots','warp','harvest'].map(k=>{const lv=k==='warp'||k==='harvest'?shipLv(k):S.up[k];return cardH('up','#8cff4a',UPG[k].name,'Level '+lv+' of '+UPG[k].costs.length,UPG[k].desc,'','',`<div class="pips">${UPG[k].costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div>`)}).join('');
+  return h+secH('Jobs and requests')+(S.jobs.length?S.jobs.map(j=>cardH('job','#c08aff',esc(jobText(j)),jobTag(j),jobDesc(j),jobHave(j)+' / '+j.n,'')).join(''):cardH('job','#c08aff','No jobs yet','','Visit the Trading Post on Zorblax to see the job board.','',''))}
+function ensureJobs(){while(S.jobs.length<4)S.jobs.push(newJob())}
 const jobText_old=j=>j.type==='gather'?`Gather ${j.n} crystals on ${PLANETS[j.p].name}`:j.type==='deliver'?`Deliver ${j.n} ${PLANETS[j.p].loot}`:`Zap ${j.n} ${PLANETS[j.p].mobPlural} on ${PLANETS[j.p].name}`;
 
 const jobDone=j=>jobHave(j)>=j.n;
@@ -1321,6 +1547,18 @@ const meleeG=new THREE.Group();meleeG.position.set(0,-.02,-.26);fpArm.add(meleeG
  g=new THREE.Group();meleeG.add(g);mesh(cyl(.03,.03,.22,8),M(0x2a2d38,{metalness:.6,roughness:.4}),0,0,0,g);mesh(new THREE.BoxGeometry(.2,.035,.06),EM.gold,0,.12,0,g);mesh(new THREE.BoxGeometry(.055,.8,.014),G(0x8cff4a,2.8),0,.53,0,g);g.rotation.x=-.7;MEL.sword=g;
  g=new THREE.Group();meleeG.add(g);mesh(cyl(.025,.03,.7,8),M(0x6a4428,{roughness:.8}),0,.3,0,g);mesh(new THREE.BoxGeometry(.34,.2,.2),M(0x8a96b0,{metalness:.85,roughness:.25}),0,.68,0,g);mesh(new THREE.BoxGeometry(.36,.05,.22),G(0x7ab8ff,2.4),0,.68,0,g);g.rotation.x=-.7;MEL.hammer=g;
  meleeG.traverse(o=>{if(o.isMesh)o.castShadow=false})}
+// Third-person models (you with V, and your co-op friend) hold whatever weapon is equipped.
+function addHeld(e){const h=new THREE.Group();h.position.set(0,-.72,0);e.userData.armR.add(h);const H={};
+  for(const w of WEAPONS){const g=new THREE.Group();h.add(g);H[w.id]=g;g.visible=false;
+    if(w.melee){const c=MEL[w.id].clone();c.visible=true;c.rotation.set(Math.PI/2,0,0);c.scale.setScalar(1.7);g.add(c)}
+    else{const body=M(0x9aa2b4,{metalness:.8,roughness:.3});mesh(cyl(.08,.11,.6,10),body,0,-.25,.06,g);mesh(new THREE.BoxGeometry(.16,.22,.3),body,0,0,.1,g);mesh(sph(.08,8,6),G(w.color,2.6),0,-.58,.06,g);mesh(tor(.1,.03,6,12),G(w.color,1.8),0,-.35,.06,g).rotation.x=Math.PI/2}}
+  e.userData.held=H}
+function setHeld(e,id){const H=e.userData.held;if(!H)return;for(const k in H)H[k].visible=k===id}
+function holdPose(e,id,has,swingT,recoil,t){const U=e.userData,w=WEAPONS.find(x=>x.id===id);setHeld(e,has&&w?id:null);
+  if(!has||!w){U.armR.rotation.set(0,0,-2.6+Math.sin(t*3)*.15);return}
+  if(w.melee){const sk=swingT>0?Math.sin((1-swingT/.3)*Math.PI):0;U.armR.rotation.set(-.5-sk*1.7,0,-.25+sk*.4)}
+  else U.armR.rotation.set(-1.45-recoil*.25,0,-.12)}
+addHeld(earl);addHeld(remoteEarl);
 function syncGunVis(){const w=weapon(),has=S.up.blaster>0;gun.visible=has&&!w.melee;for(const k in MEL)MEL[k].visible=has&&w.id===k}
 function melee(w,amt,aim){pl.swingT=.3;pl.recoil=0;noise(.12,.12,w.slam?600:2200);tone(w.slam?140:420,w.slam?60:180,.15,'triangle',.08);
   const mo=new V3(pl.pos.x,pl.pos.y+1.2,pl.pos.z),fl=new V3(aim.x,0,aim.z);if(fl.lengthSq()<1e-4)fl.set(-Math.sin(pl.yaw),0,-Math.cos(pl.yaw));fl.normalize();let any=false;
@@ -1338,10 +1576,10 @@ const plankTex=canTex(256,256,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);f
 const STORE_LABEL={farm:'the farm',wep:'the Zap Shack',arm:'Fur & Plate',trade:'the Trading Post'};
 function makeStore(kind,p){
   const C={wep:{sign:'ZAP SHACK',neon:'#8cff4a',nc:0x8cff4a,wall:0x3a5a8a,awn:0xd8222a,kp:[0x40b0ff,0x1a5a90]},arm:{sign:'FUR & PLATE',neon:'#ff8ad0',nc:0xff8ad0,wall:0x8a3a5e,awn:0x2a8a4a,kp:[0xffa040,0x8a4a10]},trade:{sign:'TRADING POST',neon:'#ffc840',nc:0xffc840,wall:0x7a5232,awn:0x2a4ab0,kp:[0xc08aff,0x5a2aa0]}}[kind];
-  const g=new THREE.Group();g.position.set(p.x,p.h,p.z);g.rotation.y=Math.atan2(-p.x,-p.z);world.add(g);
+  const g=new THREE.Group();g.position.set(p.x,p.h,p.z);g.rotation.y=Math.atan2(-p.x,-p.z);world.add(g);{const th=g.rotation.y;boxCol(p.x,p.h,p.z,th,0,0,4.3,3.3,9);boxCol(p.x,p.h,p.z,th,-2.7,5.3,1.6,.5,1.95);boxCol(p.x,p.h,p.z,th,2.6,5,1.4,.5,1.9);boxCol(p.x,p.h,p.z,th,0,4.5,4.5,1.5,.48)}
   const tex=plankTex.clone();tex.needsUpdate=true;tex.repeat.set(2,1);
   const wall=M(C.wall,{map:tex,roughness:.8}),wood=M(0x6a4428,{map:plankTex,roughness:.85}),stone=M(0x6a6e7a,{roughness:.95,flatShading:true}),roof=M(0xb81e26,{roughness:.5,emissive:0x501010,emissiveIntensity:.3}),snow=M(0xeef2ff,{roughness:.9,emissive:0x8090b0,emissiveIntensity:.2}),white=M(0xf4ece0,{roughness:.8}),awn=M(C.awn,{roughness:.6}),iron=M(0x2a2d38,{metalness:.6,roughness:.4});
-  mesh(new THREE.BoxGeometry(9.2,.5,7.2),stone,0,.25,0,g);
+  mesh(new THREE.BoxGeometry(9.2,.5,7.2),stone,0,.25,0,g);mesh(new THREE.BoxGeometry(9.6,4,7.6),stone,0,-1.8,0,g);mesh(new THREE.BoxGeometry(9.4,3,3.4),stone,0,-1.2,4.5,g);
   mesh(new THREE.BoxGeometry(8,4.2,6),wall,0,2.6,0,g);
   for(const x of[-4,4])for(const z of[-3,3])mesh(new THREE.BoxGeometry(.4,4.4,.4),wood,x,2.7,z,g);
   mesh(new THREE.BoxGeometry(8.4,.3,6.4),wood,0,4.75,0,g);
@@ -1350,7 +1588,7 @@ function makeStore(kind,p){
   mesh(new THREE.BoxGeometry(.9,2.4,.9),stone,2.4,6.6,-1.2,g);const chim=mesh(new THREE.BoxGeometry(.7,.1,.7),G(0xff8a3a,2),2.4,7.85,-1.2,g);
   const glass=G(0xffc87a,.9);for(const x of[-2.4,2.4]){mesh(new THREE.BoxGeometry(2,1.5,.08),glass,x,2.9,3.02,g);mesh(new THREE.BoxGeometry(2.2,.12,.16),wood,x,3.7,3.06,g);mesh(new THREE.BoxGeometry(2.2,.12,.16),wood,x,2.1,3.06,g);mesh(new THREE.BoxGeometry(.1,1.6,.16),wood,x,2.9,3.07,g);mesh(new THREE.BoxGeometry(2.1,.08,.14),wood,x,2.9,3.07,g)}
   mesh(new THREE.BoxGeometry(1.3,2.5,.1),M(0x4a2a18,{map:plankTex,roughness:.8}),0,1.75,3.04,g);mesh(sph(.08,8,6),EM.gold,.45,1.7,3.12,g);
-  mesh(new THREE.BoxGeometry(9,.25,3),wood,0,.6,4.5,g);
+  mesh(new THREE.BoxGeometry(9,.25,3),wood,0,.36,4.5,g);
   mesh(new THREE.BoxGeometry(3,1.1,.9),wood,-2.7,1.25,5.3,g);mesh(new THREE.BoxGeometry(3.2,.12,1.05),white,-2.7,1.85,5.3,g);
   for(let i=0;i<10;i++){const a=mesh(new THREE.BoxGeometry(.88,.08,2.3),i%2?white:awn,-3.96+i*.88,4.1,4.15,g);a.rotation.x=.32}
   for(let i=0;i<10;i++)mesh(new THREE.SphereGeometry(.44,10,6,0,TAU,Math.PI/2,Math.PI/2),i%2?white:awn,-3.96+i*.88,3.72,5.25,g);
@@ -1373,28 +1611,29 @@ function makeStore(kind,p){
 /* ---------------- store window ---------------- */
 const ICON={farm:'<svg viewBox="0 0 24 24"><path d="M11 22v-7C6 15 3 12 3 6c5 0 8 2.5 8.5 6.5C12.5 7 15.5 4 21 4c0 6.5-3.5 10-8 10.5V22z" fill="currentColor"/></svg>',ranged:'<svg viewBox="0 0 24 24"><path d="M2 9h13l3-2h4v7h-4l-3-2H10v5H6v-5H2z" fill="currentColor"/></svg>',melee:'<svg viewBox="0 0 24 24"><path d="M15 2h7v7l-9 9-2.5-.5L8 20l1 1-2 2-4-4 2-2 1 1 2.5-2.5L8 13z" fill="currentColor"/></svg>',armour:'<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></svg>',up:'<svg viewBox="0 0 24 24"><path d="M12 3l8 9h-5v9H9v-9H4z" fill="currentColor"/></svg>',loot:'<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 13L5 9z" fill="currentColor"/></svg>',job:'<svg viewBox="0 0 24 24"><path d="M8 2h8v3h3v17H5V5h3zm2 2v2h4V4zM8 11h8v2H8zm0 4h6v2H8z" fill="currentColor"/></svg>'};
 const hexC=c=>'#'+new THREE.Color(c).getHexString();
-const KEEP={wep:{name:'Zap Shack',who:'Zib',col:'#40b0ff',hi:"Zib here! Everything I sell zaps, bonks or goes boom. Blasters reach far, melee hits hard up close."},arm:{name:'Fur & Plate',who:'Madame Plush',col:'#ffa040',hi:"Darling, you can't conquer a galaxy in a dull suit. Try something on."},trade:{name:'Trading Post',who:'Old Gloop',col:'#c08aff',hi:"Got loot? I'll buy it. Want proper money? Take a job off my board."}};
+const KEEP={wep:{name:'Zap Shack',who:'Zib',col:'#40b0ff',hi:"Zib here! I don't take credits. Bring me materials and I'll build you anything that zaps, bonks or goes boom."},arm:{name:'Fur & Plate',who:'Madame Plush',col:'#ffa040',hi:"Darling, you can't conquer a galaxy in a dull suit. Bring me materials and I'll stitch you something fabulous."},inv:{name:'Inventory',who:'Earl',col:'#8cff4a',hi:"Everything I'm carrying. Materials build weapons, armour and gear at the Zap Shack and Fur & Plate."},trade:{name:'Trading Post',who:'Old Gloop',col:'#c08aff',hi:"Got loot? I'll buy it. Want proper money? Take a job off my board."}};
 const secH=t=>`<h3 class="sec">${t}</h3>`;
 const cardH=(icon,col,title,tag,desc,stat,btn,pips='')=>`<div class="up"><div class="uh"><span class="ic" style="--c:${col}">${ICON[icon]}</span><div><h4>${title}</h4>${tag?`<div class="tag">${tag}</div>`:''}</div></div>${pips}<p>${desc}</p>${stat?`<div class="nx">${stat}</div>`:''}${btn}</div>`;
 function upCardH(k){const u=UPG[k],lv=S.up[k],c=u.costs[lv],max=c===undefined;
   let nx='';if(k==='blaster')nx=lv?`Base damage ${dmg()}`:'Unlocks the Zap Blaster';if(k==='suit')nx=`Max health ${maxHp()}`;if(k==='boots')nx=`Speed +${lv*15}%`;
-  return cardH('up','#8cff4a',u.name,'Level '+lv+' of '+u.costs.length,u.desc,nx,`<button class="go" data-up="${k}" ${max||S.credits<c?'disabled':''}>${max?'Maxed out':(lv?'Upgrade':'Buy')+' · '+fmt(c)+' cr'}</button>`,`<div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div>`)}
+  return cardH('up','#8cff4a',u.name,'Level '+lv+' of '+u.costs.length,u.desc,nx,max?'<button disabled>Maxed out</button>':recH(recipe(UTIER[k][lv]))+`<button class="go" data-up="${k}" ${canMake(recipe(UTIER[k][lv]))?'':'disabled'}>${lv?'Build upgrade':'Build'}</button>`,`<div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</div>`)}
 function renderStore(){const k=storeKind,KP=k==='farm'?{name:FARMS[PI_].name,who:'Blip, farmhand',col:hexC(FARMS[PI_].col),hi:"I tend the crops while you're off conquering. Collect what's grown, then sell it at the Trading Post on Zorblax."}:KEEP[k];$('#stName').textContent=KP.name;$('#stCred').innerHTML='<span class="coin"></span>'+fmt(S.credits);$('#store').style.setProperty('--acc',KP.col);
   $('#stIntro').innerHTML=`<span class="kp" style="--c:${KP.col}"></span><span><b>${KP.who}:</b> ${KP.hi}</span>`;let h='';
   if(k==='wep'){const locked=S.up.blaster<1;
     const item=it=>{const own=S.weps.includes(it.id),i=WEAPONS.indexOf(it)+1;let btn;
       if(own&&S.wep===it.id&&!locked)btn='<button disabled>Equipped</button>';else if(own)btn=locked?'<button disabled>Comes with Weapon Power 1</button>':`<button class="go" data-eq="${it.id}">Equip</button>`;
-      else btn=`<button class="go" data-buyi="${it.id}" ${S.credits<it.cost||locked?'disabled':''}>${locked?'Buy Weapon Power 1 first':'Buy · '+fmt(it.cost)+' cr'}</button>`;
+      else{const r=recipe(WTIER[it.id]);btn=recH(r)+`<button class="go" data-buyi="${it.id}" ${!canMake(r)||locked?'disabled':''}>${locked?'Build Weapon Power 1 first':'Build'}</button>`}
       const stat=`${Math.round(dmg()*it.mul)} damage${it.beams>1?' × '+it.beams:''} · ${(1/it.cd).toFixed(1)}/sec · ${it.melee?it.reach+'m reach':it.lob?'lobbed, explodes':'range '+it.range+'m'}${it.pierce?' · pierces':''}`;
       return cardH(it.melee?'melee':'ranged',hexC(it.color),it.name,'Key '+i,it.desc,stat,btn)};
     h=secH('Upgrades')+upCardH('blaster')+secH('Ranged')+WEAPONS.filter(w=>!w.melee).map(item).join('')+secH('Melee')+WEAPONS.filter(w=>w.melee).map(item).join('')}
   else if(k==='arm'){h=secH('Upgrades')+upCardH('suit')+upCardH('boots')+secH('Armour · wear one at a time')+ARMOURS.map(it=>{const own=S.arms.includes(it.id);
-      const btn=own&&S.arm===it.id?'<button disabled>Wearing</button>':own?`<button class="go" data-eq="${it.id}">Wear</button>`:`<button class="go" data-buyi="${it.id}" ${S.credits<it.cost?'disabled':''}>Buy · ${fmt(it.cost)} cr</button>`;
+      const btn=own&&S.arm===it.id?'<button disabled>Wearing</button>':own?`<button class="go" data-eq="${it.id}">Wear</button>`:recH(recipe(ATIER[it.id]))+`<button class="go" data-buyi="${it.id}" ${canMake(recipe(ATIER[it.id]))?'':'disabled'}>Build</button>`;
       return cardH('armour',hexC(it.col),it.name,'',it.desc,`Health ×${it.hp}${it.red?' · blocks '+Math.round(it.red*100)+'%':''}${it.shield?' · ice shield':''}${it.regen?' · heals 2× faster':''}${it.speed?' · a bit slower':''}`,btn)}).join('')}
   else if(k==='farm')h=farmStoreH();
+  else if(k==='inv')h=invH();
   else{ensureJobs();const have=PLANETS.map((P,i)=>i).filter(i=>(S.loot[i]||0)>0);
     h=secH('Sell loot')+(have.length?have.map(i=>{const n=S.loot[i],v=lootVal(i);return cardH('loot',hexC(PLANETS[i].mobCol),PLANETS[i].loot,'From '+PLANETS[i].name,`You have ${n}. Worth ${fmt(v)} credits each.`,'',`<button class="go" data-sell="${i}">Sell all · ${fmt(n*v)} cr</button>`)}).join(''):cardH('loot','#ffd070','No loot yet','',"Zap mobs on other worlds and walk over the glowing loot they drop. Bosses drop a whole pile.",'','<button disabled>Nothing to sell</button>'))
-      +goodsH()+secH('Job board · swap any job you don\'t want')+S.jobs.map((j,idx)=>{const hv=jobHave(j),done=hv>=j.n;return cardH('job','#c08aff',jobText(j),jobTag(j),jobDesc(j),`${hv} / ${j.n} · reward ${fmt(j.rew)} cr`,`<button class="go" data-job="${idx}" ${done?'':'disabled'}>${done?(j.type==='deliver'||j.type==='farm'?'Hand in':'Claim')+' · '+fmt(j.rew)+' cr':'Not done yet'}</button><button data-swap="${idx}">Swap job</button>`)}).join('')}
+      +goodsH()+secH('Job board · swap any job you don\'t want')+S.jobs.map((j,idx)=>{const hv=jobHave(j),done=hv>=j.n;return cardH('job','#c08aff',jobText(j),jobTag(j),jobDesc(j),`${hv} / ${j.n} · reward ${fmt(j.rew)} cr`,j.type==='npc'?`<button disabled>${done?'Ready · hand it over in person':'Not enough yet'}</button><button data-swap="${idx}">Swap job</button>`:`<button class="go" data-job="${idx}" ${done?'':'disabled'}>${done?(j.type==='deliver'||j.type==='farm'?'Hand in':'Claim')+' · '+fmt(j.rew)+' cr':'Not done yet'}</button><button data-swap="${idx}">Swap job</button>`)}).join('')}
   $('#stList').innerHTML=h;
   document.querySelectorAll('#stList [data-up]').forEach(b=>b.onclick=()=>buy(b.dataset.up));
   document.querySelectorAll('#stList [data-eq]').forEach(b=>b.onclick=()=>{if(k==='wep')setWeapon(b.dataset.eq);else wearArmour(b.dataset.eq);renderStore();save()});
@@ -1404,7 +1643,7 @@ function renderStore(){const k=storeKind,KP=k==='farm'?{name:FARMS[PI_].name,who
   document.querySelectorAll('#stList [data-sellg]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sellg,n=Math.floor(S.goods[i]||0),c=n*goodVal(i);S.goods[i]-=n;S.credits+=c;SFX.buy();toast('Sold '+n+' '+FARMS[i].good+' · +'+fmt(c)+' cr','#ffd070');updRes();renderStore();save()});
   document.querySelectorAll('#stList [data-collect]').forEach(b=>b.onclick=()=>{const f=S.pl[PI_].f;if(!f)return;const n=Math.floor(f.s);if(n<1)return;f.s-=n;S.goods[PI_]=(S.goods[PI_]||0)+n;SFX.pick();toast('+'+n+' '+FARMS[PI_].good,'#8cff4a');renderStore();save()});
   document.querySelectorAll('#stList [data-farmup]').forEach(b=>b.onclick=()=>{const p=S.pl[PI_],lv=p.f?p.f.lv:0,c=farmCost(PI_,lv);if(c===undefined||S.credits<c)return;S.credits-=c;p.f={lv:lv+1,s:p.f?p.f.s:0};SFX.buy();toast(lv?FARMS[PI_].name+' upgraded to level '+(lv+1):FARMS[PI_].name+' is up and growing!','#8cff4a');buildFarm();updatePlanetHud();updRes();renderStore();save()});
-  document.querySelectorAll('#stList [data-job]').forEach(b=>b.onclick=()=>{const j=S.jobs[+b.dataset.job];if(!j||!jobDone(j))return;if(j.type==='deliver')S.loot[j.p]-=j.n;if(j.type==='farm')S.goods[j.p]-=j.n;S.credits+=j.rew;S.jobs.splice(+b.dataset.job,1);ensureJobs();SFX.win();toast('Job complete · +'+fmt(j.rew)+' cr','#ffd070');updRes();renderStore();save()})}
+  document.querySelectorAll('#stList [data-job]').forEach(b=>b.onclick=()=>{const j=S.jobs[+b.dataset.job];if(!j||j.type==='npc'||!jobDone(j))return;if(j.type==='deliver')S.loot[j.p]-=j.n;if(j.type==='farm')S.goods[j.p]-=j.n;S.credits+=j.rew;S.jobs.splice(+b.dataset.job,1);ensureJobs();SFX.win();toast('Job complete · +'+fmt(j.rew)+' cr','#ffd070');updRes();renderStore();save()})}
 
 /* ---------------- unique bosses ---------------- */
 const queenWing=canTex(128,128,(c,w,h)=>{c.clearRect(0,0,w,h);const gr=c.createRadialGradient(16,64,4,40,64,112);gr.addColorStop(0,'#fff4c0');gr.addColorStop(.45,'#c070ff');gr.addColorStop(1,'#2a0a5a');c.fillStyle=gr;c.beginPath();c.moveTo(0,64);c.bezierCurveTo(30,0,120,0,124,40);c.bezierCurveTo(128,80,80,128,0,70);c.fill();
@@ -1492,22 +1731,22 @@ function ringFx(p,r,life,c,share){const m=new THREE.Mesh(new THREE.RingGeometry(
   if(share&&coop.host&&together())send({t:'fx',p:[p.x,p.y,p.z],r,l:life,c})}
 function updFx(dt){for(let i=W.fx.length-1;i>=0;i--){const f=W.fx[i];f.t-=dt;f.m.material.opacity=.3+.5*Math.abs(Math.sin(f.t*9));if(f.t<=0){world.remove(f.m);W.fx.splice(i,1)}}}
 function wakeMinion(m,C,spread){m.alive=true;m.g.visible=true;m.hp=m.max;m.aggro=true;m.provoked=true;const x=C.x+(rand()-.5)*spread*2,z=C.z+(rand()-.5)*spread*2;m.g.position.set(x,m.walker?height(x,z):C.y,z);burst(m.g.position.clone(),T.mobCol,30,8,.7)}
-function updBossAb(d,dt,t,pp,eye){const dp=d.g.position,tier=Math.pow(1.45,T.tier);if(d.abT===undefined)d.abT=5;if(!d.aggro&&!d.bph)return;d.abT-=dt;const C=ctr(d);
+function updBossAb(d,dt,t,pp,eye){const dp=d.g.position,tier=Math.pow(1.45,T.tier)*1.35;if(d.abT===undefined)d.abT=5;if(!d.aggro&&!d.bph)return;d.abT-=dt;const C=ctr(d);
   switch(d.ab){
-  case'swarm':if(d.abT<=0){d.abT=11;let n=0;for(const m of W.drones)if(m.minion&&!m.alive&&n<3){wakeMinion(m,C,4);n++}if(n){toast(T.bossShort+' calls her swarm!','#ff9af0');SFX.warp()}}break;
+  case'swarm':if(d.abT<=0){d.abT=8.5;let n=0;for(const m of W.drones)if(m.minion&&!m.alive&&n<4){wakeMinion(m,C,4);n++}if(n){toast(T.bossShort+' calls her swarm!','#ff9af0');SFX.warp()}}break;
   case'split':{d.splits=d.splits||0;if(d.hp/d.max<.75-d.splits*.25&&d.splits<3){d.splits++;let n=0;for(const m of W.drones)if(m.minion&&!m.alive&&n<3){wakeMinion(m,C,6);n++}SFX.boom();burst(C,0x8aff5a,90,14,1);toast(T.bossShort+' splits!','#8aff5a');d.bsx=d.bsy=1-d.splits*.12}
-    if(d.abT<=0){d.abT=5;for(let k=0;k<3;k++)aimBolt(C.clone().add(new V3(0,2,0)),eye,(k-1)*.16,20,Math.round(4*tier),1.8,gooMat);SFX.bolt()}break}
-  case'roar':if(d.abT<=0){d.abT=8.5;SFX.boom();tone(90,40,.6,'sawtooth',.12);burst(C,0x9adfff,140,22,1.2);ringFx(new V3(dp.x,dp.y,dp.z),18,.6,0x9adfff,true);
+    if(d.abT<=0){d.abT=3.8;for(let k=0;k<5;k++)aimBolt(C.clone().add(new V3(0,2,0)),eye,(k-2)*.14,20,Math.round(4*tier),1.8,gooMat);SFX.bolt()}break}
+  case'roar':if(d.abT<=0){d.abT=6.5;SFX.boom();tone(90,40,.6,'sawtooth',.12);burst(C,0x9adfff,140,22,1.2);ringFx(new V3(dp.x,dp.y,dp.z),18,.6,0x9adfff,true);
     for(let k=0;k<12;k++){const a=k/12*TAU;spawnBolt(C.clone(),new V3(Math.cos(a),.04,Math.sin(a)),18,Math.round(3*tier),1.6,iceMat)}aoe(dp,18,0,true)}break;
-  case'meteor':if(d.abT<=0){d.abT=7;toast('Meteors incoming!','#ff9a5a');for(let k=0;k<5;k++){const a=rand()*TAU,r=k?3+rand()*9:0;const x=pp.x+Math.cos(a)*r,z=pp.z+Math.sin(a)*r,y=height(x,z);ringFx(new V3(x,y,z),3.5,1.6,0xff4a1a,true);
+  case'meteor':if(d.abT<=0){d.abT=5.5;toast('Meteors incoming!','#ff9a5a');for(let k=0;k<7;k++){const a=rand()*TAU,r=k?3+rand()*9:0;const x=pp.x+Math.cos(a)*r,z=pp.z+Math.sin(a)*r,y=height(x,z);ringFx(new V3(x,y,z),3.5,1.6,0xff4a1a,true);
       const from=new V3(x+8,y+44,z+4),v=new V3(x,y,z).sub(from);const b=spawnBolt(from,v,v.length()/1.5,Math.round(5*tier),2.6,emberMat);b.aoe={r:3.5,dmg:Math.round(6*tier)}}}break;
-  case'blink':if(d.abT<=0){d.abT=6.5;burst(C,0x3affea,60,12,.8);const a=rand()*TAU,r=18+rand()*8;dp.set(pp.x+Math.cos(a)*r,Math.max(height(pp.x,pp.z),pp.y)+10,pp.z+Math.sin(a)*r);d.vel.set(0,0,0);SFX.warp();const c2=ctr(d);burst(c2,0x3affea,60,12,.8);
+  case'blink':if(d.abT<=0){d.abT=4.8;burst(C,0x3affea,60,12,.8);const a=rand()*TAU,r=18+rand()*8;dp.set(pp.x+Math.cos(a)*r,Math.max(height(pp.x,pp.z),pp.y)+10,pp.z+Math.sin(a)*r);d.vel.set(0,0,0);SFX.warp();const c2=ctr(d);burst(c2,0x3affea,60,12,.8);
     for(let k=0;k<14;k++){const a2=k/14*TAU;spawnBolt(c2,new V3(Math.cos(a2),-.1,Math.sin(a2)),16,Math.round(3.5*tier),1.6,voidMat)}for(let k=-1;k<=1;k++)aimBolt(c2,eye,k*.1,24,Math.round(4*tier),1.8,voidMat);SFX.bolt()}break;
   case'burrow':{if(!d.bph&&d.abT<=0){d.bph=1;d.bt=0;d.inv=true;SFX.boom();toast(T.bossShort+' burrows underground!','#ffc870')}
     if(d.bph){d.bt+=dt;d.cd=Math.max(d.cd,.6);let sink;
       if(d.bph===1){sink=Math.min(1,d.bt/1);if(d.bt>1){d.bph=2;d.bt=0}}
       else if(d.bph===2){sink=1;const vx=pp.x-dp.x,vz=pp.z-dp.z,L=Math.hypot(vx,vz);if(L>.5){dp.x+=vx/L*Math.min(L,14*dt);dp.z+=vz/L*Math.min(L,14*dt)}if(rand()<dt*18)burst(new V3(dp.x+(rand()-.5)*3,height(dp.x,dp.z)+.3,dp.z+(rand()-.5)*3),0xd8a860,3,5,.6,1);if(d.bt>2.4||L<1.5){d.bph=3;d.bt=0;SFX.boom();const gp=new V3(dp.x,height(dp.x,dp.z),dp.z);burst(gp.clone().add(new V3(0,.5,0)),0xd8a860,160,22,1.1,.5);ringFx(gp,7,.5,0xffc870,true);aoe(gp,7,Math.round(7*tier))}}
-      else{sink=Math.max(0,1-d.bt/.6);if(d.bt>.6){d.bph=0;d.inv=false;d.abT=9}}
+      else{sink=Math.max(0,1-d.bt/.6);if(d.bt>.6){d.bph=0;d.inv=false;d.abT=6.5}}
       dp.y-=sink*7.5}break}}}
 
 /* ---------------- boss arrival cutscene ---------------- */
@@ -1551,17 +1790,18 @@ function farmModel(pi,lv,g){const F=FARMS[pi],col=F.col,wood=M(0x6a4428,{map:pla
   mesh(cyl(.08,.08,2.2,6),wood,-2.2,1.1,6.15,g);mesh(cyl(.08,.08,2.2,6),wood,2.2,1.1,6.15,g)}
 function buildFarm(){if(W.farm){world.remove(W.farm.g);disposeTree(W.farm.g);W.farm=null}const pd=pads.find(p=>p.farm);if(!pd)return;const p=S.pl[PI_];
   const g=new THREE.Group();g.position.set(pd.x,pd.h,pd.z);g.rotation.y=Math.atan2(-pd.x,-pd.z);world.add(g);W.farm={g,x:pd.x,z:pd.z,y:pd.h};
-  const lv=p.f?p.f.lv:0;if(lv){farmModel(PI_,lv,g);g.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});return}
+  W.cols=W.cols.filter(c=>c.tag!=='farm');const lv=p.f?p.f.lv:0;if(lv){farmModel(PI_,lv,g);g.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});const th=g.rotation.y;
+    if(lv>=2)boxCol(pd.x,pd.h,pd.z,th,5.5,4.2,1.65,1.25,3.8,'farm');if(lv>=3)boxCol(pd.x,pd.h,pd.z,th,-6,4.4,.7,.7,5.3,'farm');return}
   const holo=new THREE.Mesh(new THREE.RingGeometry(6.4,7,48),new THREE.MeshBasicMaterial({color:FARMS[PI_].col,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide}));holo.rotation.x=-Math.PI/2;holo.position.y=.1;g.add(holo);
   for(let i=0;i<8;i++){const a=i/8*TAU;mesh(cyl(.07,.07,1,5),M(0x7a5434),Math.cos(a)*6.7,.5,Math.sin(a)*6.7,g);mesh(sph(.12,6,4),G(FARMS[PI_].col,2),Math.cos(a)*6.7,1.05,Math.sin(a)*6.7,g)}
   g.visible=!!(p.c||S.sandbox)}
-function farmTick(dt){S.pl.forEach(p=>{if(p.f&&p.f.lv)p.f.s=Math.min(farmCap(p.f.lv),(p.f.s||0)+farmRate(p.f.lv)/60*dt)})}
+function farmTick(dt){S.pl.forEach(p=>{if(p.f&&p.f.lv)p.f.s=Math.min(farmCap(p.f.lv),(p.f.s||0)+farmRate(p.f.lv)*hMult()/60*dt)})}
 function updWorldExtras(dt,t){updPShots(dt);
   for(const x of W.targets){const goal=x.up?0:-Math.PI/2;x.piv.rotation.x+=(goal-x.piv.rotation.x)*Math.min(1,dt*10);if(!x.up){x.t-=dt;if(x.t<=0){x.up=true;tone(300,600,.1,'triangle',.05)}}}
   for(const s of W.stores){s.disp.rotation.y=t*.8;s.disp.position.y=9.6+Math.sin(t*1.6)*.25;if(rand()<dt*2.5)burst(s.chim.getWorldPosition(new V3()).add(new V3(0,.4,0)),0x8a90a0,1,.8,1.6,1.4)}
   if(pearl.visible&&!cut){pearl.userData.armR.rotation.z=-2.6+Math.sin(t*4)*.3;pearl.position.y=pads[0].h+Math.abs(Math.sin(t*2))*.08}}
 function killDrone(D,by){D.alive=false;D.g.visible=false;D.respawn=S.pl[PI_].c?90+rand()*90:35+rand()*20;SFX.boom();const DC=ctr(D);burst(DC,T.mobCol||0xff6a3a,D.boss?200:50,D.boss?30:12,1.2);burst(DC,D.walker?0xe8eeff:0xffd070,D.boss?80:20,D.boss?20:8,1);
-  const rew=D.boss?T.bossRew:Math.round(1.5*Math.pow(1.7,T.tier)*hMult());if(by==='guest')send({t:'kill',rew,loot:D.boss?8:1});else{S.credits+=rew;S.kills++;toast('+'+fmt(rew)+' credits');spawnLoot(DC,D.boss?8:1);jobEvent('kill',PI_)}
+  const rew=D.boss?T.bossRew:Math.round(1.5*Math.pow(1.7,T.tier)*hMult());if(by==='boom'){}else if(by==='guest')send({t:'kill',rew,loot:D.boss?8:1});else{S.credits+=rew;S.kills++;toast('+'+fmt(rew)+' credits');spawnLoot(DC,D.boss?8:1);jobEvent('kill',PI_)}
   const p=S.pl[PI_];if(!p.c){if(D.boss){p.boss=true;W.boss=null;W.drones.forEach(m=>{if(m.minion&&m.alive){m.alive=false;m.g.visible=false;burst(ctr(m),T.mobCol,30,8,.6)}});banner(T.bossName+' falls',T.krugg?'Pearl is free! She is waiting for you at home':T.palace?'The Kesh Dominion is crumbling':T.name+' is almost yours')}else p.d++}
   ev('kill');updatePlanetHud();updRes();checkConquest()}
 function hurt(n){if(hurtRemote){send({t:'hurt',n});return}if(mode!=='play'||performance.now()<(pl.safeUntil||0))return;const A=armour();n*=1-(A.red||0);if(pl.shield>0){const a=Math.min(pl.shield,n);pl.shield-=a;n-=a;if(a>0)burst(pl.pos.clone().add(new V3(0,1.2,0)),0x9adfff,10,5,.3)}S.hp-=n;pl.hurtT=0;SFX.hurt();$('#vig').style.opacity=.9;setTimeout(()=>$('#vig').style.opacity=0,180);if(S.hp<=0)die()}
@@ -1569,8 +1809,11 @@ function die(){S.hp=0;setMode('dead');const lost=Math.floor(S.credits*.1);S.cred
   setTimeout(()=>{S.hp=maxHp();spawnPlayer();pl.safeUntil=performance.now()+3000;W.bolts.forEach(b=>world.remove(b.m));W.bolts=[];W.drones.forEach(d=>{d.aggro=false;d.provoked=false});setMode('play');requestLock();save()},2600)}
 
 // Rocks, trees and columns are solid: walk into them and you stop, jump on top and you stand there.
-function colTop(x,z,y){let g=-1e9;for(const c of W.cols){const dx=x-c.x,dz=z-c.z;if(dx*dx+dz*dz<c.r*c.r*.85&&y>=c.top-.5&&c.top>g)g=c.top}return g}
-function pushCols(p){for(const c of W.cols){const rr=c.r+.4,dx=p.x-c.x,dz=p.z-c.z;if(dx>rr||dx<-rr||dz>rr||dz<-rr)continue;const d=Math.hypot(dx,dz);if(d>=rr||p.y>=c.top-.5||p.y+1.7<c.base)continue;if(d<1e-3){p.x+=rr;continue}p.x=c.x+dx/d*rr;p.z=c.z+dz/d*rr}}
+// Buildings use rotated boxes: walls stop you, roofs and counters can be stood on.
+function boxCol(px,py,pz,th,lx,lz,hw,hd,top,tag,base){const c=Math.cos(th),s=Math.sin(th);W.cols.push({x:px+lx*c+lz*s,z:pz-lx*s+lz*c,hw,hd,c,s,top:py+top,base:base===undefined?py-1:py+base,tag,bld:1})}
+function colTop(x,z,y){let g=-1e9;for(const c of W.cols){const dx=x-c.x,dz=z-c.z;let ins;if(c.hw){const lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c;ins=Math.abs(lx)<c.hw+.1&&Math.abs(lz)<c.hd+.1}else ins=dx*dx+dz*dz<c.r*c.r*.85;if(ins&&y>=c.top-.5&&c.top>g)g=c.top}return g}
+function pushCols(p,onlyB){for(const c of W.cols){if(onlyB&&!c.bld)continue;
+    if(c.hw){if(p.y>=c.top-.5||p.y+1.7<c.base)continue;const dx=p.x-c.x,dz=p.z-c.z,lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c,ex=c.hw+.4-Math.abs(lx),ez=c.hd+.4-Math.abs(lz);if(ex<=0||ez<=0)continue;let nx=lx,nz=lz;if(ex<ez)nx=lx+(lx<0?-ex:ex);else nz=lz+(lz<0?-ez:ez);p.x=c.x+nx*c.c+nz*c.s;p.z=c.z-nx*c.s+nz*c.c;continue}const rr=c.r+.4,dx=p.x-c.x,dz=p.z-c.z;if(dx>rr||dx<-rr||dz>rr||dz<-rr)continue;const d=Math.hypot(dx,dz);if(d>=rr||p.y>=c.top-.5||p.y+1.7<c.base)continue;if(d<1e-3){p.x+=rr;continue}p.x=c.x+dx/d*rr;p.z=c.z+dz/d*rr}}
 function updatePlayer(dt){
   const boots=1+.15*S.up.boots;let sp=7.5*boots*(keys.ShiftLeft||keys.ShiftRight?1.65:1);if(pl.slowT>0){pl.slowT-=dt;sp*=.4}sp*=armour().speed||1;
   const inWater=T.liq&&!T.liq.lava&&pl.pos.y<T.liq.level-.2;if(inWater)sp*=.6;
@@ -1582,7 +1825,7 @@ function updatePlayer(dt){
   if(wish.lengthSq())wish.normalize().multiplyScalar(sp);
   const acc=pl.ground?12:3;pl.vel.x=lerp(pl.vel.x,wish.x,1-Math.exp(-acc*dt));pl.vel.z=lerp(pl.vel.z,wish.z,1-Math.exp(-acc*dt));
   if(keys.Space&&pl.ground){pl.vel.y=8.5*Math.sqrt(T.grav/20)*(1+.08*S.up.boots)*(T.grav<15?1.35:1);pl.ground=false}
-  pl.vel.y-=T.grav*dt;pl.pos.addScaledVector(pl.vel,dt);
+  pl.vel.y-=T.grav*dt;{const n=Math.max(1,Math.ceil(Math.hypot(pl.vel.x,pl.vel.z)*dt/.25));for(let i=0;i<n;i++){pl.pos.addScaledVector(pl.vel,dt/n);if(i<n-1)pushCols(pl.pos)}}
   // ship collision
   const dx=pl.pos.x-ship.position.x,dz=pl.pos.z-ship.position.z,dd=Math.hypot(dx,dz);if(dd<4.6&&pl.pos.y<ship.position.y+2.3){pl.pos.x=ship.position.x+dx/dd*4.6;pl.pos.z=ship.position.z+dz/dd*4.6}
   const r=Math.hypot(pl.pos.x,pl.pos.z);if(r>188){pl.pos.x*=188/r;pl.pos.z*=188/r}
@@ -1593,31 +1836,31 @@ function updatePlayer(dt){
   // camera
   const eye=tmpV.set(pl.pos.x,pl.pos.y+1.65,pl.pos.z);
   earl.visible=pl.third;fp.visible=!pl.third;
-  if(pl.third){earl.position.copy(pl.pos);earl.rotation.y=pl.yaw+Math.PI;const back=new V3(Math.sin(pl.yaw)*Math.cos(pl.pitch),-Math.sin(pl.pitch),Math.cos(pl.yaw)*Math.cos(pl.pitch));const cp=eye.clone().addScaledVector(back,6).add(new V3(0,.8,0));cp.y=Math.max(cp.y,height(cp.x,cp.z)+.6);camera.position.copy(cp);camera.rotation.set(pl.pitch-.08,pl.yaw,0);
-    const ea=earl.userData;ea.armR.rotation.z=-2.6+Math.sin(performance.now()/250)*.25;ea.head.rotation.y=Math.sin(pl.bob*.5)*.05}
+  if(pl.third){earl.position.copy(pl.pos);earl.rotation.y=pl.yaw+Math.PI;const back=new V3(Math.sin(pl.yaw)*Math.cos(pl.pitch),-Math.sin(pl.pitch),Math.cos(pl.yaw)*Math.cos(pl.pitch));const cp=eye.clone().addScaledVector(back,pl.inside?2.4:6).add(new V3(0,.8,0));cp.y=Math.max(cp.y,height(cp.x,cp.z)+.6);camera.position.copy(cp);camera.rotation.set(pl.pitch-.08,pl.yaw,0);
+    const ea=earl.userData;holdPose(earl,S.wep,S.up.blaster>0,Math.max(0,pl.swingT||0),pl.recoil,performance.now()/1000);ea.head.rotation.y=Math.sin(pl.bob*.5)*.05}
   else{camera.position.copy(eye);camera.position.y+=Math.sin(pl.bob*2)*.05;camera.rotation.set(pl.pitch,pl.yaw,0)}
   pl.recoil=Math.max(0,pl.recoil-dt*8);
   fpArm.position.set(.25+Math.cos(pl.bob)*.012,-.25+Math.abs(Math.sin(pl.bob))*.02-pl.recoil*.02,-.5+pl.recoil*.05);fpArm.rotation.x=.1+pl.recoil*.18+(mouseLook?0:-(my/innerHeight-.5)*.5);fpArm.rotation.y=.28+(mouseLook?0:-(mx/innerWidth-.5)*.7);if(pl.swingT>0)pl.swingT-=dt;{const sk=pl.swingT>0?Math.sin((1-pl.swingT/.3)*Math.PI):0;fpArm.rotation.x-=sk*1.5;fpArm.rotation.z=sk*.8}
-  pl.fireCD-=dt;const wantFire=pl.firing||pl.queued;if(wantFire&&pl.fireCD<=0&&S.up.blaster>0){pl.queued=false;shoot()}else if(wantFire&&S.up.blaster===0&&pl.fireCD<=0){pl.queued=false;pl.fireCD=1.5;toast('No blaster yet. Buy one at the Zap Shack','#ff9a8a')}
+  pl.fireCD-=dt;const wantFire=pl.firing||pl.queued;if(wantFire&&pl.fireCD<=0&&S.up.blaster>0){pl.queued=false;shoot()}else if(wantFire&&S.up.blaster===0&&pl.fireCD<=0){pl.queued=false;pl.fireCD=1.5;toast('No blaster yet. Build one at the Zap Shack','#ff9a8a')}
 }
 
 function updateWorld(dt,t){
   const pp=pl.pos,eye=new V3(pp.x,pp.y+1.3,pp.z);const own=S.pl[PI_];
   // crystals
   for(const c of W.crystals){if(!c.alive){c.t-=dt;if(c.t<=0)placeCrystal(c);continue}c.g.rotation.y+=dt*1.2;c.g.position.y=c.base+Math.sin(t*2+c.base)*.18;
-    const d=c.g.position.distanceTo(eye);if(d<2.3){c.alive=false;c.g.visible=false;c.t=40+rand()*30;const v=Math.round(T.cval*hMult());S.credits+=v;S.crystals++;SFX.pick();burst(c.g.position,T.crystal,24,5,.7,.6);toast('+'+v+' credits');jobEvent('crystal',PI_);ev('collect');updRes()}}
+    const d=c.g.position.distanceTo(eye);if(d<2.3){c.alive=false;c.g.visible=false;c.t=40+rand()*30;const v=Math.round(T.cval*hMult());S.credits+=v;S.crystals++;S.gc=(S.gc||0)+1;SFX.pick();burst(c.g.position,T.crystal,24,5,.7,.6);toast('+'+v+' credits · +1 glow crystal');jobEvent('crystal',PI_);ev('collect');updRes()}}
   updLoot(dt,t);
   for(const j of S.jobs)if(j.type==='courier'&&j.p===PI_&&!j.have){const b=W.beacons[j.bi%W.beacons.length];if(b&&Math.hypot(pp.x-b.x,pp.z-b.z)<7){j.have=1;SFX.win();toast('Parcel delivered! Collect your pay at the Trading Post','#ffd070');save()}}
   // beacons
   let capShow=null;
   for(const b of W.beacons){b.orb.position.y=7.6+Math.sin(t*2+b.i)*.25;b.rg.rotation.x=t*.8;b.rg.rotation.y=t*1.1;
-    if(gSync()){if(!own.b[b.i]&&Math.hypot(pp.x-b.x,pp.z-b.z)<6)capShow=b;continue}
-    if(own.b[b.i])continue;let d=Math.hypot(pp.x-b.x,pp.z-b.z);if(coop.host&&coop.rp&&coopLive())d=Math.min(d,Math.hypot(coop.rp.pos.x-b.x,coop.rp.pos.z-b.z));
-    if(d<6){b.prog+=dt/(5+T.tier*1.2);capShow=b;if(rand()<dt*2)W.drones.forEach(dr=>{if(dr.alive&&dr.g.position.distanceTo(b.g.position)<80)dr.provoked=true});
+    if(gSync()){if(!own.b[b.i]&&Math.hypot(pp.x-b.x,pp.z-b.z)<6){capShow=b;b.two=!!(coop.rp&&Math.hypot(coop.rp.pos.x-b.x,coop.rp.pos.z-b.z)<6)}continue}
+    if(own.b[b.i])continue;const dMe=Math.hypot(pp.x-b.x,pp.z-b.z),dR=coop.host&&coop.rp&&coopLive()?Math.hypot(coop.rp.pos.x-b.x,coop.rp.pos.z-b.z):1e9,nIn=(dMe<6?1:0)+(dR<6?1:0),d=Math.min(dMe,dR);b.two=nIn>1;
+    if(d<6){b.prog+=dt*nIn/(5+T.tier*1.2);capShow=b;if(rand()<dt*2)W.drones.forEach(dr=>{if(dr.alive&&dr.g.position.distanceTo(b.g.position)<80)dr.provoked=true});
       if(rand()<dt*8)burst(new V3(b.x+(rand()-.5)*10,b.g.position.y+.3,b.z+(rand()-.5)*10),0x8cff4a,1,3,1,2);
       if(b.prog>=1){own.b[b.i]=true;setBeaconOwned(b);SFX.cap();SFX.win();burst(b.orb.getWorldPosition(new V3()),0x8cff4a,120,14,1.4);banner('Beacon captured',own.b.filter(Boolean).length+' of '+T.beacons+' on '+T.name);ev('beacon');updatePlanetHud();checkConquest();save()}}
     else b.prog=Math.max(0,b.prog-dt*.05)}
-  $('#cap').classList.toggle('hide',!capShow);if(capShow){$('#capb').style.width=(capShow.prog*100)+'%';$('#capt').textContent='Capturing beacon… stay in the ring'}
+  $('#cap').classList.toggle('hide',!capShow);if(capShow){$('#capb').style.width=(capShow.prog*100)+'%';$('#capt').textContent=capShow.two?'Capturing twice as fast · you are both in the ring':'Capturing beacon… stay in the ring'}
   // drones (in co-op the host's game moves them and the guest follows)
   const eyeL=eye;
   if(gSync())updGuestDrones(dt,t);else{
@@ -1626,44 +1869,49 @@ function updateWorld(dt,t){
   if(W.boss&&W.boss.dormant&&lock&&mode==='play'&&!W.drones.some(x=>x.alive&&!x.boss&&!x.minion)){startBossCut();return}
   for(const d of W.drones){const tg_=coopTarget(d,pl.pos,eyeL);const pp=tg_.pp,eye=tg_.eye;hurtRemote=tg_.r;
     if(!d.alive){if(!d.boss&&!d.minion&&!lock){d.respawn-=dt;if(d.respawn<=0){d.alive=true;d.g.visible=true;d.hp=d.max;d.aggro=false;d.provoked=false;d.g.position.set(d.home.x,height(d.home.x,d.home.z)+(d.walker?0:6),d.home.z)}}continue}
+    if(d.sk){updSkill(d,dt,t,pp,eye);if(!d.alive)continue}
     if(d.walker){updKrugg(d,dt,t,pp,eye);if(d.ab)updBossAb(d,dt,t,pp,eye);continue}
     if(d.ab)updBossAb(d,dt,t,pp,eye);
     const dp=d.g.position;const dist=dp.distanceTo(eye);
     if(!d.aggro&&(!T.passive||d.provoked)&&(dist<aggR||(d.provoked&&dist<90)))d.aggro=true;
     if(d.aggro&&dist>(d.boss?140:110)){d.aggro=false;d.provoked=false}
     let tx,tz,ty;d.ph+=dt*(d.boss?.25:.55);
-    if(d.aggro){const rr=d.boss?28:13+Math.sin(d.ph*.7)*4;tx=pp.x+Math.cos(d.ph)*rr;tz=pp.z+Math.sin(d.ph)*rr;ty=Math.max(height(tx,tz),pp.y)+(d.boss?14:4+Math.sin(d.ph*1.3)*1.5)}
+    if(d.aggro){const rr=d.boss?28:d.sk==='bomber'?0:d.sk==='sniper'?30:13+Math.sin(d.ph*.7)*4;tx=pp.x+Math.cos(d.ph)*rr;tz=pp.z+Math.sin(d.ph)*rr;ty=d.sk==='bomber'?pp.y+1.2:Math.max(height(tx,tz),pp.y)+(d.boss?14:d.sk==='sniper'?9:4+Math.sin(d.ph*1.3)*1.5)}
     else{const hx=d.boss?0:d.home.x,hz=d.boss?-110:d.home.z;tx=hx+Math.cos(d.ph*.6)*(d.boss?10:8);tz=hz+Math.sin(d.ph*.6)*(d.boss?10:8);ty=height(tx,tz)+(d.boss?22:5+Math.sin(t+d.ph)*.8)}
     const spd=(d.boss?7:6+T.tier*.7)*(d.aggro?1.2:.5);tmpV.set(tx-dp.x,ty-dp.y,tz-dp.z);const L=tmpV.length();if(L>.1)d.vel.lerp(tmpV.multiplyScalar(Math.min(spd,L*2)/L),1-Math.exp(-2*dt));
     dp.addScaledVector(d.vel,dt);dp.y=Math.max(dp.y,height(dp.x,dp.z)+1.6*d.g.scale.x);
     if(d.aggro)d.g.lookAt(eye);else d.g.rotation.y+=dt*.5;
     d.flash-=dt;d.eye.material=d.flash>0?droneMat.hit:(d.eyeM||droneMat.eye);if(d.anim)d.anim(d,t,dt);
-    if(d.aggro&&dist<70){d.cd-=dt;if(d.cd<=0){const fi=Math.max(.9,2.6-T.tier*.2);d.cd=d.boss?2.2:fi*(.7+rand()*.6);const n=d.boss?5:1;
+    if(d.aggro&&dist<70&&d.sk!=='bomber'&&d.sk!=='sniper'){d.cd-=dt;if(d.cd<=0){const fi=Math.max(.9,2.6-T.tier*.2);d.cd=d.boss?1.7:fi*(.7+rand()*.6);const n=d.boss?5:1;
       for(let k=0;k<n;k++){const m=new THREE.Mesh(droneGeo.bolt,droneMat.bolt);const from=d.eye.getWorldPosition(new V3());m.position.copy(from);if(d.boss)m.scale.setScalar(2);world.add(m);
         const dir=eye.clone().sub(from).normalize();if(n>1){dir.applyAxisAngle(new V3(0,1,0),(k-2)*.12)}const bs=d.boss?30:22+T.tier*2;
-        W.bolts.push({m,v:dir.multiplyScalar(bs),life:5,dmg:Math.round((d.boss?4.4:4)*Math.pow(1.45,T.tier))})}SFX.bolt()}}}
+        W.bolts.push({m,v:dir.multiplyScalar(bs),life:5,dmg:Math.round((d.boss?6:4)*Math.pow(1.45,T.tier))})}SFX.bolt()}}}
   hurtRemote=false}
   updFx(dt);
   // bolts
   for(let i=W.bolts.length-1;i>=0;i--){const b=W.bolts[i];b.m.position.addScaledVector(b.v,dt);b.life-=dt;const bp=b.m.position;
     let kill=b.life<=0||bp.y<height(bp.x,bp.z);if(kill&&b.aoe&&!b.remote){aoe(bp,b.aoe.r,b.aoe.dmg);burst(bp,0xff7a2a,60,12,.8);SFX.boom()}
     if(coop.host&&!b.sent){b.sent=1;send({t:'bolt',p:bp.toArray(),v:b.v.toArray(),s:b.m.scale.x,r:b.rock?1:0})}
-    if(!kill&&!b.remote&&bp.distanceTo(eye)<1.25*(b.m.scale.x>1?1.6:1)){hurt(b.dmg);kill=true}
-    if(!kill&&coop.host&&coop.rp&&coopLive()&&bp.distanceTo(coop.rp.eye)<1.25*(b.m.scale.x>1?1.6:1)){send({t:'hurt',n:b.dmg});kill=true}
+    if(!kill&&!b.remote&&bp.distanceTo(eye)<1.25*(b.m.scale.x>1?1.6:1)){hurt(b.dmg);if(b.frz&&mode==='play'){pl.slowT=2;toast('Snowballed! You slow down for a moment','#9adfff')}kill=true}
+    if(!kill&&coop.host&&coop.rp&&coopLive()&&bp.distanceTo(coop.rp.eye)<1.25*(b.m.scale.x>1?1.6:1)){send({t:'hurt',n:b.dmg});if(b.frz)send({t:'slow',s:2});kill=true}
     if(kill){if(!b.sent&&!b.remote&&coop.host){}burst(bp,b.rock?0x9a9ca4:0xff5a3a,b.rock?20:8,b.rock?8:4,.5);world.remove(b.m);W.bolts.splice(i,1)}}
   // boss hud
-  const bossOn=W.boss&&W.boss.alive&&W.boss.aggro;if(bossOn)$('#bossn').textContent=T.bossName;$('#boss').classList.toggle('hide',!bossOn);if(bossOn)$('#bossb').style.width=(W.boss.hp/W.boss.max*100)+'%';
+  const bossOn=W.boss&&W.boss.alive&&W.boss.aggro;musBoss=!!bossOn;if(bossOn)$('#bossn').textContent=T.bossName;$('#boss').classList.toggle('hide',!bossOn);if(bossOn)$('#bossb').style.width=(W.boss.hp/W.boss.max*100)+'%';
   // ship lights + grub
   ship.userData.lights.forEach((l,i)=>{l.material.emissiveIntensity=((Math.floor(t*3)+i)%4===0)?.3:(i%4===3?1.1:1.8)});
   if(grub.visible){grub.position.y=pads[0].h+Math.abs(Math.sin(t*2.2))*.25;grub.lookAt(pp.x,grub.position.y,pp.z)}
+  if(W.npc){const g=W.npc.g,U=g.userData;g.position.y=W.npc.y+Math.abs(Math.sin(t*1.8))*.06;const want=Math.hypot(pp.x-W.npc.x,pp.z-W.npc.z)<14?Math.atan2(pp.x-W.npc.x,pp.z-W.npc.z):-.9;g.rotation.y+=angW(want-g.rotation.y)*Math.min(1,dt*4);U.H.rotation.z=Math.sin(t*1.3)*.06;U.bang.visible=S.jobs.some(j=>j.type==='npc'&&j.p===PI_);U.bang.position.y=2.75+Math.sin(t*3)*.12;U.bang.rotation.y=t*2}
   if(W.flag){const a=W.flag.f.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i)+1.8;a.setZ(i,Math.sin(x*1.6-t*4)*.15*x/3.6)}a.needsUpdate=true}
   if(liquid&&T.liq.lava)liquid.material.emissiveIntensity=1.4+Math.sin(t*1.3)*.3;
+  pl.inside=false;if(W.outRoof&&W.outpost){const o=W.outInfo,dx=pp.x-o.x,dz=pp.z-o.z,c=Math.cos(o.th),s=Math.sin(o.th),lx=dx*c-dz*s,lz=dx*s+dz*c;pl.inside=Math.abs(lx)<5&&Math.abs(lz)<4&&pp.y<o.y+3.5;W.outRoof.visible=!(pl.inside&&pl.third);W.outHolo.rotation.y=t*.8}
   // proximity prompt
   nearThing=null;let txt='';
   const ds=Math.hypot(pp.x-ship.position.x,pp.z-ship.position.z);
   if(grub.visible&&Math.hypot(grub.position.x-pp.x,grub.position.z-pp.z)<4){nearThing='grub';txt='<kbd>E</kbd> Talk to Grub'}
+  else if(W.npc&&Math.hypot(W.npc.x-pp.x,W.npc.z-pp.z)<3.6){nearThing='npc';const j=S.jobs.find(j=>j.type==='npc'&&j.p===PI_&&jobDone(j));txt='<kbd>E</kbd> '+(j?'Give '+j.n+' '+esc(matName(j.it))+' to ':'Talk to ')+NPCS[PI_].n}
   else if(W.stores.some(s=>Math.hypot(s.front.x-pp.x,s.front.z-pp.z)<4.5)){const s=W.stores.find(s=>Math.hypot(s.front.x-pp.x,s.front.z-pp.z)<4.5);nearThing='store:'+s.kind;txt='<kbd>E</kbd> Shop at '+STORE_LABEL[s.kind]}
   else if(W.farm&&W.farm.g.visible&&Math.hypot(pp.x-W.farm.x,pp.z-W.farm.z)<8.5){nearThing='farm';const f=S.pl[PI_].f;txt='<kbd>E</kbd> '+(f&&f.lv?'Visit the '+FARMS[PI_].name+' · '+Math.floor(f.s)+' ready':'Set up a '+FARMS[PI_].name)}
+  else if(pl.inside&&W.outInfo&&Math.hypot(W.outInfo.bx-pp.x,W.outInfo.bz-pp.z)<2.4){nearThing='rest';txt='<kbd>E</kbd> Rest in the bunk · full health'}
   else if(ds<8){nearThing='ship';txt='<kbd>E</kbd> Board the saucer'}
   else if(!own.o&&Math.hypot(pp.x-W.pad.x,pp.z-W.pad.z)<5.5){nearThing='pad';txt=own.b.every(Boolean)?`<kbd>E</kbd> Build outpost · ${fmt(T.outpost)} credits`:'Capture every beacon to build here'}
   const pr=$('#prompt');pr.classList.toggle('hide',!txt);if(txt&&pr.innerHTML!==txt)pr.innerHTML=txt;
@@ -1684,20 +1932,22 @@ function updMarkers(){let n=0;const q=Q[S.quest],own=S.pl[PI_],pp=pl.pos;const a
   if(!own.c&&(q.t==='beacon'||q.t==='outpost'||q.t==='conquer')){W.beacons.forEach(b=>{if(!own.b[b.i])add(new V3(b.x,b.g.position.y+9,b.z),'Beacon')});if(own.b.every(Boolean)&&!own.o)add(new V3(W.pad.x,W.pad.y+3,W.pad.z),'Outpost pad');if(own.b.every(Boolean)&&own.o&&own.d<T.dReq&&!(W.boss&&W.boss.dormant)){const d=nearest(W.drones,d=>d.alive&&!d.boss);if(d)add(ctr(d).add(new V3(0,1.5*d.g.scale.x,0)),(T.mobName||'Drone'))}if(W.boss&&W.boss.alive)add(ctr(W.boss).add(new V3(0,6,0)),T.bossShort)}
   if(S.sandbox&&W.boss&&W.boss.alive)add(ctr(W.boss).add(new V3(0,6,0)),T.bossShort);
   for(const j of S.jobs)if(j.type==='courier'&&j.p===PI_&&!j.have){const b=W.beacons[j.bi%W.beacons.length];if(b)add(new V3(b.x,b.g.position.y+11,b.z),'Parcel drop')}
+  if(W.npc&&S.jobs.some(j=>j.type==='npc'&&j.p===PI_))add(new V3(W.npc.x,W.npc.y+3.4,W.npc.z),NPCS[PI_].n);
   if(W.farm&&W.farm.g.visible){const f=own.f;if(!f||!f.lv){if(own.c)add(new V3(W.farm.x,W.farm.y+3,W.farm.z),'Farm plot')}else if(f.s>=farmCap(f.lv)*.5)add(new V3(W.farm.x,W.farm.y+4,W.farm.z),'Farm ready')}
-  if(W.boss&&W.boss.dormant&&own.b.every(Boolean)){const left=W.drones.filter(d=>d.alive&&!d.boss&&!d.minion);const d=nearest(left,()=>true);if(d)add(ctr(d).add(new V3(0,2,0)),(T.mobName||'Mob')+' · '+left.length+' left')}
+  if(W.boss&&W.boss.dormant&&own.b.every(Boolean)){const left=W.drones.filter(d=>d.alive&&!d.boss&&!d.minion);const d=nearest(left,()=>true);if(d)add(ctr(d).add(new V3(0,2,0)),(d.vn||T.mobName||'Mob')+' · '+left.length+' left')}
   if(T.home&&W.stores[2]&&(Object.values(S.loot).some(v=>v>0)||Object.values(S.goods).some(v=>v>=1)||S.jobs.some(jobDone)))add(W.stores[2].g.position.clone().add(new V3(0,11,0)),'Trading Post');
-  if(coop.rp&&remoteEarl.visible)add(coop.rp.pos.clone().add(new V3(0,2.5,0)),coop.host?'Friend':'Host');
+  if(coop.rp&&remoteEarl.visible)add(coop.rp.pos.clone().add(new V3(0,2.5,0)),coop.pn||(coop.host?'Friend':'Host'));
   for(let i=n;i<mkPool.length;i++)mkPool[i].style.display='none'}
 
 /* ---------------- loop ---------------- */
 let last=performance.now(),saveT=0,acc=0,perfAcc=0,perfN=0;
 function applyPR(){renderer.setPixelRatio(PR);renderer.setSize(innerWidth,innerHeight);if(composer){composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight)}}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1000);last=now;perfAcc+=dt;perfN++;if(perfAcc>2.5){const ft=perfAcc/perfN;perfAcc=0;perfN=0;if(ft>.026&&PR>.75){PR=Math.max(.75,PR-.25);applyPR()}else if(ft<.012&&PR<Math.min(devicePixelRatio,1.5)){PR=Math.min(devicePixelRatio,1.5,PR+.25);applyPR()}}const t=now/1000;
-  if(mode==='title'){const a=Math.sin(t*.15)*.7+.35;const c=new V3(Math.sin(a)*4.2-1,pads[0].h+2.1,Math.cos(a)*4.2+9);earl.position.set(0,pads[0].h,9);earl.rotation.y=Math.sin(t*.3)*.3;earl.userData.armR.rotation.z=-2.6+Math.sin(t*4)*.3;camera.position.copy(c);camera.lookAt(earl.position.x-1.5,earl.position.y+1.6,earl.position.z);fp.visible=false;
+  if(mode==='title'){const a=Math.sin(t*.15)*.7+.35;const c=new V3(Math.sin(a)*4.2-1,pads[0].h+2.1,Math.cos(a)*4.2+9);earl.position.set(0,pads[0].h,9);earl.rotation.y=Math.sin(t*.3)*.3;earl.userData.armR.rotation.set(0,0,-2.6+Math.sin(t*4)*.3);setHeld(earl,null);camera.position.copy(c);camera.lookAt(earl.position.x-1.5,earl.position.y+1.6,earl.position.z);fp.visible=false;
     ship.userData.lights.forEach((l,i)=>{l.material.emissiveIntensity=((Math.floor(t*3)+i)%4===0)?.3:(i%4===3?1.1:1.8)});grub.position.y=pads[0].h+Math.abs(Math.sin(t*2.2))*.25;grub.lookAt(camera.position.x,grub.position.y,camera.position.z)}
   if(mode==='cut')updCut(dt,t);
   if(mode==='bcut')updBossCut(dt,t);
+  if(mode==='spec'){updSpec(dt);updateWorld(dt,t);updWorldExtras(dt,t)}
   if(mode==='play'){updatePlayer(dt);updateWorld(dt,t);updMarkers()}
   else if(coopLive()&&(mode==='paused'||mode==='store'||mode==='console'||mode==='dead'))updateWorld(dt,t);
   if(mode!=='title'&&mode!=='load'&&mode!=='cut')updRemote(dt,t);
@@ -1712,7 +1962,8 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1
   updParts(dt);
   // motes wrap around camera
   const cp=camera.position;for(let i=0;i<MN;i++){let x=mPos[i*3],y=mPos[i*3+1]+dt*.3,z=mPos[i*3+2];const wrap=(v,c)=>{v-=c;v=((v+35)%70+70)%70-35;return v+c};mPos[i*3]=wrap(x+Math.sin(t+i)*dt*.2,cp.x);mPos[i*3+1]=wrap(y,cp.y);mPos[i*3+2]=wrap(z,cp.z)}mGeo.attributes.position.needsUpdate=true;
-  skyG.position.copy(cp);
+  skyG.position.copy(cp);clouds.position.set(cp.x,165,cp.z);cloudMat.uniforms.off.value.set(cp.x/400+t*.004,-cp.z/400+t*.0015);grassU.value=t;
+  if(W.emit&&mode!=='title')for(const e of W.emit)if(rand()<dt*2.2&&Math.abs(e.x-cp.x)+Math.abs(e.z-cp.z)<110)burst(new V3(e.x+(rand()-.5),e.y,e.z+(rand()-.5)),rand()<.6?e.c:0x5a5050,2,2.5,1.6,3);
   const sd=skyMat.uniforms.sunD.value;const fc=mode==='play'?pl.pos:earl.position;sun.position.set(fc.x+sd.x*200,fc.y+sd.y*200,fc.z+sd.z*200);sun.target.position.copy(fc);
   if(composer)composer.render();else renderer.render(scene,camera);
 }
