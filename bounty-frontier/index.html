@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bounty Frontier</title>
+<meta name="claude:search" content="Bounty Frontier is a 3D Wild West open-world action game you play in the browser, alone or in an online co-op posse. Ride horses across a sunset desert of mesas and cacti, take wanted posters from the sheriff's bounty board, raid gang hideouts, chase fleeing riders, rob-proof the train and win high-noon duels. Low-poly cowboy shooter in the spirit of western sandbox games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Alegreya+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: dusty, cinematic, a dime-novel western with a wink
+IDEA: the HUD behaves like a sheriff's office — wanted posters, brass, branded leather
+PICTURE: the live 3D frontier at golden hour fills every pixel; UI is pinned paper and brass
+COLOUR and TYPE: sunset dust and deep saddle-leather brown, parchment, blood red accent; Rye for signage, Alegreya Sans for text
+LAYOUT: full-bleed canvas; menu card left over the vista; HUD in the corners, nothing in the middle but the crosshair
+*/
+:root{--ink:#2a1a0f;--paper:#f2dfb4;--paper2:#e6cb93;--red:#a3271b;--brass:#e0ac48;--leather:#3b2414}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1a0f;color:var(--paper);font:16px/1.45 'Alegreya Sans',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.hide{display:none!important}
+h1,h2,h3,.west{font-family:Rye,Georgia,serif;font-weight:400;letter-spacing:.01em}
+button{font:800 16px/1 'Alegreya Sans',sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:2px solid #1a0f08;background:var(--brass);color:var(--ink);cursor:pointer;box-shadow:0 3px 0 #1a0f08}
+button:hover{filter:brightness(1.08)}button:active{transform:translateY(2px);box-shadow:0 1px 0 #1a0f08}
+button:focus-visible,input:focus-visible{outline:3px solid #fff3c4;outline-offset:2px}
+button.ghost{background:transparent;color:var(--paper);border-color:var(--paper);box-shadow:none}
+button:disabled{opacity:.5;cursor:not-allowed}
+input{font:700 16px 'Alegreya Sans',sans-serif;min-height:44px;padding:0 12px;border-radius:6px;border:2px solid #1a0f08;background:#fff6dd;color:var(--ink);width:100%}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#2a1a0f;z-index:50;font-size:28px}
+/* menu */
+#menu{position:fixed;inset:0;display:flex;align-items:center;padding:clamp(16px,5vw,72px);background:linear-gradient(90deg,rgba(34,20,10,.9) 0%,rgba(34,20,10,.55) 38%,rgba(34,20,10,0) 70%);z-index:10;overflow:auto}
+.panel{width:min(430px,100%)}
+#menu h1{font-size:clamp(46px,7.5vw,88px);line-height:.92;margin:0 0 10px;color:#f8e4b6;text-shadow:3px 3px 0 #8a2d18,7px 7px 0 rgba(0,0,0,.35)}
+.tag{margin:0 0 22px;font-size:18px;color:#f0cf9a}
+.row{display:flex;gap:10px;margin:10px 0;flex-wrap:wrap}
+.row>*{flex:1 1 auto}
+label.l{display:block;font-weight:800;font-size:14px;margin:0 0 6px;color:#f0cf9a}
+.sw{display:flex;gap:8px;margin:12px 0 16px}
+.sw button{width:38px;min-height:38px;padding:0;border-radius:50%;box-shadow:none;border:3px solid transparent}
+.sw button[aria-pressed=true]{border-color:#fff3c4;transform:scale(1.12)}
+#mstat{min-height:24px;color:#ffd98a;font-weight:700;margin:8px 0}
+details{margin-top:10px;background:rgba(0,0,0,.25);border-radius:8px;padding:8px 12px}
+summary{cursor:pointer;font-weight:800}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:8px 0 2px}
+kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(--ink);border-radius:4px;padding:1px 6px;box-shadow:0 2px 0 #8a6a3a;white-space:nowrap}
+.note{font-size:13px;color:#e6c79a;margin-top:12px}
+/* hud */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#stats{position:absolute;left:18px;top:16px;width:230px}
+.bar{height:14px;background:rgba(20,10,5,.6);border:2px solid #1a0f08;border-radius:3px;margin-bottom:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;transition:width .15s}
+.hp i{background:linear-gradient(#d0412c,#8f2014)}.st i{background:linear-gradient(#e7c05a,#a87b24)}
+#money{font:28px Rye,serif;color:#ffe39c;text-shadow:2px 2px 0 #1a0f08}
+#money small{font:700 14px 'Alegreya Sans';color:var(--paper);margin-left:8px}
+#compass{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(440px,60vw);height:38px}
+#bcard{position:absolute;right:18px;top:16px;width:250px;background:var(--paper);color:var(--ink);border:3px solid var(--leather);border-radius:4px;padding:10px 12px;box-shadow:4px 4px 0 rgba(0,0,0,.35);transform:rotate(1deg)}
+#bcard small{display:block;font-weight:800;color:var(--red);font-size:13px}
+#bcard b{display:block;font:22px/1.1 Rye,serif;margin:2px 0}
+#bcard span{font-size:14px;font-weight:700}
+#mini{position:absolute;left:18px;bottom:18px;width:180px;height:180px;border-radius:50%;border:4px solid var(--leather);box-shadow:0 0 0 2px var(--brass),4px 4px 0 3px rgba(0,0,0,.3);background:#c98f5a}
+#ammo{position:absolute;right:22px;bottom:20px;display:flex;align-items:center;gap:10px}
+#ammo span{font:26px Rye,serif;color:#ffe39c;text-shadow:2px 2px 0 #1a0f08}
+#xh{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+#xh:before,#xh:after{content:"";position:absolute;background:#fff6dc;box-shadow:0 0 2px #000}
+#xh:before{left:10px;top:0;width:2px;height:22px;clip-path:polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%)}
+#xh:after{top:10px;left:0;height:2px;width:22px;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%)}
+#xh.aim{transform:scale(.7)}
+#hm{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0;transition:opacity .2s}
+#hm:before,#hm:after{content:"";position:absolute;left:16px;top:0;width:3px;height:34px;background:#fff;transform:rotate(45deg)}
+#hm:after{transform:rotate(-45deg)}#hm.on{opacity:1;transition:none}#hm.head:before,#hm.head:after{background:#ff4a2a}
+#prompt{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);background:rgba(26,15,8,.78);border:2px solid var(--brass);padding:8px 16px;border-radius:6px;font-weight:800;font-size:17px;white-space:nowrap}
+#prompt:empty{display:none}
+#toast{position:absolute;left:50%;top:16%;transform:translateX(-50%);text-align:center;font:clamp(26px,4vw,44px)/1.05 Rye,serif;color:#ffe7a8;text-shadow:3px 3px 0 #5a1a0e,0 0 18px rgba(0,0,0,.5);transition:opacity .4s;opacity:0;width:90vw}
+#toast small{display:block;font:700 18px 'Alegreya Sans';color:var(--paper);text-shadow:1px 1px 0 #000;margin-top:6px}
+#toast.on{opacity:1}
+#feed{position:absolute;right:18px;top:150px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:700;font-size:15px}
+#feed div{background:rgba(26,15,8,.7);padding:3px 10px;border-radius:4px;border-left:3px solid var(--red)}
+#posse{position:absolute;left:18px;top:110px;display:flex;flex-direction:column;gap:6px;width:190px}
+#posse div{background:rgba(26,15,8,.62);border-radius:4px;padding:4px 8px;font-weight:800;font-size:14px}
+#posse i{display:block;height:5px;background:#5a2a1a;margin-top:3px}#posse i b{display:block;height:100%;background:#d0412c}
+#posse .dn{color:#ff7a5a}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(160,20,10,.65));opacity:0;transition:opacity .5s}
+#code{position:absolute;right:18px;bottom:96px;font-weight:800;font-size:14px;background:rgba(26,15,8,.6);padding:4px 10px;border-radius:4px}
+#code:empty{display:none}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(26,15,8,.6);padding:16px;overflow:auto}
+.card{background:var(--paper);color:var(--ink);border:4px solid var(--leather);border-radius:6px;padding:22px 26px;max-width:520px;text-align:center;box-shadow:8px 8px 0 rgba(0,0,0,.4)}
+.card h2{font-size:38px;margin:0 0 8px;color:var(--red)}
+#board .wrap{width:min(1100px,100%)}
+#board h2{text-align:center;font-size:clamp(32px,5vw,54px);margin:0 0 4px;color:#ffe3a3;text-shadow:3px 3px 0 #5a1a0e}
+#board .sub{text-align:center;margin:0 0 18px;font-weight:700}
+.posters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px}
+.poster{background:linear-gradient(160deg,#f4e2b8,#e0c48a);color:var(--ink);padding:18px 18px 16px;border-radius:2px;box-shadow:6px 6px 0 rgba(0,0,0,.35);text-align:center;position:relative;border:1px solid #b8955a}
+.poster:nth-child(1){transform:rotate(-1.5deg)}.poster:nth-child(2){transform:rotate(1deg)}.poster:nth-child(3){transform:rotate(-.6deg)}
+.poster:before{content:"";position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#6a6a6a;box-shadow:inset -2px -2px 0 #333}
+.poster .w{font:44px/1 Rye,serif;color:var(--red)}
+.poster .t{font-weight:800;font-size:13px;letter-spacing:.02em;margin:4px 0 10px;color:#6a4020}
+.poster .face{height:110px;margin:0 auto 10px;width:110px;border:3px solid var(--ink);background:#d4b57a;display:grid;place-items:center}
+.poster .n{font:24px/1.1 Rye,serif;margin-bottom:6px}
+.poster .c{font-size:15px;min-height:42px}
+.poster .r{font:34px Rye,serif;margin:8px 0}
+.poster .loc{font-size:14px;font-weight:700;margin-bottom:12px}
+.poster.empty{display:grid;place-items:center;min-height:300px;font:22px Rye,serif;color:#7a5a30}
+.bfoot{display:flex;justify-content:center;gap:12px;margin-top:22px;flex-wrap:wrap}
+#duelui{position:fixed;inset:0;z-index:6;pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.55))}
+#dtext{font:clamp(48px,10vw,120px)/1 Rye,serif;color:#ffe7a8;text-shadow:4px 4px 0 #5a1a0e;transform:translateY(-24vh)}
+#downui{position:fixed;inset:0;z-index:6;pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(60,0,0,.2),rgba(60,0,0,.75))}
+#downui div{text-align:center}#downui h2{font-size:56px;margin:0;color:#ffb39c;text-shadow:3px 3px 0 #000}
+#map canvas{width:min(84vmin,640px);height:min(84vmin,640px);border:6px solid var(--leather);border-radius:6px;box-shadow:0 0 0 3px var(--brass),8px 8px 0 rgba(0,0,0,.4)}
+#map .cap{text-align:center;margin-top:10px;font-weight:800}
+@media(max-width:700px){#bcard{width:180px}#bcard b{font-size:18px}#mini{width:120px;height:120px}#stats{width:160px}#posse{display:none}#compass{top:60px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading" class="west">Saddling up…</div>
+
+<div id="menu" class="hide"><div class="panel">
+  <h1>Bounty<br>Frontier</h1>
+  <p class="tag">Ride out. Bring 'em in. Dead or alive.</p>
+  <label class="l" for="nm">Your name, stranger</label>
+  <input id="nm" maxlength="14" autocomplete="off">
+  <div class="sw" id="sw" role="group" aria-label="Shirt colour"></div>
+  <div class="row"><button id="solo">Ride solo</button><button id="host">Start a posse</button></div>
+  <label class="l" for="codein">Got a posse code?</label>
+  <div class="row"><input id="codein" maxlength="4" placeholder="ABCD" autocomplete="off" style="text-transform:uppercase;flex:1 1 120px"><button id="join" class="ghost">Join posse</button></div>
+  <p id="mstat" role="status"></p>
+  <p id="ver" class="note"></p>
+  <details><summary>How to play</summary>
+    <div class="keys">
+      <kbd>WASD</kbd><span>Move · steer your horse</span>
+      <kbd>M</kbd><span>Look & shoot with mouse or trackpad (press again to let go)</span>
+      <kbd>Click</kbd><span>Shoot</span>
+      <kbd>Two-finger swipe</kbd><span>Also looks around · arrow keys work too</span>
+      <kbd>Right click / F</kbd><span>Aim down the barrel</span>
+      <kbd>Shift</kbd><span>Sprint · gallop</span>
+      <kbd>Space</kbd><span>Jump</span>
+      <kbd>E</kbd><span>Mount, board train, read board, duel, revive</span>
+      <kbd>R</kbd><span>Reload</span>
+      <kbd>H</kbd><span>Whistle for your horse</span>
+      <kbd>N</kbd><span>Map</span>
+      <kbd>Esc</kbd><span>Pause</span>
+    </div>
+    <p class="note">Take wanted posters from the board outside the sheriff's office in Dry Gulch. Every posse member gets the full reward.</p>
+  </details>
+</div></div>
+
+<div id="hud" class="hide">
+  <div id="stats"><div class="bar hp"><i id="hpb"></i></div><div class="bar st"><i id="stb"></i></div><div id="money">$0</div></div>
+  <div id="posse"></div>
+  <canvas id="compass" width="440" height="38"></canvas>
+  <div id="bcard" class="hide"><small id="btype">Active bounty</small><b id="bname"></b><span id="binfo"></span></div>
+  <div id="feed"></div>
+  <canvas id="mini" width="180" height="180"></canvas>
+  <div id="code"></div>
+  <div id="ammo"><canvas id="cyl" width="72" height="72"></canvas><span id="ammot">6</span></div>
+  <div id="xh"></div><div id="hm"></div>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+  <div id="vig"></div>
+</div>
+
+<div id="pause" class="ov hide"><div class="card">
+  <h2>Holster up</h2>
+  <p id="pinfo">Game paused.</p>
+  <div class="bfoot"><button id="resume">Ride on</button><button id="quit" class="ghost" style="color:var(--ink);border-color:var(--ink)">Leave to menu</button></div>
+</div></div>
+
+<div id="board" class="ov hide"><div class="wrap">
+  <h2>Wanted</h2><p class="sub" id="bsub">By order of the Sheriff of Dry Gulch</p>
+  <div class="posters" id="posters"></div>
+  <div class="bfoot"><button id="abandon" class="ghost hide">Abandon current bounty</button><button id="bclose">Close board</button></div>
+</div></div>
+
+<div id="map" class="ov hide"><div><canvas id="mapc" width="640" height="640"></canvas><div class="cap">N to close · red beam marks your bounty</div></div></div>
+<div id="duelui" class="hide"><div id="dtext"></div></div>
+<div id="downui" class="hide"><div><h2>You're down</h2><p id="downt"></p></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
