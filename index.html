@@ -330,7 +330,7 @@ const farmRate=lv=>[0,2,3.5,5.5][lv]||0;const farmCap=lv=>lv*25;
 const farmCost=(i,lv)=>lv>=3?undefined:Math.max(80,Math.round(PLANETS[i].outpost*1.5))*[1,3,8][lv];
 const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
 
-const GAME_VERSION='2.2';
+const GAME_VERSION='2.3';
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
@@ -408,7 +408,7 @@ Q.push({t:'done',x:'Rule the galaxy. Pearl is home.',m:"You did it, Emperor Earl
 /* ---------------- state ---------------- */
 const KEY='earl-galaxy-v1',SLOTS='earl-campaigns-v1';
 const fresh=()=>({credits:0,planet:0,quest:0,qp:0,hp:100,up:{blaster:0,suit:0,boots:0,harvest:0,warp:0},pl:PLANETS.map((P,i)=>({b:Array(P.beacons).fill(false),d:0,o:false,c:false,v:i===0,boss:false})),won:false,kills:0,crystals:0,qv:2,loot:{},jobs:[],goods:{},gc:0,notes:[],gad:[],sk:{},xp:0,lvl:1,sp:0,weps:['zap'],wep:'zap',arms:['santa'],arm:'santa'});
-const loadState=o=>{const s=Object.assign(fresh(),o);if(!o.qv&&!o.sandbox&&s.quest>=4)s.quest++;s.qv=2;if(s.sandbox){s.weps=WEAPONS.map(w=>w.id);s.arms=ARMOURS.map(a=>a.id);s.gad=['bike','hook']}if(!Array.isArray(s.weps))s.weps=['zap'];if(!s.loot||typeof s.loot!=='object')s.loot={};if(!Array.isArray(s.notes))s.notes=[];if(!s.sk||typeof s.sk!=='object')s.sk={};s.xp=+s.xp||0;s.lvl=Math.max(1,+s.lvl||1);s.sp=Math.max(0,+s.sp||0);if(s.sandbox&&s.lvl<30){s.lvl=30;s.sp=Math.max(s.sp,24-Object.values(s.sk).reduce((a,b)=>a+b,0))}if(s.raid&&!(s.raid.pi>0))s.raid=null;if(!Array.isArray(s.gad))s.gad=[];if(!s.goods||typeof s.goods!=='object')s.goods={};if(!Array.isArray(s.jobs))s.jobs=[];if(!Array.isArray(s.arms))s.arms=['santa'];s.up=Object.assign(fresh().up,o.up);const F=fresh();if(!Array.isArray(s.pl))s.pl=F.pl;PLANETS.forEach((P,i)=>{if(!s.pl[i])s.pl[i]=F.pl[i]});return s};
+const loadState=o=>{const s=Object.assign(fresh(),o);if(!o.qv&&!o.sandbox&&s.quest>=4)s.quest++;s.qv=2;if(s.sandbox){s.weps=WEAPONS.map(w=>w.id);s.arms=ARMOURS.map(a=>a.id);s.gad=['bike','hook']}if(!Array.isArray(s.weps))s.weps=['zap'];if(!s.loot||typeof s.loot!=='object')s.loot={};if(!Array.isArray(s.notes))s.notes=[];if(!s.sk||typeof s.sk!=='object')s.sk={};s.xp=+s.xp||0;s.lvl=Math.max(1,+s.lvl||1);s.sp=Math.max(0,+s.sp||0);if(s.sandbox&&s.lvl<30){s.lvl=30;s.sp=Math.max(s.sp,24-Object.values(s.sk).reduce((a,b)=>a+b,0))}s.raid=null;if(Array.isArray(s.pl))s.pl.forEach(p=>{if(p)p.raided=false});if(!Array.isArray(s.gad))s.gad=[];if(!s.goods||typeof s.goods!=='object')s.goods={};if(!Array.isArray(s.jobs))s.jobs=[];if(!Array.isArray(s.arms))s.arms=['santa'];s.up=Object.assign(fresh().up,o.up);const F=fresh();if(!Array.isArray(s.pl))s.pl=F.pl;PLANETS.forEach((P,i)=>{if(!s.pl[i])s.pl[i]=F.pl[i]});return s};
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const slotKey=id=>'earl-camp-'+id;
 // Named campaigns. A save from before campaigns existed becomes "Alex first campaign".
@@ -1906,7 +1906,7 @@ $('#bGift').onclick=sendGift;$('#giftAmt').addEventListener('keydown',e=>{if(e.k
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
 $('#pName').value=myName;$('#pName').addEventListener('input',e=>{myName=e.target.value.trim().slice(0,16);lsSet('earl-name',myName)});
-$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: fixed the rocks (no more holes or see-through patches). Still new from 2.1: Poly Haven textures, scanned rocks, sky lighting and unique characters';
+$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: raids are gone (they could crash the game). Your farms all keep producing. Outpost turrets still shoot nearby mobs';
 
 /* ---------------- world mobs ---------------- */
 function makeWalker(kind,hx,hz,boss){
@@ -2106,7 +2106,7 @@ function makeStore(kind,p){
 const ICON={farm:'<svg viewBox="0 0 24 24"><path d="M11 22v-7C6 15 3 12 3 6c5 0 8 2.5 8.5 6.5C12.5 7 15.5 4 21 4c0 6.5-3.5 10-8 10.5V22z" fill="currentColor"/></svg>',ranged:'<svg viewBox="0 0 24 24"><path d="M2 9h13l3-2h4v7h-4l-3-2H10v5H6v-5H2z" fill="currentColor"/></svg>',melee:'<svg viewBox="0 0 24 24"><path d="M15 2h7v7l-9 9-2.5-.5L8 20l1 1-2 2-4-4 2-2 1 1 2.5-2.5L8 13z" fill="currentColor"/></svg>',armour:'<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></svg>',up:'<svg viewBox="0 0 24 24"><path d="M12 3l8 9h-5v9H9v-9H4z" fill="currentColor"/></svg>',loot:'<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 13L5 9z" fill="currentColor"/></svg>',job:'<svg viewBox="0 0 24 24"><path d="M8 2h8v3h3v17H5V5h3zm2 2v2h4V4zM8 11h8v2H8zm0 4h6v2H8z" fill="currentColor"/></svg>'};
 const hexC=c=>'#'+new THREE.Color(c).getHexString();
 const KEEP={wep:{name:'Zap Shack',who:'Zib',col:'#40b0ff',hi:"Zib here! I don't take credits. Bring me materials and I'll build you anything that zaps, bonks or goes boom."},arm:{name:'Fur & Plate',who:'Madame Plush',col:'#ffa040',hi:"Darling, you can't conquer a galaxy in a dull suit. Bring me materials and I'll stitch you something fabulous."},inv:{name:'Inventory',who:'Earl',col:'#8cff4a',hi:"Everything I'm carrying. Materials build weapons, armour and gear at the Zap Shack and Fur & Plate."},trade:{name:'Trading Post',who:'Old Gloop',col:'#c08aff',hi:"Got loot? I'll buy it. Want proper money? Take a job off my board."}};
-KEEP.outpost={name:'Outpost console',who:'Outpost AI',col:'#8cff4a',hi:'Welcome back, commander. I can sell your loot and goods at Trading Post prices, and build defences to keep raiders off this world.'};KEEP.skills={name:'Skills',who:'Earl',col:'#ffd070',hi:'Every level gives me a skill point. Blaster for damage, Survivor for staying alive, Explorer for speed, credits and secrets.'};
+KEEP.outpost={name:'Outpost console',who:'Outpost AI',col:'#8cff4a',hi:'Welcome back, commander. I can sell your loot and goods at Trading Post prices, and build turrets to keep mobs away from this outpost.'};KEEP.skills={name:'Skills',who:'Earl',col:'#ffd070',hi:'Every level gives me a skill point. Blaster for damage, Survivor for staying alive, Explorer for speed, credits and secrets.'};
 const secH=t=>`<h3 class="sec">${t}</h3>`;
 const cardH=(icon,col,title,tag,desc,stat,btn,pips='')=>`<div class="up"><div class="uh"><span class="ic" style="--c:${col}">${ICON[icon]}</span><div><h4>${title}</h4>${tag?`<div class="tag">${tag}</div>`:''}</div></div>${pips}<p>${desc}</p>${stat?`<div class="nx">${stat}</div>`:''}${btn}</div>`;
 function upCardH(k){const u=UPG[k],lv=S.up[k],c=u.costs[lv],max=c===undefined;
@@ -2336,7 +2336,7 @@ function bossExtra(d,dt){if(d.dormant||!d.alive)return;d.hitT=(d.hitT||0)+dt;if(
   if(d.rage&&d.abT!==undefined)d.abT-=dt*.8}
 
 /* v2.0: raids on conquered planets, and outpost defences */
-const DEF={t:{n:'Zap Turret',max:3,d:'Shoots any mob within 38m of the outpost, raiders included.',c:pi=>Math.max(150,Math.round((PLANETS[pi].outpost||500)*.35/10)*10)},
+const DEF={t:{n:'Zap Turret',max:3,d:'Shoots any mob within 38m of the outpost.',c:pi=>Math.max(150,Math.round((PLANETS[pi].outpost||500)*.35/10)*10)},
  sh:{n:'Shield Generator',max:1,d:'Raiders do half damage to the outpost.',c:pi=>Math.max(300,Math.round((PLANETS[pi].outpost||500)*.7/10)*10)},
  al:{n:'Alarm Tower',max:1,d:'Warns you sooner: 90 more seconds to reach a raid.',c:pi=>Math.max(100,Math.round((PLANETS[pi].outpost||500)*.25/10)*10)}};
 function defOf(pi){const p=S.pl[pi];if(!p.def||typeof p.def!=='object')p.def={t:0,sh:0,al:0};return p.def}
@@ -2381,9 +2381,9 @@ function updRaidHud(){const el=document.getElementById('raidHud');if(!el)return;
 function lootSellH(){const have=PLANETS.map((P,i)=>i).filter(i=>(S.loot[i]||0)>0);
   return secH('Sell loot')+(have.length?have.map(i=>{const n=S.loot[i],v=lootVal(i);return cardH('loot',hexC(PLANETS[i].mobCol),PLANETS[i].loot,'From '+PLANETS[i].name,`You have ${n}. Worth ${fmt(v)} credits each.`,'',`<button class="go" data-sell="${i}">Sell all · ${fmt(n*v)} cr</button>`)}).join(''):cardH('loot','#ffd070','No loot yet','','Zap mobs and walk over the glowing loot they drop.','','<button disabled>Nothing to sell</button>'))}
 function outpostH(){const p=S.pl[PI_];let h='';
-  if(p.c&&PI_){const D=defOf(PI_);h+=secH('Defences · protect '+T.name+' from raids')+Object.entries(DEF).map(([k,d])=>{const n=D[k]||0,c=d.c(PI_),max=n>=d.max;
+  if(p.c&&PI_){const D=defOf(PI_);h+=secH('Turrets · keep mobs away from your outpost on '+T.name)+Object.entries(DEF).filter(([k])=>k==='t').map(([k,d])=>{const n=D[k]||0,c=d.c(PI_),max=n>=d.max;
       return cardH('up','#8cff4a',d.n,d.max>1?n+' of '+d.max+' built':n?'Built':'Not built',d.d,'',max?'<button disabled>'+(d.max>1?'All built':'Built')+'</button>':`<button class="go" data-def="${k}" ${S.credits<c?'disabled':''}>Build · ${fmt(c)} cr</button>`)}).join('')}
-  else h+=secH('Defences')+cardH('up','#8cff4a','Not yet','','Conquer '+T.name+' to build turrets, a shield and an alarm here.','','');
+  else h+=secH('Defences')+cardH('up','#8cff4a','Not yet','','Conquer '+T.name+' to build turrets here.','','');
   return h+lootSellH()+goodsH()}
 function buyDef(k){const d=DEF[k],D=defOf(PI_),c=d.c(PI_);if(!d||(D[k]||0)>=d.max||S.credits<c)return;S.credits-=c;D[k]=(D[k]||0)+1;buildDefs();SFX.buy();toast(d.n+' built on '+T.name,'#8cff4a');updRes();updatePlanetHud();renderStore();save()}
 
@@ -2567,7 +2567,6 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1
   else if(coopLive()&&(mode==='paused'||mode==='store'||mode==='console'||mode==='dead'))updateWorld(dt,t);
   if(mode!=='title'&&mode!=='load'&&mode!=='cut')updRemote(dt,t);
   if(mode==='play'||mode==='store')updWorldExtras(dt,t);
-  if(mode==='play')raidTick(dt);
   if(mode==='warp'&&warpT>=0)drawWarp(dt);
   if(mode!=='title'&&mode!=='load'){if(S.sandbox&&S.credits<500000)S.credits=999999;farmTick(dt);const inc=income();if(inc>0){S.credits+=inc*dt;acc+=dt;if(acc>.25){acc=0;updRes();if(conOpen&&tab==='upg')refreshUpgBtns()}}
     $('#hpb').style.width=(S.hp/maxHp()*100)+'%';$('#shb').style.width=Math.min(100,(pl.shield||0)/maxHp()*100)+'%';$('#hpt').textContent=Math.ceil(S.hp)+' / '+maxHp();
