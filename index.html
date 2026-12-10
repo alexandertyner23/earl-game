@@ -318,7 +318,7 @@ const farmRate=lv=>[0,2,3.5,5.5][lv]||0;const farmCap=lv=>lv*25;
 const farmCost=(i,lv)=>lv>=3?undefined:Math.max(80,Math.round(PLANETS[i].outpost*1.5))*[1,3,8][lv];
 const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
 
-const GAME_VERSION='1.6';
+const GAME_VERSION='1.7';
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
@@ -1737,7 +1737,7 @@ $('#bGift').onclick=sendGift;$('#giftAmt').addEventListener('keydown',e=>{if(e.k
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
 $('#pName').value=myName;$('#pName').addEventListener('input',e=>{myName=e.target.value.trim().slice(0,16);lsSet('earl-name',myName)});
-$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: far more mobs, zapping mobs pays credits, slower healing, a damage penalty when your gear is behind, buy materials at the Trading Post, track an upgrade on screen, send materials and share warp drives in co-op';
+$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: buying materials at the Trading Post now costs far more, so gather and zap for them first';
 
 /* ---------------- world mobs ---------------- */
 function makeWalker(kind,hx,hz,boss){
@@ -1846,9 +1846,9 @@ function farmStoreH(){const F=FARMS[PI_],p=S.pl[PI_],f=p.f,lv=f?f.lv:0,cost=farm
   if(cost!==undefined)h+=cardH('up','#8cff4a',lv?'Upgrade to level '+(lv+1):'Set up the '+F.name,lv?'More crops':'New',lv?`Level ${lv+1} grows ${farmRate(lv+1)} a minute and holds ${farmCap(lv+1)}.`:`Grows ${F.good} even while you're on other planets. Come back to collect.`,'',`<button class="go" data-farmup ${S.credits<cost?'disabled':''}>${lv?'Upgrade':'Build'} · ${fmt(cost)} cr</button>`);
   else h+=cardH('up','#8cff4a','Fully upgraded','','This farm is as big as it gets.','','<button disabled>Maxed out</button>');
   const g=Math.floor(S.goods[PI_]||0);return h+secH('In your bag')+cardH('farm',hexC(F.col),F.good,'',g?`You're carrying ${g}. Sell them or use them for jobs at the Trading Post.`:'Nothing yet.','','')}
-const matPrice=id=>id==='gc'?25:id[0]==='L'?lootVal(+id.slice(1))*3:goodVal(+id.slice(1))*3;
+const matPrice=id=>id==='gc'?150:id[0]==='L'?lootVal(+id.slice(1))*12:goodVal(+id.slice(1))*12;
 function buyMatH(){const ids=['gc'];PLANETS.forEach((P,i)=>{if(P.loot&&S.pl[i].v)ids.push('L'+i)});FARMS.forEach((f,i)=>{if(S.pl[i].v)ids.push('G'+i)});
-  return secH('Buy materials · short on something? Old Gloop has stock')+ids.map(id=>{const c=matPrice(id);return cardH(id[0]==='G'?'farm':'loot',hexC(matCol(id)),esc(matName(id)),id==='gc'?'Glow crystals':id[0]==='L'?'Loot from '+PLANETS[+id.slice(1)].name:'Farm goods from '+PLANETS[+id.slice(1)].name,'You have '+fmt(matHave(id))+'. '+fmt(c)+' credits each.','',`<div class="giv"><button class="go" data-bm="${id}:1" ${S.credits<c?'disabled':''}>Buy 1 · ${fmt(c)} cr</button><button class="go" data-bm="${id}:10" ${S.credits<c*10?'disabled':''}>Buy 10 · ${fmt(c*10)} cr</button></div>`)}).join('')}
+  return secH('Buy materials · last resort, Old Gloop charges a fortune')+ids.map(id=>{const c=matPrice(id);return cardH(id[0]==='G'?'farm':'loot',hexC(matCol(id)),esc(matName(id)),id==='gc'?'Glow crystals':id[0]==='L'?'Loot from '+PLANETS[+id.slice(1)].name:'Farm goods from '+PLANETS[+id.slice(1)].name,'You have '+fmt(matHave(id))+'. '+fmt(c)+' credits each.','',`<div class="giv"><button class="go" data-bm="${id}:1" ${S.credits<c?'disabled':''}>Buy 1 · ${fmt(c)} cr</button><button class="go" data-bm="${id}:10" ${S.credits<c*10?'disabled':''}>Buy 10 · ${fmt(c*10)} cr</button></div>`)}).join('')}
 function sendItem(){if(!coopOn())return;if(S.sandbox){toast("Testing ground items can't be given away",'#ff9a8a');return}const id=document.getElementById('gvId').value,n=Math.floor(+document.getElementById('gvN').value);
   if(!(n>0)){toast('Type how many to send','#ff9a8a');return}if(n>matHave(id)){toast('You only have '+fmt(matHave(id))+' '+matName(id),'#ff9a8a');return}
   matTake(id,n);send({t:'item',id,n});SFX.buy();toast('Sent '+n+' '+matName(id)+' to your friend','#8cff4a');updRes();renderStore();save()}
