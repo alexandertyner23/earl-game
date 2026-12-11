@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bounty Frontier</title>
-<meta name="claude:search" content="Bounty Frontier is a 3D Wild West open-world action game you play in the browser, alone or in an online co-op posse. Ride horses across a sunset desert of mesas and cacti, take wanted posters from the sheriff's bounty board, raid gang hideouts, chase fleeing riders, rob-proof the train and win high-noon duels. Low-poly cowboy shooter in the spirit of western sandbox games.">
+<meta name="claude:search" content="Bounty Frontier is a 3D Wild West open-world action game you play in the browser, alone or in an online co-op posse. Ride horses across a big desert of mesas, dry riverbeds and three frontier towns, take wanted posters from the sheriff's bounty board, raid gang hideouts and bring outlaws in alive with a lasso, use Dead Eye slow motion, rob payroll trains, escape the law and win high-noon duels. Low-poly cowboy shooter in the spirit of western sandbox games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rye&family=Alegreya+Sans:wght@400;700;800&display=swap" rel="stylesheet">
@@ -96,12 +96,12 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 .poster:nth-child(1){transform:rotate(-1.5deg)}.poster:nth-child(2){transform:rotate(1deg)}.poster:nth-child(3){transform:rotate(-.6deg)}
 .poster:before{content:"";position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#6a6a6a;box-shadow:inset -2px -2px 0 #333}
 .poster .w{font:44px/1 Rye,serif;color:var(--red)}
-.poster .t{font-weight:800;font-size:13px;letter-spacing:.02em;margin:4px 0 10px;color:#6a4020}
-.poster .face{height:110px;margin:0 auto 10px;width:110px;border:3px solid var(--ink);background:#d4b57a;display:grid;place-items:center}
+.poster .t{font-weight:800;font-size:13px;letter-spacing:.02em;margin:4px 0 8px;color:#6a4020}
+.poster .face{height:92px;margin:0 auto 8px;width:92px;border:3px solid var(--ink);background:#d4b57a;display:grid;place-items:center}
 .poster .n{font:24px/1.1 Rye,serif;margin-bottom:6px}
-.poster .c{font-size:15px;min-height:42px}
-.poster .r{font:34px Rye,serif;margin:8px 0}
-.poster .loc{font-size:14px;font-weight:700;margin-bottom:12px}
+.poster .c{font-size:15px;min-height:22px}
+
+.poster .loc{font-size:14px;font-weight:700;margin-bottom:6px}
 .poster.empty{display:grid;place-items:center;min-height:300px;font:22px Rye,serif;color:#7a5a30}
 .bfoot{display:flex;justify-content:center;gap:12px;margin-top:22px;flex-wrap:wrap}
 #duelui{position:fixed;inset:0;z-index:6;pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.55))}
@@ -110,6 +110,30 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 #downui div{text-align:center}#downui h2{font-size:56px;margin:0;color:#ffb39c;text-shadow:3px 3px 0 #000}
 #map canvas{width:min(84vmin,640px);height:min(84vmin,640px);border:6px solid var(--leather);border-radius:6px;box-shadow:0 0 0 3px var(--brass),8px 8px 0 rgba(0,0,0,.4)}
 #map .cap{text-align:center;margin-top:10px;font-weight:800}
+
+.bar.de i{background:linear-gradient(#e8e0c8,#b8a46a)}.bar.de.ready{box-shadow:0 0 6px #ffe7a0}
+#honor{font-weight:700;font-size:14px;color:var(--paper);text-shadow:1px 1px 0 #000;margin-top:2px}
+#fps{position:absolute;right:10px;top:4px;font:700 12px 'Alegreya Sans';color:rgba(242,223,180,.75)}
+#wanted{position:absolute;top:52px;left:50%;transform:translateX(-50%);text-align:center;background:rgba(26,15,8,.6);padding:4px 14px 6px;border-radius:6px;min-width:220px}
+#wstars{font-size:24px;color:#ffcf4a;letter-spacing:3px;text-shadow:1px 1px 0 #000}
+#wanted .bar{height:6px;margin:3px 0 2px}#wbar{background:#7ab0ff}
+#wtxt{font-size:13px;font-weight:700}
+#gunbox{text-align:right}#gunn{font:16px Rye,serif;color:#ffe39c;text-shadow:2px 2px 0 #1a0f08}#guns{font-weight:800;font-size:13px;color:var(--paper)}
+#ammor{font:700 16px 'Alegreya Sans'!important;color:var(--paper)!important}
+#banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) scale(.8);text-align:center;opacity:0;pointer-events:none;width:92vw}
+#banner b{display:block;font:clamp(40px,8vw,96px)/1 Rye,serif;color:#ffd86a;text-shadow:4px 4px 0 #5a1a0e,0 0 30px rgba(0,0,0,.6);text-transform:uppercase}
+#banner small{display:block;font:800 20px 'Alegreya Sans';color:var(--paper);text-shadow:1px 1px 0 #000;margin-top:10px}
+#banner.on{animation:ban 4.2s ease-out forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}8%{opacity:1;transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+#deov{position:fixed;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 180px rgba(60,20,0,.7)}
+.poster .d{font-weight:800;color:#8a2a1a;margin:4px 0}
+.poster .mapbox{margin:0 auto 12px}.poster .mapbox canvas{display:block;margin:0 auto;width:100%;max-width:220px;border-radius:2px}
+#shop .wrap{width:min(760px,100%)}
+#shop .card{max-width:none;text-align:left}
+#shop section{margin:10px 0 4px}#shop h3{margin:0 0 6px;color:var(--red);font-size:22px}
+#shop .item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px dashed #b8955a}
+#shop .item b{display:block;font-size:17px}#shop .item small{display:block;font-size:14px;color:#5a4020}
+#shop .item button{flex:0 0 auto;min-width:88px}
 @media(max-width:700px){#bcard{width:180px}#bcard b{font-size:18px}#mini{width:120px;height:120px}#stats{width:160px}#posse{display:none}#compass{top:60px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -135,38 +159,46 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
       <kbd>M</kbd><span>Look & shoot with mouse or trackpad (press again to let go)</span>
       <kbd>Click</kbd><span>Shoot</span>
       <kbd>Two-finger swipe</kbd><span>Also looks around · arrow keys work too</span>
-      <kbd>Right click / F</kbd><span>Aim down the barrel</span>
+      <kbd>Right click / C</kbd><span>Aim down the barrel</span>
+      <kbd>Q</kbd><span>Dead Eye: slow time, click to mark up to 6 shots, Q again to fire</span>
+      <kbd>F</kbd><span>Lasso &amp; hogtie a wounded target · pick up · put down</span>
+      <kbd>1 2 3 4</kbd><span>Revolver · double revolvers · rifle · shotgun</span>
       <kbd>Shift</kbd><span>Sprint · gallop</span>
       <kbd>Space</kbd><span>Jump</span>
-      <kbd>E</kbd><span>Mount, board train, read board, duel, revive</span>
+      <kbd>E</kbd><span>Mount, board train, bounty board, shop, turn in, duel, revive</span>
       <kbd>R</kbd><span>Reload</span>
+      <kbd>T</kbd><span>Drink a health tonic</span>
       <kbd>H</kbd><span>Whistle for your horse</span>
       <kbd>N</kbd><span>Map</span>
       <kbd>Esc</kbd><span>Pause</span>
     </div>
-    <p class="note">Take wanted posters from the board outside the sheriff's office in Dry Gulch. Every posse member gets the full reward.</p>
+    <p class="note">Every town's sheriff has a bounty board. Wound your target, lasso him with F, and carry him to any sheriff for the full reward — dead pays half. Every posse member gets paid.</p>
   </details>
 </div></div>
 
 <div id="hud" class="hide">
-  <div id="stats"><div class="bar hp"><i id="hpb"></i></div><div class="bar st"><i id="stb"></i></div><div id="money">$0</div></div>
+  <div id="stats"><div class="bar hp" title="Health"><i id="hpb"></i></div><div class="bar de" title="Dead Eye"><i id="deb"></i></div><div class="bar st" title="Horse stamina"><i id="stb"></i></div><div id="money">$0</div><div id="honor"></div></div>
+  <div id="fps"></div>
+  <div id="wanted" class="hide"><div id="wstars"></div><div class="bar"><i id="wbar"></i></div><div id="wtxt"></div></div>
   <div id="posse"></div>
   <canvas id="compass" width="440" height="38"></canvas>
   <div id="bcard" class="hide"><small id="btype">Active bounty</small><b id="bname"></b><span id="binfo"></span></div>
   <div id="feed"></div>
   <canvas id="mini" width="180" height="180"></canvas>
   <div id="code"></div>
-  <div id="ammo"><canvas id="cyl" width="72" height="72"></canvas><span id="ammot">6</span></div>
+  <div id="ammo"><div id="gunbox"><div id="gunn"></div><div id="guns"></div></div><canvas id="cyl" width="72" height="72"></canvas><span id="ammot">6</span><span id="ammor"></span></div>
   <div id="xh"></div><div id="hm"></div>
   <div id="prompt"></div>
   <div id="toast"></div>
   <div id="vig"></div>
+  <div id="banner"></div>
 </div>
+<canvas id="deov" class="hide"></canvas>
 
 <div id="pause" class="ov hide"><div class="card">
   <h2>Holster up</h2>
   <p id="pinfo">Game paused.</p>
-  <div class="bfoot"><button id="resume">Ride on</button><button id="quit" class="ghost" style="color:var(--ink);border-color:var(--ink)">Leave to menu</button></div>
+  <div class="bfoot"><button id="resume">Ride on</button><button id="music" class="ghost" style="color:var(--ink);border-color:var(--ink)">Music: on</button><button id="quit" class="ghost" style="color:var(--ink);border-color:var(--ink)">Leave to menu</button></div>
 </div></div>
 
 <div id="board" class="ov hide"><div class="wrap">
@@ -175,11 +207,30 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
   <div class="bfoot"><button id="abandon" class="ghost hide">Abandon current bounty</button><button id="bclose">Close board</button></div>
 </div></div>
 
-<div id="map" class="ov hide"><div><canvas id="mapc" width="640" height="640"></canvas><div class="cap">N to close · red beam marks your bounty</div></div></div>
+<div id="shop" class="ov hide"><div class="wrap"><div class="card">
+  <h2>General Store</h2><p id="shopsub"></p>
+  <div id="shopbody"></div>
+  <div class="bfoot"><button id="shopclose">Leave the store</button></div>
+</div></div></div>
+
+<div id="map" class="ov hide"><div><canvas id="mapc" width="640" height="640"></canvas><div class="cap">N to close · red marks your bounty · triangles are gang hideouts · blue dots are lawmen</div></div></div>
 <div id="duelui" class="hide"><div id="dtext"></div></div>
 <div id="downui" class="hide"><div><h2>You're down</h2><p id="downt"></p></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="game.js"></script>
+<script src="js/core.js"></script>
+<script src="js/world.js"></script>
+<script src="js/train.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/net.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/bounties.js"></script>
+<script src="js/player.js"></script>
+<script src="js/duel.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

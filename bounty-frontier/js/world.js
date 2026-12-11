@@ -1,0 +1,428 @@
+'use strict';
+// ============================================================
+// Bounty Frontier · world
+// Simplex-noise terrain streamed in chunks around the camera, dry riverbeds, dirt roads,
+// the railroad loop, three towns, six gang hideouts, desert scatter, colliders and the map picture.
+// ============================================================
+const WS = 3072, HALF = WS / 2, CELL = 6, HN = WS / CELL, HW = HN + 1, LIMIT = 1440;
+const TOWNS = [
+  { n: 'Dry Gulch', x: 0, z: -500, rot: 0 },
+  { n: 'Copper Bend', x: -700, z: 450, rot: 1 },
+  { n: 'Tumbleweed Flats', x: 760, z: 330, rot: 0 },
+];
+const HIDE = [
+  { n: 'Buzzard Canyon', x: -1060, z: -720, ty: 'camp' },
+  { n: 'Coyote Camp', x: 1080, z: -660, ty: 'camp' },
+  { n: 'Rattlesnake Gulch', x: -150, z: 1180, ty: 'camp' },
+  { n: 'Old Silver Mine', x: -1260, z: 230, ty: 'mine' },
+  { n: 'Black Rock Mine', x: 250, z: 180, ty: 'mine' },
+  { n: 'Fort Desolation', x: 1130, z: 1050, ty: 'fort' },
+];
+// town-local frame: the main street runs along local x; rot 1 turns the town a quarter turn
+const townPt = (t, lx, lz) => t.rot ? [t.x + lz, t.z - lx] : [t.x + lx, t.z + lz];
+const townLocal = (t, x, z) => t.rot ? [-(z - t.z), x - t.x] : [x - t.x, z - t.z];
+const townYaw = t => t.rot * Math.PI / 2;
+function nearestTown(x, z) { let b = 0, bd = 1e9; TOWNS.forEach((t, i) => { const d = Math.hypot(x - t.x, z - t.z); if (d < bd) { bd = d; b = i; } }); return b; }
+function townAt(x, z, r = 110) { for (let i = 0; i < TOWNS.length; i++) if (Math.hypot(x - TOWNS[i].x, z - TOWNS[i].z) < r) return i; return -1; }
+
+// ---------------- height ----------------
+function rawH(x, z) {
+  const e = Math.max(Math.abs(x), Math.abs(z));
+  let h = fbm(x / 430 + 11, z / 430 + 7, 3) * 26 + fbm(x / 140 + 5, z / 140 - 3, 3) * 8 + fbm(x / 38 + 3, z / 38, 2) * 1.5;
+  const rg = 1 - Math.abs(simplex(x / 290 + 40, z / 290 - 20)); h += Math.pow(rg, 5) * 16 * smooth(-0.1, 0.5, simplex(x / 800 - 9, z / 800 + 4));
+  return h + smooth(1250, 1530, e) * 120;
+}
+TOWNS.forEach(t => t.h = rawH(t.x, t.z)); HIDE.forEach(o => o.h = rawH(o.x, o.z));
+function flatH(x, z) {
+  let h = rawH(x, z);
+  for (const t of TOWNS) { const d = Math.hypot(x - t.x, z - t.z); if (d < 210) h = lerp(t.h, h, smooth(115, 205, d)); }
+  for (const o of HIDE) { const d = Math.hypot(x - o.x, z - o.z); if (d < 125) h = lerp(o.h, h, smooth(o.ty === 'fort' ? 64 : 50, 120, d)); }
+  return h;
+}
+
+// ---------------- polylines: rivers, roads, rail ----------------
+function catmull(ctrl, step) {
+  const out = [];
+  for (let i = 0; i < ctrl.length - 1; i++) {
+    const p0 = ctrl[Math.max(0, i - 1)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[Math.min(ctrl.length - 1, i + 2)];
+    const n = Math.max(1, Math.ceil(Math.hypot(p2.x - p1.x, p2.z - p1.z) / step));
+    for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); out.push({ x: f(p0.x, p1.x, p2.x, p3.x), z: f(p0.z, p1.z, p2.z, p3.z) }); }
+  }
+  const l = ctrl[ctrl.length - 1]; out.push({ x: l.x, z: l.z }); return out;
+}
+const wiggle = (ctrl, amp, s) => ctrl.map((p, i) => i === 0 || i === ctrl.length - 1 ? p : { x: p.x + simplex(i * 3.1 + s, 7.7) * amp, z: p.z + simplex(i * 1.7, s + 2.3) * amp });
+function smoothY(pts, win, passes, loop) {
+  const n = pts.length;
+  for (let pass = 0; pass < passes; pass++) { const ys = pts.map(p => p.y); for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let k = -win; k <= win; k++) { let j = i + k; if (loop) j = (j + n) % n; else if (j < 0 || j >= n) continue; s += ys[j]; c++; } pts[i].y = s / c; } }
+}
+const RIVERS = [
+  catmull(wiggle([{ x: -1600, z: -60 }, { x: -1150, z: -200 }, { x: -700, z: -140 }, { x: -300, z: -190 }, { x: 150, z: -280 }, { x: 600, z: -170 }, { x: 1050, z: -250 }, { x: 1600, z: -180 }], 60, 1), 8),
+  catmull(wiggle([{ x: 620, z: 1600 }, { x: 400, z: 1250 }, { x: 250, z: 950 }, { x: 360, z: 700 }, { x: 300, z: 470 }], 50, 2), 8),
+];
+RIVERS.forEach((L, li) => { let s = 0; L.forEach((p, i) => { if (i) s += Math.hypot(p.x - L[i - 1].x, p.z - L[i - 1].z); p.s = s; }); L.forEach(p => p.y = li === 1 ? smooth(0, 1, (s - p.s) / 240) : 1); });
+const ROADS = [
+  [{ x: -92, z: -500 }, { x: -250, z: -440 }, { x: -470, z: -170 }, { x: -640, z: 110 }, { x: -700, z: 352 }],
+  [{ x: 92, z: -500 }, { x: 270, z: -430 }, { x: 470, z: -140 }, { x: 600, z: 140 }, { x: 668, z: 330 }],
+  [{ x: -700, z: 548 }, { x: -560, z: 700 }, { x: -150, z: 730 }, { x: 300, z: 610 }, { x: 560, z: 420 }, { x: 668, z: 330 }],
+].map((c, i) => catmull(wiggle(c, 30, 10 + i), 8));
+ROADS.forEach(L => { L.forEach(p => p.y = flatH(p.x, p.z)); smoothY(L, 5, 3, false); });
+// railroad loop
+const TC = { x: 0, z: 150 }, TRX = 1050, TRZ = 760, TN = 900, TP = [];
+for (let i = 0; i < TN; i++) { const a = i / TN * Math.PI * 2, x = TC.x + TRX * Math.cos(a) + 40 * Math.sin(3 * a), z = TC.z + TRZ * Math.sin(a) - 25 * Math.cos(2 * a); TP.push({ x, z, y: flatH(x, z) }); }
+smoothY(TP, 30, 4, true);
+let TL = 0; TP.forEach((p, i) => { p.s = TL; const q = TP[(i + 1) % TN]; TL += Math.hypot(q.x - p.x, q.z - p.z); });
+TP.push({ x: TP[0].x, z: TP[0].z, y: TP[0].y, s: TL });
+function trackAt(s) {
+  s = ((s % TL) + TL) % TL; let lo = 0, hi = TN; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (TP[m].s <= s) lo = m; else hi = m; }
+  const a = TP[lo], b = TP[lo + 1], t = (s - a.s) / (b.s - a.s || 1);
+  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+// distance fields: for every height cell, how far to the nearest river / road / rail and the height there
+function distField(lines, rad) {
+  const D = new Float32Array(HW * HW).fill(1e9), Y = new Float32Array(HW * HW);
+  for (const pts of lines) for (let s = 0; s < pts.length - 1; s++) {
+    const a = pts[s], b = pts[s + 1], abx = b.x - a.x, abz = b.z - a.z, L2 = abx * abx + abz * abz || 1;
+    const ix0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - rad + HALF) / CELL)), ix1 = Math.min(HN, Math.ceil((Math.max(a.x, b.x) + rad + HALF) / CELL));
+    const iz0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - rad + HALF) / CELL)), iz1 = Math.min(HN, Math.ceil((Math.max(a.z, b.z) + rad + HALF) / CELL));
+    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+      const px = -HALF + ix * CELL, pz = -HALF + iz * CELL; let t = ((px - a.x) * abx + (pz - a.z) * abz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dx = px - a.x - abx * t, dz = pz - a.z - abz * t, d = Math.sqrt(dx * dx + dz * dz), i = iz * HW + ix;
+      if (d < D[i]) { D[i] = d; Y[i] = a.y + (b.y - a.y) * t; }
+    }
+  }
+  return { D, Y };
+}
+const cellOf = (x, z) => clamp(Math.round((z + HALF) / CELL), 0, HN) * HW + clamp(Math.round((x + HALF) / CELL), 0, HN);
+const fAt = (F, x, z) => F.D[cellOf(x, z)];
+const FR = distField(RIVERS, 24), FD = distField(ROADS, 18), FT = distField([TP], 46);
+const H = new Float32Array(HW * HW);
+for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) {
+  const i = iz * HW + ix, x = -HALF + ix * CELL, z = -HALF + iz * CELL; let h = flatH(x, z);
+  if (FR.D[i] < 24) h -= 4.2 * FR.Y[i] * (1 - smooth(5, 19, FR.D[i]));
+  if (FD.D[i] < 18) h = lerp(FD.Y[i], h, smooth(4, 16, FD.D[i]));
+  if (FT.D[i] < 46) h = lerp(FT.Y[i] - 0.15, h, smooth(5, 42, FT.D[i]));
+  H[i] = h;
+}
+function hAt(x, z) {
+  const gx = clamp((x + HALF) / CELL, 0, HN - 0.0001), gz = clamp((z + HALF) / CELL, 0, HN - 0.0001), ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = iz * HW + ix;
+  return lerp(lerp(H[i], H[i + 1], fx), lerp(H[i + HW], H[i + HW + 1], fx), fz);
+}
+function inStreet(x, z, pad = 0) { for (const t of TOWNS) { const [lx, lz] = townLocal(t, x, z); if (Math.abs(lz) < 9 + pad && Math.abs(lx) < 92 + pad) return t; } return null; }
+// ground colour per height cell (used by the terrain chunks and the map)
+const GCOL = new Float32Array(HW * HW * 3);
+for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) {
+  const i = iz * HW + ix, x = -HALF + ix * CELL, z = -HALF + iz * CELL, y = H[i];
+  const gx = (H[iz * HW + Math.min(HN, ix + 1)] - H[iz * HW + Math.max(0, ix - 1)]) / (2 * CELL), gz = (H[Math.min(HN, iz + 1) * HW + ix] - H[Math.max(0, iz - 1) * HW + ix]) / (2 * CELL);
+  const ny = 1 / Math.sqrt(1 + gx * gx + gz * gz), n = fbm(x / 70, z / 70, 2) * 0.5 + 0.5, n2 = simplex(x / 9, z / 9) * 0.5 + 0.5;
+  let c = [lerp(0.88, 0.76, n), lerp(0.66, 0.48, n), lerp(0.43, 0.3, n)];
+  c = mixc(c, [0.7, 0.66, 0.4], 0.3 * smooth(0.25, 0.75, simplex(x / 230, z / 230)) * (1 - smooth(4, 20, y)));
+  c = mixc(c, [0.74, 0.4, 0.26], smooth(8, 40, y) * 0.9);
+  c = mixc(c, [0.62, 0.36, 0.24], clamp((1 - ny) * 3.5, 0, 1));
+  if (FR.D[i] < 18) c = mixc(c, [0.93, 0.84, 0.66], (1 - smooth(6, 18, FR.D[i])) * FR.Y[i]);
+  if (FD.D[i] < 6.5) c = mixc(c, [0.62, 0.47, 0.33], 1 - smooth(3, 6.5, FD.D[i]));
+  if (FT.D[i] < 4.5) c = [0.55, 0.45, 0.38];
+  if (inStreet(x, z)) c = [0.74, 0.55, 0.37];
+  const k = 0.93 + n2 * 0.12; GCOL[i * 3] = c[0] * k; GCOL[i * 3 + 1] = c[1] * k; GCOL[i * 3 + 2] = c[2] * k;
+}
+
+// ---------------- colliders (circles and boxes on a coarse grid) ----------------
+const CG = new Map(), CGS = 32;
+function addCol(c) {
+  const [x0, z0, x1, z1] = c.t === 'c' ? [c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r] : [c.x0, c.z0, c.x1, c.z1];
+  for (let gx = Math.floor((x0 - 3) / CGS); gx <= Math.floor((x1 + 3) / CGS); gx++) for (let gz = Math.floor((z0 - 3) / CGS); gz <= Math.floor((z1 + 3) / CGS); gz++) {
+    const k = gx + ',' + gz; if (!CG.has(k)) CG.set(k, []); CG.get(k).push(c);
+  }
+  return c;
+}
+function collide(p, rad) {
+  const cell = CG.get(Math.floor(p.x / CGS) + ',' + Math.floor(p.z / CGS)); let hit = false;
+  if (cell) for (const c of cell) {
+    if (c.t === 'c') { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + rad; if (d < m && d > 1e-4) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; hit = true; } }
+    else {
+      const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+      if (d < rad) {
+        hit = true;
+        if (d > 1e-4) { p.x = cx + dx / d * rad; p.z = cz + dz / d * rad; }
+        else { const o = [p.x - c.x0, c.x1 - p.x, p.z - c.z0, c.z1 - p.z], m = Math.min(...o), i = o.indexOf(m); if (i === 0) p.x = c.x0 - rad; else if (i === 1) p.x = c.x1 + rad; else if (i === 2) p.z = c.z0 - rad; else p.z = c.z1 + rad; }
+      }
+    }
+  }
+  p.x = clamp(p.x, -LIMIT, LIMIT); p.z = clamp(p.z, -LIMIT, LIMIT); return hit;
+}
+const blocked = (x, z, r) => { const p = { x, z }; collide(p, r); return Math.hypot(p.x - x, p.z - z) > 0.01; };
+// does a bullet at this point hit something solid? (rocks, cover, walls, buildings, mesas)
+function blockedRay(x, y, z) {
+  const c = CG.get(Math.floor(x / CGS) + ',' + Math.floor(z / CGS)); if (!c) return false;
+  for (const k of c) {
+    if (k.t === 'c') { if ((k.cov || k.r > 2.2) && y < (k.hy == null ? 1e9 : k.hy) && Math.hypot(x - k.x, z - k.z) < k.r) return true; }
+    else if (x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1 && y < (k.hy == null ? 1e9 : k.hy)) return true;
+  }
+  return false;
+}
+function boxCol(x0, z0, x1, z1, hy) { return addCol({ t: 'b', x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), hy }); }
+
+// ---------------- materials that change between day and night ----------------
+const WIN_M = new T.MeshLambertMaterial({ color: '#1b2630', emissive: new T.Color('#ffa94a'), emissiveIntensity: 0 });
+const LAMP_M = new T.MeshBasicMaterial({ color: '#6a5a40' });
+const FIRE_M = [new T.MeshBasicMaterial({ color: '#ff9a2e' }), new T.MeshBasicMaterial({ color: '#ffe17a' })];
+const LODG = [];   // groups hidden when far from the camera
+const FIRES = [], WEEDS = [], MESAS = [];
+let STATION_S = 0, mapImg = null;
+
+// ---------------- railroad ----------------
+function buildTrack() {
+  const ties = new T.InstancedMesh(bgeo(2.6, 0.16, 0.45), mat('#5a3d28'), Math.ceil(TL / 1.8));
+  const d = new T.Object3D(); let n = 0;
+  for (let s = 0; s < TL; s += 1.8) { const p = trackAt(s); d.position.set(p.x, p.y + 0.05, p.z); d.rotation.set(0, p.yaw, 0); d.updateMatrix(); ties.setMatrixAt(n++, d.matrix); }
+  ties.count = n; ties.receiveShadow = true; scene.add(ties);
+  for (const side of [-0.75, 0.75]) {
+    const v = [], idx = [];
+    for (let i = 0; i <= TN; i++) {
+      const p = TP[i], q = TP[(i + 1) % TN], yaw = Math.atan2(q.x - p.x, q.z - p.z), cx = Math.cos(yaw), sx = -Math.sin(yaw), bxx = p.x + cx * side, bz = p.z + sx * side;
+      v.push(bxx - cx * 0.06, p.y + 0.28, bz - sx * 0.06, bxx + cx * 0.06, p.y + 0.28, bz + sx * 0.06, bxx + cx * 0.06, p.y + 0.12, bz + sx * 0.06);
+      if (i < TN) { const a = i * 3, b = a + 3; idx.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
+    scene.add(new T.Mesh(g, new T.MeshLambertMaterial({ color: '#77736e', side: T.DoubleSide })));
+  }
+  // Dry Gulch station
+  const DG = TOWNS[0]; let bi = 0, bd = 1e9; TP.forEach((p, i) => { if (i >= TN) return; const dd = Math.hypot(p.x - DG.x - 30, p.z - DG.z); if (dd < bd) { bd = dd; bi = i; } });
+  const st = trackAt(TP[bi].s); STATION_S = TP[bi].s;
+  let nx = Math.cos(st.yaw), nz = -Math.sin(st.yaw); if (nz * (DG.z - st.z) + nx * (DG.x - st.x) < 0) { nx = -nx; nz = -nz; }
+  const g = new T.Group(); g.position.set(st.x + nx * 4.6, st.y, st.z + nz * 4.6); g.rotation.y = st.yaw; scene.add(g);
+  bx(4, 1, 28, '#6b4a2e', 0, 0.5, 0, g);
+  const dep = new T.Group(); dep.position.set(st.x + nx * 12, st.y, st.z + nz * 12); dep.rotation.y = Math.atan2(-nx, -nz); scene.add(dep);
+  bx(12, 4.5, 7, '#8a5f3a', 0, 2.25, 0, dep); bx(13.5, 0.4, 9, '#4a2e1c', 0, 4.7, 0.6, dep);
+  const sg = signMesh('DRY GULCH', 7, 1.2, { size: 70 }); sg.position.set(0, 3.6, 3.56); dep.add(sg);
+  addCol({ t: 'c', x: dep.position.x, z: dep.position.z, r: 5.5, hy: st.y + 5 });
+}
+
+// ---------------- towns ----------------
+const TOWN_LAYOUT = [
+  { s: [[-44, 16, 9, '#8b5a36', 'SALOON'], [-21, 12, 7, '#7a6a58', 'SHERIFF'], [1, 13, 8, '#9c8c74', 'BANK'], [24, 15, 11, '#6f4a33', 'HOTEL'], [47, 10, 7, '#5d5148', 'UNDERTAKER']],
+    n: [[-44, 14, 7, '#a0703f', 'GENERAL STORE'], [-21, 16, 8, '#7b3f2a', 'LIVERY'], [0, 10, 6, '#8a7a5c', 'BARBER'], [20, 12, 7, '#5b4636', 'GUNSMITH'], [42, 13, 7, '#7d6a4a', 'POST OFFICE']], houses: [[-62, 46], [-28, 50], [12, 47], [50, 44], [-55, -47]] },
+  { s: [[-34, 12, 7, '#6f5a48', 'SHERIFF'], [-10, 16, 9, '#7d4a2c', 'SALOON'], [13, 12, 8, '#8a7a62', 'ASSAY OFFICE'], [34, 10, 6, '#6a5240', 'BATHS']],
+    n: [[-34, 14, 7, '#9a6a3c', 'GENERAL STORE'], [-12, 11, 7, '#7a6a5a', 'DOCTOR'], [10, 15, 11, '#6a4a36', 'HOTEL'], [32, 12, 7, '#5a4a3a', 'TELEGRAPH']], houses: [[-50, 45], [-8, 48], [30, 46], [-30, -46], [20, -48]] },
+  { s: [[-26, 14, 7, '#a3764a', 'GENERAL STORE'], [-2, 16, 9, '#87522f', 'SALOON'], [22, 11, 6, '#6d5c4b', 'BLACKSMITH']],
+    n: [[-26, 12, 7, '#76685a', 'SHERIFF'], [-2, 11, 9, '#d9cdb4', 'CHAPEL'], [22, 12, 7, '#7b5a3c', 'STABLES']], houses: [[-50, 44], [40, 46], [-46, -45], [0, -48], [44, -44]] },
+];
+function townGroup(t, lx, lz, yawOff = 0) { const [x, z] = townPt(t, lx, lz); const g = new T.Group(); g.position.set(x, t.h, z); g.rotation.y = townYaw(t) + yawOff; t.g.add(g); return g; }
+function townBox(t, lx0, lz0, lx1, lz1, hy) { const [ax, az] = townPt(t, lx0, lz0), [bxx, bz] = townPt(t, lx1, lz1); return boxCol(ax, az, bxx, bz, hy); }
+function building(t, lx, face, w, h, c, sign, trim = '#4a2e1c') {
+  const d = 14, lz = -face * 21, g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI);
+  bx(w, h, d, c, 0, h / 2, 0, g);
+  bx(w + 0.3, 1.8, 0.4, c, 0, h + 0.9, d / 2 - 0.1, g);
+  bx(w + 0.6, 0.25, 0.6, trim, 0, h + 1.85, d / 2 - 0.1, g);
+  const sm = signMesh(sign, Math.min(w * 0.85, 12), 1.35); sm.position.set(0, h + 0.55, d / 2 + 0.12); g.add(sm);
+  bx(w, 0.25, 3.2, '#6b4a2e', 0, 0.12, d / 2 + 1.6, g);
+  bx(w + 0.3, 0.18, 3.6, trim, 0, 3.5, d / 2 + 1.7, g);
+  for (const px of [-w / 2 + 0.25, -w / 6, w / 6, w / 2 - 0.25]) bx(0.2, 3.4, 0.2, '#5a3b22', px, 1.75, d / 2 + 3.2, g);
+  bx(1.6, 2.6, 0.1, '#2a1a10', 0, 1.3, d / 2 + 0.03, g);
+  for (const wx of [-w / 4 - 0.4, w / 4 + 0.4]) { bx(1.4, 1.4, 0.1, WIN_M, wx, 1.7, d / 2 + 0.04, g); if (h > 6.5) bx(1.2, 1.3, 0.1, WIN_M, wx, h - 2, d / 2 + 0.04, g); }
+  if (rnd() < 0.7) cy(0.45, 0.45, 1.1, 10, '#7a4a26', w / 2 - 1, 0.8, d / 2 + 2.2, g);
+  if (sign !== 'CHAPEL') { bx(3.5, 0.15, 0.15, '#5a3b22', -w / 4, 1.0, d / 2 + 4.8, g); bx(0.15, 1, 0.15, '#5a3b22', -w / 4 - 1.6, 0.5, d / 2 + 4.8, g); bx(0.15, 1, 0.15, '#5a3b22', -w / 4 + 1.6, 0.5, d / 2 + 4.8, g); }
+  else { const st = bx(2.4, 6, 2.4, c, 0, h + 3, 0, g); bx(0.25, 1.6, 0.25, '#2a1a10', 0, h + 6.8, 0, g); bx(1, 0.25, 0.25, '#2a1a10', 0, h + 7.1, 0, g); st.castShadow = true; }
+  townBox(t, lx - w / 2, lz - d / 2, lx + w / 2, lz + d / 2, t.h + h + 2);
+  const [sx, sz] = townPt(t, lx, lz + face * (d / 2 + 1.8)); return { x: sx, z: sz, lx, face };
+}
+function house(t, lx, lz) {
+  const face = lz > 0 ? -1 : 1, g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI), w = rr(6, 8), d = rr(5.5, 7), h = rr(3, 3.8), c = rpick(['#8a6a4a', '#7a5a3e', '#9c7a52', '#6e5642']);
+  bx(w, h, d, c, 0, h / 2, 0, g);
+  for (const s of [-1, 1]) { const r = bx(w + 0.6, 0.22, d * 0.62, '#4a3020', 0, h + d * 0.2, s * d * 0.25, g); r.rotation.x = s * 0.62; }
+  const gv = [], P3 = (x, y, z) => gv.push(x, y, z), hh = d * 0.36;
+  P3(-w / 2, h, -d / 2); P3(-w / 2, h, d / 2); P3(-w / 2, h + hh, 0); P3(w / 2, h, d / 2); P3(w / 2, h, -d / 2); P3(w / 2, h + hh, 0);
+  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gv, 3)); gg.computeVertexNormals(); g.add(new T.Mesh(gg, mat(c, { side: T.DoubleSide })));
+  bx(1.2, 2.2, 0.1, '#2a1a10', -w / 4, 1.1, d / 2 + 0.03, g); bx(1.1, 1.1, 0.1, WIN_M, w / 4, 1.7, d / 2 + 0.04, g);
+  bx(0.7, 2.2, 0.7, '#7d5e48', w / 2 - 0.8, h + 1.2, -d / 4, g);
+  townBox(t, lx - w / 2 - 0.3, lz - d / 2, lx + w / 2 + 0.3, lz + d / 2, t.h + h + 3);
+}
+function wagon(x, z, rot, y = hAt(x, z), p = scene) {
+  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = rot; p.add(g);
+  bx(2, 0.7, 4, '#7a5030', 0, 1.2, 0, g); bx(2.2, 0.1, 4.2, '#4a2e1c', 0, 0.85, 0, g);
+  for (const [a, b] of [[-1.1, -1.3], [1.1, -1.3], [-1.1, 1.3], [1.1, 1.3]]) { const w = new T.Mesh(new T.TorusGeometry(0.55, 0.08, 4, 10), mat('#3a2416')); w.position.set(a, 0.6, b); w.rotation.y = Math.PI / 2; g.add(w); }
+  const cov = new T.Mesh(new T.CylinderGeometry(1.15, 1.15, 3.6, 10, 1, true, 0, Math.PI), mat('#ece0c8', { side: T.DoubleSide })); cov.rotation.order = 'ZYX'; cov.rotation.set(Math.PI / 2, 0, Math.PI / 2); cov.position.y = 1.55; g.add(cov);
+  addCol({ t: 'c', x, z, r: 1.9, cov: true, hy: y + 2.6 });
+}
+function lamp(t, lx, lz) { const g = townGroup(t, lx, lz); bx(0.18, 3.6, 0.18, '#3a2a1c', 0, 1.8, 0, g); bx(0.9, 0.12, 0.12, '#3a2a1c', 0.35, 3.5, 0, g); const l = new T.Mesh(bgeo(0.32, 0.42, 0.32), LAMP_M); l.position.set(0.7, 3.2, 0); g.add(l); }
+function buildTowns() {
+  TOWNS.forEach((t, ti) => {
+    t.g = new T.Group(); scene.add(t.g); LODG.push({ g: t.g, x: t.x, z: t.z, r: 1150 });
+    const L = TOWN_LAYOUT[ti];
+    for (const b of L.s) { const s = building(t, b[0], 1, b[1], b[2], b[3], b[4]); if (b[4] === 'SHERIFF') t.sheriff = s; if (b[4] === 'GENERAL STORE') t.store = s; }
+    for (const b of L.n) { const s = building(t, b[0], -1, b[1], b[2], b[3], b[4], '#3d2a1c'); if (b[4] === 'SHERIFF') t.sheriff = s; if (b[4] === 'GENERAL STORE') t.store = s; }
+    for (const [hx, hz] of L.houses) house(t, hx + rr(-3, 3), hz + rr(-2, 2));
+    // bounty board beside the sheriff's office
+    const s = t.sheriff, blx = s.lx + 10, blz = -8 * s.face, [bxw, bzw] = townPt(t, blx, blz); t.board = { x: bxw, z: bzw };
+    const g = townGroup(t, blx, blz, s.face > 0 ? 0 : Math.PI);
+    bx(0.25, 3, 0.25, '#4a2e1c', -1.6, 1.5, 0, g); bx(0.25, 3, 0.25, '#4a2e1c', 1.6, 1.5, 0, g); bx(3.6, 2, 0.15, '#6b4a2e', 0, 2, 0, g); bx(4, 0.2, 0.6, '#3d2a1c', 0, 3.1, 0, g);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 280; const x = cv.getContext('2d');
+    x.fillStyle = '#6b4a2e'; x.fillRect(0, 0, 512, 280);
+    for (let i = 0; i < 3; i++) { x.save(); x.translate(90 + i * 166, 140); x.rotate((i - 1) * 0.06); x.fillStyle = '#ecd6a4'; x.fillRect(-70, -110, 140, 220); x.fillStyle = '#9e2a1d'; x.font = '34px Rye, serif'; x.textAlign = 'center'; x.fillText('WANTED', 0, -72); x.fillStyle = '#c7a46a'; x.fillRect(-45, -55, 90, 80); x.fillStyle = '#2a1a0f'; x.font = '26px Rye, serif'; x.fillText('$' + (150 + i * 100), 0, 70); x.restore(); }
+    for (const side of [1, -1]) { const bm = new T.Mesh(new T.PlaneGeometry(3.4, 1.86), new T.MeshLambertMaterial({ map: tex(cv) })); bm.position.set(0, 2, 0.09 * side); if (side < 0) bm.rotation.y = Math.PI; g.add(bm); }
+    const tg = tagSprite('BOUNTIES', '#ffd27a'); tg.position.set(0, 4, 0); tg.scale.set(3.6, 0.7, 1); g.add(tg);
+    const [b0x, b0z] = townPt(t, blx - 1.8, blz - 0.3), [b1x, b1z] = townPt(t, blx + 1.8, blz + 0.3); boxCol(b0x, b0z, b1x, b1z, t.h + 3.2);
+    // welcome signs, lamps, wagons, barrels, trough
+    for (const end of [-1, 1]) { const g2 = townGroup(t, end * 96, 8, end > 0 ? Math.PI / 2 : -Math.PI / 2); bx(0.25, 3.2, 0.25, '#4a2e1c', -2.2, 1.6, 0, g2); bx(0.25, 3.2, 0.25, '#4a2e1c', 2.2, 1.6, 0, g2); const sm = signMesh(t.n.toUpperCase(), 4.8, 1.1, { size: 54, double: true }); sm.position.set(0, 2.6, 0); g2.add(sm); }
+    for (let i = -3; i <= 3; i++) if (i) lamp(t, i * 24, (i % 2 ? 1 : -1) * 10.6);
+    { const [wx, wz] = townPt(t, 62, 6); wagon(wx, wz, townYaw(t) + 0.4, t.h, t.g); }
+    { const [wx, wz] = townPt(t, -66, -5); wagon(wx, wz, townYaw(t) + 1.7, t.h, t.g); }
+    { const g3 = townGroup(t, -8, 9.8); bx(3, 0.8, 0.9, '#6a4a2e', 0, 0.4, 0, g3); bx(2.8, 0.1, 0.7, '#4a7a8a', 0, 0.76, 0, g3); const [tx, tz] = townPt(t, -8, 9.8); addCol({ t: 'c', x: tx, z: tz, r: 1.2, cov: true, hy: t.h + 0.9 }); }
+    for (let i = 0; i < 8; i++) { const lx = rr(-75, 70), lz = (rnd() < 0.5 ? -1 : 1) * rr(8.6, 9.6), [x2, z2] = townPt(t, lx, lz); cy(0.45, 0.45, 1.1, 10, '#6e4224', x2, t.h + 0.55, z2, t.g); addCol({ t: 'c', x: x2, z: z2, r: 0.5, cov: true, hy: t.h + 1.1 }); }
+    if (ti === 0) { const wt = new T.Group(); const [wx, wz] = townPt(t, -68, 28); wt.position.set(wx, t.h, wz); t.g.add(wt); for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) bx(0.3, 8, 0.3, '#4a2e1c', a, 4, b, wt); cy(2.6, 2.6, 4, 12, '#7a5030', 0, 10, 0, wt); const cn = new T.Mesh(new T.ConeGeometry(2.9, 1.6, 12), mat('#4a2e1c')); cn.position.y = 12.8; cn.castShadow = true; wt.add(cn); addCol({ t: 'c', x: wx, z: wz, r: 2.6 }); }
+  });
+}
+
+// ---------------- hideouts ----------------
+function tent(x, z, rot, y, p) { const m = new T.Mesh(new T.ConeGeometry(3, 3.2, 4), mat(rpick(['#d8c8a8', '#c9b48a', '#b9a27a']))); m.position.set(x, y + 1.5, z); m.rotation.y = rot + Math.PI / 4; m.castShadow = true; p.add(m); addCol({ t: 'c', x, z, r: 2.1, cov: true, hy: y + 2.4 }); }
+function crates(x, z, y, p) { bx(1.2, 1.2, 1.2, '#a87b45', x, y + 0.6, z, p); const two = rnd() < 0.6; if (two) bx(1.1, 1.1, 1.1, '#9a6d3a', x + 0.3, y + 1.75, z - 0.1, p); addCol({ t: 'c', x, z, r: 0.95, cov: true, hy: y + (two ? 2.3 : 1.2) }); }
+function campfire(x, z, y, p) {
+  for (let i = 0; i < 3; i++) { const l = bx(0.25, 0.25, 1.6, '#3a2416', x, y + 0.15, z, p); l.rotation.y = i * 1.05; }
+  const f = new T.Mesh(new T.ConeGeometry(0.55, 1.4, 6), FIRE_M[0]); f.position.set(x, y + 0.75, z); p.add(f);
+  const f2 = new T.Mesh(new T.ConeGeometry(0.3, 0.9, 5), FIRE_M[1]); f2.position.set(x, y + 0.6, z); p.add(f2);
+  FIRES.push({ f, f2, x, y, z }); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; bx(0.4, 0.3, 0.4, '#6d6258', x + Math.cos(a) * 1.1, y + 0.15, z + Math.sin(a) * 1.1, p); }
+}
+const MESA_PARTS = [];
+function mesa(x, z, r, h) {
+  const y = hAt(x, z) - 4, cols = ['#b4532c', '#c8693a', '#a6462a', '#d07c48'], ry = rnd() * 6; let yy = 0;
+  [[1, 0.46], [0.9, 0.3], [0.8, 0.24]].forEach(([s, f], i) => { const hh = h * f; MESA_PARTS.push([cgeo(r * (s - 0.05), r * s, hh, 9), cols[(i + (rnd() * 4 | 0)) % 4], M4(x, y + yy + hh / 2, z, ry)]); yy += hh; });
+  addCol({ t: 'c', x, z, r: r * 0.98, hy: y + yy }); MESAS.push({ x, z, r });
+}
+function buildHideouts() {
+  HIDE.forEach((o, i) => {
+    const g = new T.Group(); scene.add(g); o.g = g; LODG.push({ g, x: o.x, z: o.z, r: 1100 }); const y = o.h; o.spots = [];
+    const ring = (n, r0, r1) => { for (let k = 0; k < n; k++) { const a = k / n * 6.28 + rr(-0.3, 0.3), d = rr(r0, r1); o.spots.push({ x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d }); } };
+    if (o.ty === 'camp') {
+      if (i === 0) { mesa(o.x - 66, o.z + 5, 34, 55); mesa(o.x + 66, o.z - 6, 36, 62); }
+      else if (i === 1) mesa(o.x + 20, o.z - 70, 40, 70);
+      else { mesa(o.x - 70, o.z + 30, 32, 50); mesa(o.x + 60, o.z + 50, 28, 44); }
+      for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28 + rr(0, 1), d = rr(12, 18); tent(o.x + Math.cos(a) * d, o.z + Math.sin(a) * d, rr(0, 6), y, g); }
+      campfire(o.x + 2, o.z + 3, y, g);
+      for (let k = 0; k < 6; k++) { const a = rr(0, 6.28), d = rr(6, 24); crates(o.x + Math.cos(a) * d, o.z + Math.sin(a) * d, y, g); }
+      wagon(o.x - 8, o.z - 9, rr(0, 6), y, g); ring(12, 6, 26);
+    } else if (o.ty === 'mine') {
+      const a0 = rr(0, 6.28), mr = 44, mx = o.x + Math.cos(a0) * 62, mz = o.z + Math.sin(a0) * 62; mesa(mx, mz, mr, 60);
+      const ex = mx - Math.cos(a0) * (mr - 1.5), ez = mz - Math.sin(a0) * (mr - 1.5), fr = new T.Group(); fr.position.set(ex, hAt(ex, ez), ez); fr.rotation.y = Math.atan2(-Math.cos(a0), -Math.sin(a0)); g.add(fr);
+      bx(4.6, 4.4, 1, '#121010', 0, 2.2, 0, fr); bx(0.5, 4.8, 0.5, '#5a3b22', -2.4, 2.4, 0.5, fr); bx(0.5, 4.8, 0.5, '#5a3b22', 2.4, 2.4, 0.5, fr); bx(5.6, 0.6, 0.6, '#5a3b22', 0, 4.9, 0.5, fr);
+      const s = signMesh(o.n.toUpperCase(), 4.6, 0.8, { size: 48 }); s.position.set(0, 5.8, 0.85); fr.add(s);
+      // ore carts on a short rail spur from the entrance
+      for (let k = 0; k < 3; k++) { const t2 = 4 + k * 5, cx = ex - Math.cos(a0) * t2, cz = ez - Math.sin(a0) * t2; const c = new T.Group(); c.position.set(cx, hAt(cx, cz), cz); c.rotation.y = fr.rotation.y; g.add(c); bx(1.4, 0.9, 1.8, '#4a4038', 0, 0.75, 0, c); bx(1.2, 0.3, 1.6, '#6a6058', 0, 1.25, 0, c); addCol({ t: 'c', x: cx, z: cz, r: 1.1, cov: true, hy: c.position.y + 1.3 }); }
+      const sh = new T.Group(); sh.position.set(o.x + Math.cos(a0 + 1.9) * 16, y, o.z + Math.sin(a0 + 1.9) * 16); sh.rotation.y = a0; g.add(sh);
+      bx(7, 3.4, 5, '#6e5240', 0, 1.7, 0, sh); bx(7.6, 0.3, 5.8, '#3d2a1c', 0, 3.5, 0, sh); addCol({ t: 'c', x: sh.position.x, z: sh.position.z, r: 3.6, hy: y + 3.6 });
+      campfire(o.x, o.z, y, g); for (let k = 0; k < 7; k++) { const a = rr(0, 6.28), d = rr(7, 22); crates(o.x + Math.cos(a) * d, o.z + Math.sin(a) * d, y, g); }
+      tent(o.x + Math.cos(a0 - 1.8) * 14, o.z + Math.sin(a0 - 1.8) * 14, rr(0, 6), y, g); ring(12, 6, 24);
+    } else {
+      // fort: log palisade with a gate, corner towers, tents in the yard
+      const S = 30, logs = new T.InstancedMesh(cgeo(0.32, 0.36, 5.2, 6), mat('#6a4a2e'), 420), d = new T.Object3D(); let n = 0;
+      const wall = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), k = Math.ceil(L / 0.62); for (let j = 0; j <= k; j++) { const x = lerp(x0, x1, j / k), z = lerp(z0, z1, j / k); d.position.set(x, hAt(x, z) + 2.3 + rr(-0.2, 0.2), z); d.rotation.set(0, rr(0, 3), 0); d.updateMatrix(); logs.setMatrixAt(n++, d.matrix); } boxCol(Math.min(x0, x1) - 0.4, Math.min(z0, z1) - 0.4, Math.max(x0, x1) + 0.4, Math.max(z0, z1) + 0.4, y + 4.8); };
+      wall(o.x - S, o.z - S, o.x + S, o.z - S); wall(o.x - S, o.z - S, o.x - S, o.z + S); wall(o.x + S, o.z - S, o.x + S, o.z + S);
+      wall(o.x - S, o.z + S, o.x - 5, o.z + S); wall(o.x + 5, o.z + S, o.x + S, o.z + S);
+      logs.count = n; logs.castShadow = logs.receiveShadow = true; g.add(logs);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const tw = new T.Group(); tw.position.set(o.x + sx * (S - 2), y, o.z + sz * (S - 2)); g.add(tw); for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) bx(0.3, 7, 0.3, '#4a2e1c', a, 3.5, b, tw); bx(3.6, 0.3, 3.6, '#5a3b22', 0, 6.4, 0, tw); bx(3.6, 1, 0.2, '#5a3b22', 0, 7, 1.7, tw); bx(3.6, 1, 0.2, '#5a3b22', 0, 7, -1.7, tw); const rf = new T.Mesh(new T.ConeGeometry(2.8, 1.6, 4), mat('#3d2a1c')); rf.position.y = 9; rf.rotation.y = Math.PI / 4; tw.add(rf); addCol({ t: 'c', x: tw.position.x, z: tw.position.z, r: 1.8 }); }
+      const gs = signMesh(o.n.toUpperCase(), 6, 1, { size: 50, double: true }); gs.position.set(o.x, y + 5.6, o.z + S + 0.6); g.add(gs);
+      for (let k = 0; k < 4; k++) tent(o.x + rr(-18, 18), o.z + rr(-18, 4), rr(0, 6), y, g);
+      campfire(o.x, o.z + 6, y, g); for (let k = 0; k < 8; k++) crates(o.x + rr(-24, 24), o.z + rr(-24, 22), y, g);
+      wagon(o.x + 14, o.z + 14, 0.6, y, g);
+      for (let k = 0; k < 12; k++) o.spots.push({ x: o.x + rr(-24, 24), z: o.z + rr(-24, 22) });
+    }
+  });
+}
+
+// ---------------- scatter: cacti, rocks, scrub, dead trees (stored per cell, built when near) ----------------
+const SCS = 384, NSC = WS / SCS;
+const SCAT = Array.from({ length: NSC * NSC }, () => ({ c0: [], c1: [], rock: [], scrub: [], tree: [] }));
+const scatCell = (x, z) => clamp(Math.floor((z + HALF) / SCS), 0, NSC - 1) * NSC + clamp(Math.floor((x + HALF) / SCS), 0, NSC - 1);
+let CACT_G = null, TREE_G = null;
+const ROCK_G = new T.DodecahedronGeometry(1, 0), SCRUB_G = new T.IcosahedronGeometry(1, 0), WHITE_M = mat('#ffffff');
+function makeScatterGeos() {
+  const C = '#5d7a3a', trunk = cgeo(0.3, 0.36, 1, 7), arm = cgeo(0.2, 0.2, 1, 6), up = cgeo(0.22, 0.2, 1, 6);
+  const cact = arms => { const L = [[trunk, C, M4(0, 0.5, 0)]]; arms.forEach(([s, ay, l, uh]) => { L.push([arm, C, M4(s * (0.22 + l / 2), ay, 0, 0, 1, l, 1, 0, Math.PI / 2)]); L.push([up, C, M4(s * (0.22 + l), ay + uh / 2 - 0.1, 0, 0, 1, uh, 1)]); }); return mergeGeos(L); };
+  // cactus height is 1 unit, instances scale y; arms are placed in unit space and stretched with it
+  CACT_G = [cact([[1, 0.5, 0.18, 0.3], [-1, 0.38, 0.16, 0.26]]), cact([[1, 0.45, 0.17, 0.32]])];
+  const W = '#8a7a66', tr = cgeo(0.12, 0.26, 4, 6), br = cgeo(0.05, 0.1, 1.8, 5);
+  TREE_G = mergeGeos([[tr, W, M4(0, 2, 0)], [br, W, M4(0.55, 3.2, 0, 0, 1, 1, 1, 0, -0.9)], [br, W, M4(-0.5, 2.6, 0.2, 0, 1, 1, 1, 0.3, 0.9)], [br, W, M4(0.1, 3.7, -0.5, 0, 1, 0.8, 1, -0.8, 0)], [br, W, M4(-0.3, 4.2, 0.3, 0, 1, 0.6, 1, 0.6, 0.5)]]);
+}
+function okScatter(x, z, town = 115) {
+  for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < town) return false;
+  if (fAt(FT, x, z) < 7 || fAt(FD, x, z) < 6) return false;
+  for (const o of HIDE) if (Math.hypot(x - o.x, z - o.z) < (o.ty === 'fort' ? 44 : 28)) return false;
+  return !blocked(x, z, 1);
+}
+function buildNature() {
+  for (let i = 0, n = 0; i < 3000 && n < 95; i++) {
+    const x = rr(-1400, 1400), z = rr(-1400, 1400), r = rr(16, 48), h = rr(24, 74);
+    if (TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < 240 + r)) continue; if (fAt(FT, x, z) < r + 30 || fAt(FD, x, z) < r + 24 || fAt(FR, x, z) < r + 16) continue;
+    if (HIDE.some(o => Math.hypot(x - o.x, z - o.z) < r + 75)) continue; if (MESAS.some(m => Math.hypot(x - m.x, z - m.z) < r + m.r + 30)) continue;
+    mesa(x, z, r, h); n++;
+  }
+  const mm = new T.Mesh(mergeGeos(MESA_PARTS), VCOL); mm.castShadow = mm.receiveShadow = true; mm.frustumCulled = false; scene.add(mm);
+  makeScatterGeos();
+  for (let i = 0, n = 0; i < 9000 && n < 1150; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 100)) continue; if (fAt(FR, x, z) < 14) continue; const h = rr(2.4, 5.6), s = rr(0.85, 1.15); SCAT[scatCell(x, z)][rnd() < 0.55 ? 'c0' : 'c1'].push({ x, y: hAt(x, z) - 0.2, z, ry: rr(0, 6.28), sx: s, sy: h, sz: s }); addCol({ t: 'c', x, z, r: 0.45 }); n++; }
+  for (let i = 0, n = 0; i < 12000 && n < 1650; i++) {
+    const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z)) continue; const s = rnd() < 0.15 ? rr(2, 4.6) : rr(0.4, 1.6), y = hAt(x, z) - s * 0.25;
+    SCAT[scatCell(x, z)].rock.push({ x, y, z, rx: rr(0, 3), ry: rr(0, 6), rz: rr(0, 3), sx: s * rr(0.8, 1.4), sy: s * rr(0.6, 1), sz: s * rr(0.8, 1.4), c: rpick(['#a5684a', '#8f5a40', '#b98563', '#7d5845']) });
+    if (s > 1.3) addCol({ t: 'c', x, z, r: s * 0.9, cov: true, hy: y + s * 0.85 }); n++;
+  }
+  for (let li = 0; li < RIVERS.length; li++) { const L = RIVERS[li]; for (let k = 0; k < 520; k++) { const p = L[rnd() * L.length | 0]; if (p.y < 0.3) continue; const x = p.x + rr(-12, 12), z = p.z + rr(-12, 12); if (!okScatter(x, z)) continue; const s = rr(0.25, 0.7); SCAT[scatCell(x, z)].rock.push({ x, y: hAt(x, z) - s * 0.2, z, rx: rr(0, 3), ry: rr(0, 6), rz: 0, sx: s * 1.3, sy: s * 0.6, sz: s, c: rpick(['#c9b9a0', '#b0a08a', '#d8c8ae']) }); } }
+  for (let i = 0, n = 0; i < 14000 && n < 2700; i++) { const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z, 60)) continue; const s = rr(0.35, 0.95); SCAT[scatCell(x, z)].scrub.push({ x, y: hAt(x, z) + s * 0.2, z, ry: rr(0, 6), sx: s * 1.3, sy: s * 0.8, sz: s * 1.3, c: rpick(['#8a8a4a', '#7a7a42', '#9a8e55', '#6f6f3c']) }); n++; }
+  // dead trees gather along the dry riverbeds and in low ground
+  for (let i = 0, n = 0; i < 9000 && n < 360; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 110)) continue; const nearRiver = fAt(FR, x, z) < 60; if (!nearRiver && rnd() < 0.75) continue; const s = rr(0.8, 1.4); SCAT[scatCell(x, z)].tree.push({ x, y: hAt(x, z) - 0.1, z, ry: rr(0, 6.28), rx: rr(-0.08, 0.08), sx: s, sy: s * rr(0.9, 1.2), sz: s }); addCol({ t: 'c', x, z, r: 0.35 }); n++; }
+  for (let i = 0; i < 18; i++) { const m = new T.Mesh(new T.IcosahedronGeometry(0.6, 1), new T.MeshLambertMaterial({ color: '#a8874f', wireframe: true })); scene.add(m); WEEDS.push({ m, x: rr(-500, 500), z: rr(-500, 500), v: rr(3, 6) }); }
+}
+const TREE_M = mat('#ffffff');
+function buildScat(ci) {
+  const s = SCAT[ci], g = new T.Group(), d = new T.Object3D(), col = new T.Color();
+  const mk = (geo, material, list) => {
+    if (!list.length) return; const m = new T.InstancedMesh(geo, material, list.length);
+    list.forEach((o, i) => { d.position.set(o.x, o.y, o.z); d.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); d.scale.set(o.sx, o.sy, o.sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (o.c) { col.set(o.c); m.setColorAt(i, col); } });
+    m.castShadow = m.receiveShadow = true; g.add(m);
+  };
+  mk(CACT_G[0], VCOL, s.c0); mk(CACT_G[1], VCOL, s.c1); mk(ROCK_G, WHITE_M, s.rock); mk(SCRUB_G, WHITE_M, s.scrub); mk(TREE_G, VCOL, s.tree);
+  scene.add(g); return g;
+}
+
+// ---------------- terrain chunks streamed around the camera ----------------
+const CHN = 32, CHS = CHN * CELL, NCH = HN / CHN, VIEW_T = 1300, VIEW_S = 820;
+const TERR_M = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const CHUNKS = new Map(), SCATS = new Map();
+function buildChunk(cx, cz) {
+  const g = new T.PlaneGeometry(CHS, CHS, CHN, CHN); g.rotateX(-Math.PI / 2);
+  const pos = g.attributes.position, col = new Float32Array(pos.count * 3), ox = -HALF + (cx + 0.5) * CHS, oz = -HALF + (cz + 0.5) * CHS;
+  for (let k = 0; k < pos.count; k++) { const x = pos.getX(k) + ox, z = pos.getZ(k) + oz, i = cellOf(x, z); pos.setXYZ(k, x, H[i], z); col[k * 3] = GCOL[i * 3]; col[k * 3 + 1] = GCOL[i * 3 + 1]; col[k * 3 + 2] = GCOL[i * 3 + 2]; }
+  g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+  const m = new T.Mesh(g, TERR_M); m.receiveShadow = true; scene.add(m); return m;
+}
+function updWorldStream(force) {
+  const px = camera.position.x, pz = camera.position.z, need = [], needS = [];
+  for (let cz = 0; cz < NCH; cz++) for (let cx = 0; cx < NCH; cx++) {
+    const k = cz * NCH + cx, d = Math.hypot(-HALF + (cx + 0.5) * CHS - px, -HALF + (cz + 0.5) * CHS - pz), have = CHUNKS.get(k);
+    if (d < VIEW_T) { if (!have) need.push([d, k, cx, cz]); } else if (have && d > VIEW_T + 260) { scene.remove(have); have.geometry.dispose(); CHUNKS.delete(k); }
+  }
+  for (let cz = 0; cz < NSC; cz++) for (let cx = 0; cx < NSC; cx++) {
+    const k = cz * NSC + cx, d = Math.hypot(-HALF + (cx + 0.5) * SCS - px, -HALF + (cz + 0.5) * SCS - pz), have = SCATS.get(k);
+    if (d < VIEW_S) { if (!have) needS.push([d, k]); } else if (have && d > VIEW_S + 300) { scene.remove(have); have.children.forEach(m => m.dispose && m.dispose()); SCATS.delete(k); }
+  }
+  need.sort((a, b) => a[0] - b[0]); needS.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < Math.min(need.length, force ? 999 : 3); i++) { const [, k, cx, cz] = need[i]; CHUNKS.set(k, buildChunk(cx, cz)); }
+  for (let i = 0; i < Math.min(needS.length, force ? 999 : 1); i++) SCATS.set(needS[i][1], buildScat(needS[i][1]));
+  for (const l of LODG) l.g.visible = Math.hypot(l.x - px, l.z - pz) < l.r;
+}
+function buildEdge() { const ring = new T.Mesh(new T.RingGeometry(1500, 7000, 64, 1), mat('#b97d52')); ring.rotation.x = -Math.PI / 2; ring.position.y = 82; scene.add(ring); }
+
+// ---------------- the map picture (minimap and big map) ----------------
+const MAPS = 1024, mapX = v => (v + HALF) / WS * MAPS;
+function buildMapImage() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = MAPS; const x = cv.getContext('2d'), img = x.createImageData(MAPS, MAPS);
+  for (let j = 0; j < MAPS; j++) for (let i = 0; i < MAPS; i++) {
+    const wx = -HALF + (i + 0.5) / MAPS * WS, wz = -HALF + (j + 0.5) / MAPS * WS, c = cellOf(wx, wz), sh = clamp(1 - (hAt(wx + 4, wz) - hAt(wx, wz)) * 0.09, 0.7, 1.2), k = (j * MAPS + i) * 4;
+    img.data[k] = GCOL[c * 3] * 255 * sh; img.data[k + 1] = GCOL[c * 3 + 1] * 255 * sh; img.data[k + 2] = GCOL[c * 3 + 2] * 255 * sh; img.data[k + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const s = MAPS / WS, line = (pts, w, col, dash) => { x.strokeStyle = col; x.lineWidth = w; x.setLineDash(dash || []); x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(mapX(p.x), mapX(p.z)) : x.moveTo(mapX(p.x), mapX(p.z))); x.stroke(); x.setLineDash([]); };
+  RIVERS.forEach(L => line(L, 6, 'rgba(238,220,180,.9)'));
+  x.fillStyle = '#8f3f22'; for (const o of MESAS) { x.beginPath(); x.arc(mapX(o.x), mapX(o.z), o.r * s, 0, 7); x.fill(); }
+  ROADS.forEach(L => { line(L, 5, '#5a3e26'); line(L, 2.5, '#c9a271'); });
+  line(TP, 2.5, '#2a1f18', [5, 4]);
+  x.font = 'bold 15px Alegreya Sans, sans-serif'; x.textAlign = 'center';
+  TOWNS.forEach(t => { x.save(); x.translate(mapX(t.x), mapX(t.z)); x.rotate(-townYaw(t)); x.fillStyle = '#5a3820'; x.fillRect(-92 * s, -30 * s, 184 * s, 18 * s); x.fillRect(-92 * s, 12 * s, 184 * s, 18 * s); x.restore(); });
+  mapImg = cv;
+}
