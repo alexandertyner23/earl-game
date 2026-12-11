@@ -46,6 +46,7 @@ summary{cursor:pointer;font-weight:800}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:8px 0 2px}
 kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(--ink);border-radius:4px;padding:1px 6px;box-shadow:0 2px 0 #8a6a3a;white-space:nowrap}
 .note{font-size:13px;color:#e6c79a;margin-top:12px}
+#pkeys{text-align:left;margin:14px auto 4px;max-width:440px;max-height:52vh;overflow:auto}#pkeys kbd{background:var(--ink);color:var(--paper);box-shadow:0 2px 0 #000;align-self:start;justify-self:start}
 /* hud */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
 #stats{position:absolute;left:18px;top:16px;width:230px}
@@ -172,7 +173,7 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
       <kbd>T</kbd><span>Drink a health tonic</span>
       <kbd>H</kbd><span>Whistle for your horse</span>
       <kbd>Tab</kbd><span>Map</span>
-      <kbd>Esc</kbd><span>Pause</span>
+      <kbd>Esc</kbd><span>Pause · see these controls</span>
     </div>
     <p class="note">Every town's sheriff has a bounty board. Wound your target, lasso him with F, and carry him to any sheriff for the full reward — dead pays half. Every posse member gets paid.</p>
   </details>
@@ -200,7 +201,8 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 <div id="pause" class="ov hide"><div class="card">
   <h2>Holster up</h2>
   <p id="pinfo">Game paused.</p>
-  <div class="bfoot"><button id="resume">Ride on</button><button id="music" class="ghost" style="color:var(--ink);border-color:var(--ink)">Music: on</button><button id="quit" class="ghost" style="color:var(--ink);border-color:var(--ink)">Leave to menu</button><button id="home" class="ghost" style="color:var(--ink);border-color:var(--ink)">All games</button></div>
+  <div class="bfoot"><button id="resume">Ride on</button><button id="music" class="ghost" style="color:var(--ink);border-color:var(--ink)">Music: on</button><button id="quit" class="ghost" style="color:var(--ink);border-color:var(--ink)">Leave to menu</button><button id="home" class="ghost" style="color:var(--ink);border-color:var(--ink)">All games</button><button id="ctrls" class="ghost" style="color:var(--ink);border-color:var(--ink)" aria-expanded="false" aria-controls="pkeys">Controls</button></div>
+  <div id="pkeys" class="keys hide"></div>
 </div></div>
 
 <div id="board" class="ov hide"><div class="wrap">

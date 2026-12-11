@@ -4,7 +4,7 @@
 // Third-person orbit camera (pulls back on horseback, over the shoulder when aiming, side-on in duels),
 // screen shake, and the day/night cycle that drives the sun, sky, fog, stars and town lights.
 // ============================================================
-let camDist = 6, camFov = 65, menuA = 0, duelCam = 0;
+let camDist = 6, camFov = 65, menuA = 0, duelCam = 0, camSh = 0.55;
 // first person: F toggles; falls back to third person while downed
 const fpOn = () => save.fp && !P.downed && (state === 'play' || state === 'pause');
 function toggleFirstPerson() { save.fp = !save.fp; persist(); toast(save.fp ? 'First-person view' : 'Third-person view', 'Press F to switch'); }
@@ -36,7 +36,7 @@ function updCamera(dt) {
   const wantF = rifle ? 30 : aim ? 50 : (P.mounted && Math.abs(HZ.spd) > 15 ? 74 : 66); camFov = lerp(camFov, wantF, ease(8, dt));
   if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
   const dx = Math.sin(P.cy) * Math.cos(P.cp), dy = Math.sin(P.cp), dz = Math.cos(P.cy) * Math.cos(P.cp);
-  const rx = -Math.cos(P.cy), rz = Math.sin(P.cy), sh = aim ? 0.75 : 0.55;
+  camSh = lerp(camSh, aim ? 0.75 : P.mounted ? 0 : 0.55, ease(6, dt)); const rx = -Math.cos(P.cy), rz = Math.sin(P.cy), sh = camSh;   // centred behind you on horseback
   const px = P.x + rx * sh, py = P.y + (P.mounted ? 2.8 : 1.75), pz = P.z + rz * sh;
   let cx = px - dx * camDist, cy_ = py - dy * camDist, cz = pz - dz * camDist;
   const gh = hAt(cx, cz) + 0.6; if (cy_ < gh) cy_ = gh;

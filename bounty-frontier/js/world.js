@@ -137,6 +137,7 @@ function addCol(c) {
 function collide(p, rad) {
   const cell = CG.get(Math.floor(p.x / CGS) + ',' + Math.floor(p.z / CGS)); let hit = false;
   if (cell) for (const c of cell) {
+    if (c.nw) continue;
     if (c.t === 'c') { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + rad; if (d < m && d > 1e-4) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; hit = true; } }
     else {
       const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
@@ -154,7 +155,7 @@ const blocked = (x, z, r) => { const p = { x, z }; collide(p, r); return Math.hy
 function blockedRay(x, y, z) {
   const c = CG.get(Math.floor(x / CGS) + ',' + Math.floor(z / CGS)); if (!c) return false;
   for (const k of c) {
-    if (k.t === 'c') { if ((k.cov || k.r > 2.2) && y < (k.hy == null ? 1e9 : k.hy) && Math.hypot(x - k.x, z - k.z) < k.r) return true; }
+    if (k.t === 'c') { if (y < (k.hy == null ? 1e9 : k.hy) && Math.hypot(x - k.x, z - k.z) < k.r) return true; }
     else if (x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1 && y < (k.hy == null ? 1e9 : k.hy)) return true;
   }
   return false;
@@ -356,16 +357,16 @@ function buildNature() {
   }
   const mm = new T.Mesh(mergeGeos(MESA_PARTS), VCOL); mm.castShadow = mm.receiveShadow = true; mm.frustumCulled = false; scene.add(mm);
   makeScatterGeos();
-  for (let i = 0, n = 0; i < 9000 && n < 1150; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 100)) continue; if (fAt(FR, x, z) < 14) continue; const h = rr(2.4, 5.6), s = rr(0.85, 1.15); SCAT[scatCell(x, z)][rnd() < 0.55 ? 'c0' : 'c1'].push({ x, y: hAt(x, z) - 0.2, z, ry: rr(0, 6.28), sx: s, sy: h, sz: s }); addCol({ t: 'c', x, z, r: 0.45 }); n++; }
+  for (let i = 0, n = 0; i < 9000 && n < 1150; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 100)) continue; if (fAt(FR, x, z) < 14) continue; const h = rr(2.4, 5.6), s = rr(0.85, 1.15); SCAT[scatCell(x, z)][rnd() < 0.55 ? 'c0' : 'c1'].push({ x, y: hAt(x, z) - 0.2, z, ry: rr(0, 6.28), sx: s, sy: h, sz: s }); addCol({ t: 'c', x, z, r: 0.45, hy: hAt(x, z) + h }); n++; }
   for (let i = 0, n = 0; i < 12000 && n < 1650; i++) {
     const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z)) continue; const s = rnd() < 0.15 ? rr(2, 4.6) : rr(0.4, 1.6), y = hAt(x, z) - s * 0.25;
     SCAT[scatCell(x, z)].rock.push({ x, y, z, rx: rr(0, 3), ry: rr(0, 6), rz: rr(0, 3), sx: s * rr(0.8, 1.4), sy: s * rr(0.6, 1), sz: s * rr(0.8, 1.4), c: rpick(['#a5684a', '#8f5a40', '#b98563', '#7d5845']) });
-    if (s > 1.3) addCol({ t: 'c', x, z, r: s * 0.9, cov: true, hy: y + s * 0.85 }); n++;
+    if (s > 1.3) addCol({ t: 'c', x, z, r: s * 0.9, cov: true, hy: y + s * 0.85 }); else if (s > 0.6) addCol({ t: 'c', x, z, r: s * 0.75, hy: y + s * 0.8, nw: true }); n++;
   }
   for (let li = 0; li < RIVERS.length; li++) { const L = RIVERS[li]; for (let k = 0; k < 520; k++) { const p = L[rnd() * L.length | 0]; if (p.y < 0.3) continue; const x = p.x + rr(-12, 12), z = p.z + rr(-12, 12); if (!okScatter(x, z)) continue; const s = rr(0.25, 0.7); SCAT[scatCell(x, z)].rock.push({ x, y: hAt(x, z) - s * 0.2, z, rx: rr(0, 3), ry: rr(0, 6), rz: 0, sx: s * 1.3, sy: s * 0.6, sz: s, c: rpick(['#c9b9a0', '#b0a08a', '#d8c8ae']) }); } }
   for (let i = 0, n = 0; i < 14000 && n < 2700; i++) { const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z, 60)) continue; const s = rr(0.35, 0.95); SCAT[scatCell(x, z)].scrub.push({ x, y: hAt(x, z) + s * 0.2, z, ry: rr(0, 6), sx: s * 1.3, sy: s * 0.8, sz: s * 1.3, c: rpick(['#8a8a4a', '#7a7a42', '#9a8e55', '#6f6f3c']) }); n++; }
   // dead trees gather along the dry riverbeds and in low ground
-  for (let i = 0, n = 0; i < 9000 && n < 360; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 110)) continue; const nearRiver = fAt(FR, x, z) < 60; if (!nearRiver && rnd() < 0.75) continue; const s = rr(0.8, 1.4); SCAT[scatCell(x, z)].tree.push({ x, y: hAt(x, z) - 0.1, z, ry: rr(0, 6.28), rx: rr(-0.08, 0.08), sx: s, sy: s * rr(0.9, 1.2), sz: s }); addCol({ t: 'c', x, z, r: 0.35 }); n++; }
+  for (let i = 0, n = 0; i < 9000 && n < 360; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 110)) continue; const nearRiver = fAt(FR, x, z) < 60; if (!nearRiver && rnd() < 0.75) continue; const s = rr(0.8, 1.4); SCAT[scatCell(x, z)].tree.push({ x, y: hAt(x, z) - 0.1, z, ry: rr(0, 6.28), rx: rr(-0.08, 0.08), sx: s, sy: s * rr(0.9, 1.2), sz: s }); addCol({ t: 'c', x, z, r: 0.35, hy: hAt(x, z) + 3.2 * s }); n++; }
   for (let i = 0; i < 18; i++) { const m = new T.Mesh(new T.IcosahedronGeometry(0.6, 1), new T.MeshLambertMaterial({ color: '#a8874f', wireframe: true })); scene.add(m); WEEDS.push({ m, x: rr(-500, 500), z: rr(-500, 500), v: rr(3, 6) }); }
 }
 const TREE_M = mat('#ffffff');

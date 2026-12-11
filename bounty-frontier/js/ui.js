@@ -127,7 +127,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT') drinkTonic();
   if (e.code === 'KeyF') toggleFirstPerson();
   const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0 && !duel && !DE.on) switchGun(GUNS[n]);
-  if (e.code === 'Escape' && (fallbackLook || uiOpen())) { if (uiOpen()) closeOverlays(); else pause(); }
+  if (e.code === 'Escape' && !document.pointerLockElement) { if (uiOpen()) closeOverlays(); else pause(); }
 });
 addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'KeyZ' && !K.Mouse2 && !duel && !DE.on) P.aim = false; });
 addEventListener('blur', () => { for (const k in K) K[k] = false; });
@@ -156,6 +156,9 @@ function pause() { state = 'pause'; P.aim = false; for (const k in K) K[k] = fal
 $('#resume').onclick = () => { $('#pause').classList.add('hide'); state = 'play'; audio(); relook(); };
 $('#quit').onclick = () => { saveNow(); location.hash = ''; location.reload(); };
 $('#home').onclick = () => { saveNow(); location.href = '../'; };
+// Esc → Controls: the same key list as the title screen
+$('#pkeys').innerHTML = $('#menu .keys').innerHTML;
+$('#ctrls').onclick = () => { const k = $('#pkeys'), open = k.classList.toggle('hide') === false; $('#ctrls').setAttribute('aria-expanded', String(open)); $('#ctrls').textContent = open ? 'Hide controls' : 'Controls'; };
 // the game picker only exists on the website, not on the claude.ai copy
 if (!/\/bounty-frontier\//.test(location.pathname)) { $('#home').remove(); $('#homelink').parentNode.remove(); }
 $('#music').onclick = () => { setMusic(!save.music); $('#music').textContent = 'Music: ' + (save.music ? 'on' : 'off'); };
@@ -190,7 +193,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: co-op connects on far more networks, F for first person, and keys that match their letters (L lasso, X Dead Eye, Z zoom, Tab map)`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: shots land where you aim, bullets stop at cacti, rocks, trees and the train, riders sit in the saddle, and Esc → Controls shows every key`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 

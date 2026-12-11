@@ -60,8 +60,14 @@ function updEnemies(dt) {
     if (e.stagF && !v.m.userData.st) v.m.userData.st = 0.3; if (!isHost()) e.stagF = false; else if (e.stag > 0 && !v.m.userData.st) v.m.userData.st = e.stag;
     const aim = e.st === 1 || e.st === 2 || e.fireT > 0;
     animMan(v.m, dt, { spd: v.hs ? 0 : e.sp, mounted: !!v.hs, aim, pitch: 0, kick: e.fireT > 0 ? 0.3 : 0, crouch: e.crouch });
-    if (v.hs) { v.hs.rotation.order = 'YXZ'; const ph = animHorse(v.hs, dt, e.sp); if (e.sp > 8 && Math.random() < dt * 8) dust(e.rx, e.ry + 0.2, e.rz, 1); if (e.sp > 6 && Math.floor(ph / Math.PI) !== Math.floor((ph - dt * 9) / Math.PI)) sfx.hoof(volAt(e.rx, e.ry, e.rz) * 0.6); }
+    if (v.hs) { v.hs.rotation.order = 'YXZ'; const ph = animHorse(v.hs, dt, e.sp); v.m.position.set(0, 0.95 + v.hs.userData.body.position.y, -0.05); if (e.sp > 8 && Math.random() < dt * 8) dust(e.rx, e.ry + 0.2, e.rz, 1); if (e.sp > 6 && Math.floor(ph / Math.PI) !== Math.floor((ph - dt * 9) / Math.PI)) sfx.hoof(volAt(e.rx, e.ry, e.rz) * 0.6); }
   }
+}
+// sit a rider in the saddle: follows the horse's slope tilt and gallop bounce, so he never floats or slides off
+const _seat = new T.Vector3();
+function seatRider(m, h, yaw) {
+  h.updateMatrixWorld(true); _seat.set(0, 0.95 + h.userData.body.position.y, -0.05).applyMatrix4(h.matrixWorld);
+  const c = Math.cos(wrapA(yaw - h.rotation.y)); m.rotation.order = 'YXZ'; m.position.copy(_seat); m.rotation.set(h.rotation.x * c, yaw, h.rotation.z * c);
 }
 // ---------------- other posse members ----------------
 function updRemote(dt) {
@@ -80,9 +86,10 @@ function updRemote(dt) {
     v.x = lerp(v.x, +s.p[0], k); v.y = lerp(v.y, +s.p[1], k); v.z = lerp(v.z, +s.p[2], k); v.yaw = angLerp(v.yaw, +s.p[3], k);
     if (Math.hypot(+hz[0] - v.hx, +hz[2] - v.hz) > 25) { v.hx = +hz[0]; v.hz = +hz[2]; }
     v.hx = lerp(v.hx, +hz[0], k); v.hy = lerp(v.hy, +hz[1], k); v.hz = lerp(v.hz, +hz[2], k); v.hyaw = angLerp(v.hyaw, +hz[3], k);
-    v.g.position.set(v.x, v.y + (a[0] ? 0.95 : 0) + (a[3] ? 0.25 : 0), v.z); v.g.rotation.y = v.yaw; v.m.rotation.x = a[3] ? -Math.PI / 2 : 0;
     v.horse.position.set(v.hx, v.hy, v.hz); v.horse.rotation.y = v.hyaw; const [hp, hr] = slopeOf(v.hx, v.hz, v.hyaw); v.horse.rotation.x = hp; v.horse.rotation.z = hr;
     const ph = animHorse(v.horse, dt, +hz[4] || 0);
+    if (a[0] && !a[3]) { seatRider(v.g, v.horse, v.yaw); v.m.rotation.x = 0; }
+    else { v.g.rotation.order = 'YXZ'; v.g.position.set(v.x, v.y + (a[3] ? 0.25 : 0), v.z); v.g.rotation.set(0, v.yaw, 0); v.m.rotation.x = a[3] ? -Math.PI / 2 : 0; }
     if (Math.abs(+hz[4]) > 6 && Math.floor(ph / Math.PI) !== Math.floor((ph - dt * 9) / Math.PI)) sfx.hoof(volAt(v.hx, v.hy, v.hz) * 0.6);
     let carrying = false; for (const e of world.en.values()) if (e.carrier === id) carrying = true;
     animMan(v.m, dt, { spd: a[0] ? 0 : +a[2] || 0, mounted: !!a[0], aim: !!a[1], pitch: +a[4] || 0, carry: carrying && !a[0] });
@@ -107,11 +114,12 @@ let hoofPh = 0;
 function updLocalVis(dt) {
   if (!man) return;
   man.visible = horse.visible = state !== 'menu' && state !== 'loading'; if (fpOn() && !(duel && duel.ph === 0)) man.visible = false;
-  man.position.set(P.x, P.y + (P.mounted ? 0.95 : 0) + (P.downed ? 0.25 : 0), P.z); man.rotation.y = P.yaw; man.rotation.x = P.downed ? -Math.PI / 2 : 0;
   const carrying = !!myCarry();
   animMan(man, dt, { spd: P.mounted ? 0 : P.spd, mounted: P.mounted, aim: !carrying && (P.aim || TIME - P.lastFire < 0.6 || !!(duel && duel.ph === 1) || DE.on), pitch: P.cp, kick: P.kick, kickL: P.dualSide ? 0 : P.kick, carry: carrying && !P.mounted });
   horse.position.set(HZ.x, HZ.y, HZ.z); horse.rotation.set(HZ.pitch, HZ.yaw, HZ.roll);
   const ph = animHorse(horse, dt, HZ.spd);
+  if (P.mounted) seatRider(man, horse, P.yaw);
+  else { man.rotation.order = 'YXZ'; man.position.set(P.x, P.y + (P.downed ? 0.25 : 0), P.z); man.rotation.set(P.downed ? -Math.PI / 2 : 0, P.yaw, 0); }
   if (Math.abs(HZ.spd) > 3 && Math.floor(ph / Math.PI) !== Math.floor(hoofPh / Math.PI)) sfx.hoof(volAt(HZ.x, HZ.y, HZ.z) * 0.8);
   hoofPh = ph;
   for (const f of FIRES) { const s = 0.8 + Math.sin(TIME * 13 + f.x) * 0.2 + Math.random() * 0.1; f.f.scale.set(1, s, 1); f.f2.scale.set(1, s * 1.1, 1); if (Math.random() < dt * 3 && Math.hypot(f.x - camera.position.x, f.z - camera.position.z) < 200) puff(f.x, f.y + 1.4, f.z, { vx: R(-0.2, 0.2), vy: R(1, 1.6), life: 2, max: 2, size: 0.5, grow: 1, r: 0.4, g: 0.38, b: 0.36, a: 0.3 }); }

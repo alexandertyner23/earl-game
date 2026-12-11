@@ -5,9 +5,9 @@
 // the lasso, carrying a captured outlaw, health tonics, getting downed and revived.
 // ============================================================
 const WEAP = {
-  revolver: { name: 'Cattleman Revolver', mag: 6, rof: 0.3, rl: 1.5, dmg: [30, 40], head: 110, sp: [0.003, 0.016], range: 170, am: null, price: 0, sound: 'revolver' },
-  dual: { name: 'Double Revolvers', mag: 12, rof: 0.17, rl: 2.6, dmg: [28, 36], head: 100, sp: [0.006, 0.02], range: 150, am: 'p', price: 300, sound: 'revolver' },
-  rifle: { name: 'Lever Rifle', mag: 8, rof: 0.55, rl: 2.4, dmg: [58, 72], head: 150, sp: [0.0007, 0.02], range: 340, am: 'r', price: 250, sound: 'rifle', zoom: 30 },
+  revolver: { name: 'Cattleman Revolver', mag: 6, rof: 0.3, rl: 1.5, dmg: [30, 40], head: 110, sp: [0.0015, 0.006], range: 170, am: null, price: 0, sound: 'revolver' },
+  dual: { name: 'Double Revolvers', mag: 12, rof: 0.17, rl: 2.6, dmg: [28, 36], head: 100, sp: [0.004, 0.01], range: 150, am: 'p', price: 300, sound: 'revolver' },
+  rifle: { name: 'Lever Rifle', mag: 8, rof: 0.55, rl: 2.4, dmg: [58, 72], head: 150, sp: [0.0005, 0.008], range: 340, am: 'r', price: 250, sound: 'rifle', zoom: 30 },
   shotgun: { name: 'Coach Shotgun', mag: 2, rof: 0.45, rl: 1.9, dmg: [15, 21], head: 24, sp: [0.04, 0.055], range: 45, am: 's', pellets: 8, price: 200, sound: 'shotgun' },
 };
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -117,30 +117,47 @@ function switchGun(g) {
   save.cur = g; P.reload = 0; persist(); setGun(man, g); sfx.click(); toast(WEAP[g].name, g === 'revolver' ? 'Never runs out of bullets' : '');
 }
 // hit tests: people are a few spheres (head, chest, legs); riders sit higher; crouching lowers them
+// hit zones: head, chest, belly, legs (a bit generous, so a shot on the outline counts); a rider's horse counts as a body hit
+const MAN_PARTS = [[1.78, 0.31, true], [1.4, 0.45, false], [1.0, 0.42, false], [0.5, 0.38, false]];
+const DOWN_PARTS = [[0.3, 0.6, false]];
 function enemyHit(o, d, max, pad = 0) {
   let best = null;
+  const test = (e, cx, cy_, cz, r, head, hy) => {
+    const t = cx * d.x + cy_ * d.y + cz * d.z; if (t < 0 || t > max + r) return;
+    const dd = cx * cx + cy_ * cy_ + cz * cz - t * t; if (dd < r * r) { const th = t - Math.sqrt(Math.max(0, r * r - dd)); if (th <= max && (!best || th < best.t)) best = { e, t: th, head, hy }; }
+  };
   for (const e of world.en.values()) {
     if (e.st === 3 || e.carrier) continue;
     const ex = e.rx ?? e.x, ey = e.ry ?? e.y, ez = e.rz ?? e.z, up = MOUNTED(e.k) ? 0.95 : 0, cr = e.crouch ? -0.45 : 0;
-    const parts = (e.st === 5 || e.st === 6) ? [[0.3, 0.55, false]] : [[1.8 + cr, 0.27, true], [1.3 + cr, 0.42, false], [0.6, 0.36, false]];
-    for (const [hy, r0, head] of parts) {
-      if (up && hy < 1) continue; const r = r0 + pad;
-      const cx = ex - o.x, cy_ = ey + hy + up - o.y, cz = ez - o.z, t = cx * d.x + cy_ * d.y + cz * d.z; if (t < 0 || t > max) continue;
-      const dd = cx * cx + cy_ * cy_ + cz * cz - t * t; if (dd < r * r) { const th = t - Math.sqrt(Math.max(0, r * r - dd)); if (!best || th < best.t) best = { e, t: th, head, hy: hy + up }; }
-    }
+    if (Math.abs((ex - o.x) * d.z - (ez - o.z) * d.x) > 4) continue;   // nowhere near the line of fire
+    if (e.st === 5 || e.st === 6) { for (const [hy, r0, head] of DOWN_PARTS) test(e, ex - o.x, ey + hy - o.y, ez - o.z, r0 + pad, head, hy); continue; }
+    for (const [hy, r0, head] of MAN_PARTS) { if (up && hy < 0.9) continue; const y = hy + up + (head || hy > 1.2 ? cr : 0); test(e, ex - o.x, ey + y - o.y, ez - o.z, r0 + pad, head, y); }
+    if (up) { const yw = e.ryaw ?? e.yaw, fx = Math.sin(yw), fz = Math.cos(yw); for (const k of [-0.7, 0, 0.7, 1.4]) test(e, ex + fx * k - o.x, ey + (k > 1 ? 2.2 : 1.5) - o.y, ez + fz * k - o.z, 0.55 + pad, false, 1.6); }
   }
   return best;
 }
 function folkHit(o, d, max) {
   let best = null;
   const list = FOLK.filter(f => !f.dead && f.m.visible); if (chal && chal.st !== 'dead') list.push(chal);
-  for (const f of list) for (const [hy, r] of [[1.8, 0.27], [1.3, 0.42], [0.6, 0.36]]) {
+  for (const f of list) for (const [hy, r] of [[1.78, 0.31], [1.4, 0.45], [1.0, 0.42], [0.5, 0.38]]) {
     const cx = f.x - o.x, cy_ = f.y + hy - o.y, cz = f.z - o.z, t = cx * d.x + cy_ * d.y + cz * d.z; if (t < 0 || t > max) continue;
     const dd = cx * cx + cy_ * cy_ + cz * cz - t * t; if (dd < r * r) { const th = t - Math.sqrt(r * r - dd); if (!best || th < best.t) best = { f, t: th, head: hy > 1.7 }; }
   }
   return best;
 }
-function terrainHit(o, d, max) { for (let t = 0.5; t < max; t += 1.0) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < hAt(x, z) || blockedRay(x, y, z)) return t; } return max; }
+function trainBlocks(x, y, z) {
+  for (let i = 0; i < CT.length; i++) {
+    const c = CT[i], dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > 49) continue;
+    const [lx, lz] = toLocal(c, x, z), top = CARS[i].n === 'loco' ? 4.9 : CARS[i].n === 'cab' ? 4.7 : CARS[i].n === 'tender' ? 2.9 : 2.35;
+    if (Math.abs(lx) < 1.3 && Math.abs(lz) < CARS[i].len / 2 && y > c.y + 0.4 && y < c.y + top) return true;
+  }
+  return false;
+}
+function terrainHit(o, d, max) {
+  const near = Math.hypot(o.x - CT[2].x, o.z - CT[2].z) < max + 50;
+  for (let t = 0.4; t < max; t += 0.45) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < hAt(x, z) || blockedRay(x, y, z) || (near && trainBlocks(x, y, z))) return t; }
+  return max;
+}
 function knockHat(e, dx, dz) { const v = EV.get(e.id); if (!v || !v.m.userData.hat.visible) return; const u = v.m.userData; u.hat.visible = false; const p = u.hat.getWorldPosition(new T.Vector3()), l = Math.hypot(dx, dz) || 1; flyHat(p.x, p.y, p.z, dx / l, dz / l, u.hatCol); }
 function crimeFor(e) { if (P.wanted) return; if (e.k === 4) addWanted(1, 'Shot at a lawman'); else if (e.k === 5 && world.pay === 1) addWanted(1, 'Attacked a railroad guard'); }
 function killFolk(f, dx, dz) { f.dead = TIME + 150; f.m.rotation.x = -Math.PI / 2; f.m.position.y = f.y + 0.25; const l = Math.hypot(dx, dz) || 1; if (f.m.userData.hat.visible && Math.random() < 0.6) { f.m.userData.hat.visible = false; flyHat(f.x, f.y + 2, f.z, dx / l, dz / l, f.m.userData.hatCol); } folkPanic(f.x, f.z); }
@@ -179,7 +196,7 @@ function fire() {
   const o = camera.position.clone().addScaledVector(d0, camDist * 0.9), m = muzzleOf(man, left);
   let main = null;
   for (let i = 0; i < (w.pellets || 1); i++) {
-    const d = d0.clone(), sp = (P.aim ? w.sp[0] : w.sp[1]) + (P.spd > 6 ? 0.012 : 0); d.x += R(-sp, sp); d.y += R(-sp, sp); d.z += R(-sp, sp); d.normalize();
+    const d = d0.clone(), sp = (P.aim ? w.sp[0] : w.sp[1]) + (P.spd > 6 && !w.pellets ? 0.004 : 0); d.x += R(-sp, sp); d.y += R(-sp, sp); d.z += R(-sp, sp); d.normalize();
     const res = shootRay(o, d, w); tracer(m, res.end); if (!main) main = res;
   }
   flash(m.x, m.y, m.z, !!w.pellets); flashLight.position.copy(m); flashLight.intensity = 3; sfx.shot(1, w.sound); folkPanic(P.x, P.z);
