@@ -5,6 +5,9 @@
 // screen shake, and the day/night cycle that drives the sun, sky, fog, stars and town lights.
 // ============================================================
 let camDist = 6, camFov = 65, menuA = 0, duelCam = 0;
+// first person: F toggles; falls back to third person while downed
+const fpOn = () => save.fp && !P.downed && (state === 'play' || state === 'pause');
+function toggleFirstPerson() { save.fp = !save.fp; persist(); toast(save.fp ? 'First-person view' : 'Third-person view', 'Press F to switch'); }
 const beacon = new T.Mesh(new T.CylinderGeometry(1.4, 1.4, 420, 8, 1, true), new T.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.32, depthWrite: false, fog: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
 scene.add(beacon);
 function updCamera(dt) {
@@ -21,6 +24,14 @@ function updCamera(dt) {
     return;
   }
   const aim = P.aim && !P.downed, rifle = aim && save.cur === 'rifle';
+  if (fpOn()) {
+    camDist = 0; const wf = rifle ? 30 : aim ? 52 : 72; camFov = lerp(camFov, wf, ease(8, dt)); if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
+    const bob = P.mounted ? Math.sin(TIME * 9) * Math.min(1, Math.abs(HZ.spd) / 20) * 0.06 : Math.sin(TIME * 10) * Math.min(1, P.spd / 8) * 0.04;
+    const ey = P.y + (P.mounted ? 2.6 : 1.68) + bob, fx = Math.sin(P.cy) * 0.18, fz = Math.cos(P.cy) * 0.18;
+    const s = shake * shake * 0.12; camera.position.set(P.x + fx + R(-s, s), ey + R(-s, s), P.z + fz + R(-s, s));
+    const dx = Math.sin(P.cy) * Math.cos(P.cp), dy = Math.sin(P.cp), dz = Math.cos(P.cy) * Math.cos(P.cp);
+    camera.lookAt(camera.position.x + dx * 40, camera.position.y + dy * 40, camera.position.z + dz * 40); return;
+  }
   const wantD = P.downed ? 7 : aim ? 2.6 : P.mounted ? 7.8 : 5.2; camDist = lerp(camDist, wantD, ease(10, dt));
   const wantF = rifle ? 30 : aim ? 50 : (P.mounted && Math.abs(HZ.spd) > 15 ? 74 : 66); camFov = lerp(camFov, wantF, ease(8, dt));
   if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }

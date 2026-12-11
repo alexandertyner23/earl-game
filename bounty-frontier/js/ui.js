@@ -116,19 +116,20 @@ addEventListener('keydown', e => {
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat || state !== 'play') return;
   if (e.code === 'KeyE') { if (uiOpen()) { closeOverlays(); return; } if (promptAct && !nearestDowned()) promptAct(); }
-  if (uiOpen() && e.code !== 'KeyN' && e.code !== 'Escape') return;
+  if (uiOpen() && e.code !== 'Tab' && e.code !== 'Escape') return;
   if (e.code === 'KeyR' && !P.downed) startReload();
   if (e.code === 'KeyH') whistle();
   if (e.code === 'KeyM') setLook(!look);
-  if (e.code === 'KeyN') toggleMap();
-  if (e.code === 'KeyC' && !duelLocked()) P.aim = true;
-  if (e.code === 'KeyF') lassoAction();
-  if (e.code === 'KeyQ') deStart();
+  if (e.code === 'Tab') toggleMap();
+  if (e.code === 'KeyZ' && !duelLocked()) P.aim = true;
+  if (e.code === 'KeyL') lassoAction();
+  if (e.code === 'KeyX') deStart();
   if (e.code === 'KeyT') drinkTonic();
+  if (e.code === 'KeyF') toggleFirstPerson();
   const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0 && !duel && !DE.on) switchGun(GUNS[n]);
   if (e.code === 'Escape' && (fallbackLook || uiOpen())) { if (uiOpen()) closeOverlays(); else pause(); }
 });
-addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'KeyC' && !K.Mouse2 && !duel && !DE.on) P.aim = false; });
+addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'KeyZ' && !K.Mouse2 && !duel && !DE.on) P.aim = false; });
 addEventListener('blur', () => { for (const k in K) K[k] = false; });
 canvas.addEventListener('mousedown', e => {
   audio();
@@ -137,7 +138,7 @@ canvas.addEventListener('mousedown', e => {
   if (e.button === 0) fire();
   if (e.button === 2) { if (DE.on) deFire(); else if (!duelLocked()) { K.Mouse2 = true; P.aim = true; } }
 });
-addEventListener('mouseup', e => { if (e.button === 2) { K.Mouse2 = false; if (!duel && !K.KeyC && !DE.on) P.aim = false; } });
+addEventListener('mouseup', e => { if (e.button === 2) { K.Mouse2 = false; if (!duel && !K.KeyZ && !DE.on) P.aim = false; } });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => {
   if (state !== 'play' || uiOpen() || !look || duelLocked()) return; if (!(document.pointerLockElement === canvas || fallbackLook)) return;
@@ -172,10 +173,10 @@ function setupMenu() {
       if (code.length !== 4) { $('#mstat').textContent = 'A posse code is four letters.'; return; }
       $('#mstat').textContent = 'Riding out to meet the posse…'; ['#solo', '#host', '#join'].forEach(s => $(s).disabled = true);
       const res = await startNet(code, mode === 'host');
-      if (res !== 'ok') { ['#solo', '#host', '#join'].forEach(s => $(s).disabled = false); $('#mstat').textContent = res === 'nohost' ? `No posse found with code ${code}. Check the code, and that your friend is still in the game.` : 'That code is taken — press Start a posse again.'; return; }
+      if (res !== 'ok') { ['#solo', '#host', '#join'].forEach(s => $(s).disabled = false); $('#mstat').textContent = res === 'nohost' ? `No posse found with code ${code}. Check the code, and that your friend is still in the game on version ${GAME_VERSION}.` : res === 'blocked' ? 'Couldn\'t reach the posse servers — this network may be blocking them. Try another Wi-Fi or a phone hotspot.' : 'That code is taken — press Start a posse again.'; return; }
       Net.wasHost = false; Net.hostId = '?';
       $('#code').textContent = `Posse ${code}` + (Net.kind === 'local' ? ' · this browser only' : '');
-      toast(`Posse ${code}`, Net.kind === 'local' ? 'Live posse link unavailable here — other tabs of this browser can still join' : 'Tell your friends this code');
+      toast(`Posse ${code}`, Net.kind === 'local' ? 'Couldn\'t reach the posse servers from this network — only other tabs of this browser can join' : Net.kind === 'relay' ? 'Connected through the backup relay' : 'Tell your friends this code');
     }
     if (isHost() || Net.mode === 'solo') { if (!world.boards.some(r => r.some(Boolean))) fillBoards(); }
     // ride back in where you left off, or start in Dry Gulch
@@ -189,7 +190,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: an All games button on the title screen and pause menu takes you back to the game picker`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: co-op connects on far more networks, F for first person, and keys that match their letters (L lasso, X Dead Eye, Z zoom, Tab map)`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
@@ -240,7 +241,7 @@ function updHud(dt) {
   if (a) {
     const e = targetEnt(), d = tp ? Math.round(dist2(tp, P)) : null; $('#btype').textContent = `Bounty · ${stars(a.diff)}`; $('#bname').textContent = a.nm;
     let s = `$${a.r} alive · $${Math.round(a.r / 2)} dead`;
-    if (c0) s = `Carry him to any sheriff's office · ${c0.st === 6 ? 'alive' : 'dead'}`; else if (e && e.st === 5) s = 'Wounded — F to lasso him'; else if (e && e.st === 6) s = 'Hogtied — F to pick him up'; else if (e && e.st === 3) s = 'Dead — F to pick up the body'; else if (e && e.carrier) s = `${nameOf(e.carrier)} is carrying him in`;
+    if (c0) s = `Carry him to any sheriff's office · ${c0.st === 6 ? 'alive' : 'dead'}`; else if (e && e.st === 5) s = 'Wounded — L to lasso him'; else if (e && e.st === 6) s = 'Hogtied — L to pick him up'; else if (e && e.st === 3) s = 'Dead — L to pick up the body'; else if (e && e.carrier) s = `${nameOf(e.carrier)} is carrying him in`;
     $('#binfo').textContent = s + (d != null ? ` · ${d} m` : '') + (!e ? ` · ${HIDE[a.hid].n}` : '');
   }
   const ps = $('#posse'); ps.textContent = '';
@@ -274,5 +275,5 @@ function drawDeadEye() {
   const counts = {};
   DE.tags.forEach(tg => { const e = world.en.get(tg.e); if (!e) return; counts[tg.e] = (counts[tg.e] || 0) + 1; _pv.set(e.rx ?? e.x, (e.ry ?? e.y) + tg.hy - (e.crouch ? 0.45 : 0) + (counts[tg.e] - 1) * 0.12, e.rz ?? e.z).project(camera); if (_pv.z > 1) return;
     const x = (_pv.x * 0.5 + 0.5) * W, y = (-_pv.y * 0.5 + 0.5) * Hh; dex.strokeStyle = '#d0140a'; dex.lineWidth = 4; dex.beginPath(); dex.moveTo(x - 9, y - 9); dex.lineTo(x + 9, y + 9); dex.moveTo(x + 9, y - 9); dex.lineTo(x - 9, y + 9); dex.stroke(); });
-  dex.fillStyle = '#ffe7a8'; dex.font = '22px Rye, serif'; dex.textAlign = 'center'; dex.fillText(DE.firing ? '' : `DEAD EYE · ${DE.tags.length}/6 marked · click to mark · Q or right click to fire`, W / 2, Hh - 120);
+  dex.fillStyle = '#ffe7a8'; dex.font = '22px Rye, serif'; dex.textAlign = 'center'; dex.fillText(DE.firing ? '' : `DEAD EYE · ${DE.tags.length}/6 marked · click to mark · X or right click to fire`, W / 2, Hh - 120);
 }

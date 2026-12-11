@@ -57,4 +57,4 @@ function duelHitChal() {
   slowT = 1.4; addMoney(pay); save.honor = clamp(save.honor + 5, 0, 100); persist(); sfx.coin();
   endDuel('Fastest gun in ' + TOWNS[c.tw].n, `$${pay} and a little more honor`); emitEv({ t: 'dl', tw: c.tw });
 }
-function endDuel(msg, sub = '') { duel = null; $('#duelui').classList.add('hide'); P.aim = !!(K.Mouse2 || K.KeyC); if (msg) toast(msg, sub); }
+function endDuel(msg, sub = '') { duel = null; $('#duelui').classList.add('hide'); P.aim = !!(K.Mouse2 || K.KeyZ); if (msg) toast(msg, sub); }

@@ -86,10 +86,10 @@ function handleEv(from, ev, mine) {
       feed(`${nameOf(ev.by)} ${ev.tg ? 'killed' : 'dropped'} ${clean2(ev.nm, 30)}`);
       const v = EV.get(+ev.e); if (v) v.tumble = 0.001;
       if (ev.by === Net.me) { if (ev.r) addMoney(+ev.r || 0); P.de = Math.min(100, P.de + (ev.hd ? 22 : 14)); if (+ev.kk === 4) addWanted(1, 'Killed a lawman'); else if (+ev.kk === 5 && P.wanted < 2) addWanted(1, 'Killed a railroad guard'); }
-      if (ev.tg) toast(`${clean2(ev.nm)} is dead`, 'Carry the body to any sheriff for half the reward — press F to pick him up');
+      if (ev.tg) toast(`${clean2(ev.nm)} is dead`, 'Carry the body to any sheriff for half the reward — press L to pick him up');
     } break;
-    case 'wd': if (fromHost) { toast(`${clean2(ev.nm)} is down!`, 'Press F to lasso and hogtie him'); sfx.thud(); } break;
-    case 'td': if (fromHost) { feed(`${nameOf(ev.by)} hogtied ${clean2(ev.nm)}`); if (ev.by === Net.me) toast('Hogtied', 'Press F to pick him up, then carry him to any sheriff\'s office'); } break;
+    case 'wd': if (fromHost) { toast(`${clean2(ev.nm)} is down!`, 'Press L to lasso and hogtie him'); sfx.thud(); } break;
+    case 'td': if (fromHost) { feed(`${nameOf(ev.by)} hogtied ${clean2(ev.nm)}`); if (ev.by === Net.me) toast('Hogtied', 'Press L to pick him up, then carry him to any sheriff\'s office'); } break;
     case 'dn': if (fromHost) {
       const r = +ev.r || 0; addMoney(r); save.claimed++; save.honor = clamp(save.honor + (ev.alive ? 5 : 1), 0, 100); persist();
       banner('Bounty complete', `${clean2(ev.nm)} — ${ev.alive ? 'brought in alive' : 'dead'} · $${r} to every member of the posse`); sfx.fanfare(); sfx.coin();

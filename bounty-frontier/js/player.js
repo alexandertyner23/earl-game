@@ -67,14 +67,14 @@ function updatePlayer(dt) {
     HZ.x += Math.sin(HZ.yaw) * HZ.spd * dt; HZ.z += Math.cos(HZ.yaw) * HZ.spd * dt;
     pushFromTrain(HZ, 1); if (collide(HZ, 1.0)) HZ.spd *= 0.92; HZ.y = hAt(HZ.x, HZ.z);
     P.x = HZ.x; P.z = HZ.z; P.y = HZ.y; P.vy = 0; P.onCar = -1; P.spd = Math.abs(HZ.spd);
-    P.yaw = P.aim || TIME - P.lastFire < 0.6 || DE.on ? P.cy : HZ.yaw;
+    P.yaw = P.aim || TIME - P.lastFire < 0.6 || DE.on || fpOn() ? P.cy : HZ.yaw;
     if (Math.abs(HZ.spd) > 13 && Math.random() < dt * 20) dust(HZ.x - Math.sin(HZ.yaw) * 1.2, HZ.y + 0.2, HZ.z - Math.cos(HZ.yaw) * 1.2, 1);
   } else {
     let mx = fx * iz + rx * ix, mz = fz * iz + rz * ix; const ml = Math.hypot(mx, mz); if (ml > 0) { mx /= ml; mz /= ml; }
     const spd = carrying ? (sprint ? 5 : 3.6) : P.aim ? 3.2 : sprint ? 8.6 : 5;
     P.vx = lerp(P.vx, mx * spd, ease(12, dt)); P.vz = lerp(P.vz, mz * spd, ease(12, dt));
     P.x += P.vx * dt; P.z += P.vz * dt; P.spd = Math.hypot(P.vx, P.vz);
-    if (P.aim || TIME - P.lastFire < 0.8 || duel || DE.on) P.yaw = angLerp(P.yaw, P.cy, ease(20, dt)); else if (ml > 0) P.yaw = angLerp(P.yaw, Math.atan2(mx, mz), ease(10, dt));
+    if (P.aim || TIME - P.lastFire < 0.8 || duel || DE.on || fpOn()) P.yaw = angLerp(P.yaw, P.cy, ease(20, dt)); else if (ml > 0) P.yaw = angLerp(P.yaw, Math.atan2(mx, mz), ease(10, dt));
     P.vy -= 25 * dt; P.y += P.vy * dt;
     collide(P, 0.42); pushFromTrain(P, 0.42);
     const [g, car] = carUnder(P.x, P.z, P.y);
@@ -169,7 +169,7 @@ function fire() {
   if (state !== 'play' || P.downed || uiOpen()) return;
   if (DE.on) { deTag(); return; }
   if (duel) { duelClick(); return; }
-  if (myCarry()) { toast('Your hands are full', 'Press F to put him down'); return; }
+  if (myCarry()) { toast('Your hands are full', 'Press L to put him down'); return; }
   const w = WEAP[save.cur];
   if (P.reload > 0 || P.fireCd > 0) return;
   if (P.clip[save.cur] <= 0) { sfx.click(); startReload(); return; }
@@ -202,7 +202,7 @@ function deTag() {
   DE.tags.push({ e: hit.e.id, head: hit.head, hy: hit.hy }); sfx.tag(); if (DE.tags.length >= 6) deFire();
 }
 function deFire() { if (!DE.on || DE.firing) return; DE.firing = true; DE.ft = 0.08; }
-function deEnd() { DE.on = false; DE.firing = false; DE.tags = []; canvas.style.filter = ''; $('#deov').classList.add('hide'); sfx.deadEye(false); P.aim = !!(K.Mouse2 || K.KeyC); }
+function deEnd() { DE.on = false; DE.firing = false; DE.tags = []; canvas.style.filter = ''; $('#deov').classList.add('hide'); sfx.deadEye(false); P.aim = !!(K.Mouse2 || K.KeyZ); }
 function updDeadEye(rdt) {
   if (!DE.on) return;
   if (!DE.firing) { P.de = Math.max(0, P.de - rdt * 20); DE.beat -= rdt; if (DE.beat <= 0) { DE.beat = 0.9; sfx.heart(); } if (P.de <= 0) deFire(); return; }
@@ -229,11 +229,11 @@ function lassoAction() {
 }
 function fPrompt() {
   if (P.downed || duel) return '';
-  const c = myCarry(); if (c) return 'F — Put him down';
+  const c = myCarry(); if (c) return 'L — Put him down';
   const e = targetEnt(); if (!e || e.carrier) return ''; const d = Math.hypot(e.x - P.x, e.z - P.z);
-  if (e.st === 5 && d < 16) return `F — Lasso & hogtie ${world.act.nm}`;
-  if (e.st === 6 && d < 4) return 'F — Pick him up';
-  if (e.st === 3 && d < 4) return 'F — Pick up the body';
+  if (e.st === 5 && d < 16) return `L — Lasso & hogtie ${world.act.nm}`;
+  if (e.st === 6 && d < 4) return 'L — Pick him up';
+  if (e.st === 3 && d < 4) return 'L — Pick up the body';
   return '';
 }
 

@@ -41,6 +41,7 @@ function updEnemies(dt) {
     if (want !== v.named) { if (v.tag) v.g.remove(v.tag); v.tag = want ? tagSprite(want, e.k === 4 ? '#9ac0ff' : want === 'Gang boss' ? '#ffc09a' : '#ff8a6a') : null; if (v.tag) { v.tag.position.y = (v.hs ? 0.95 : 0) + 2.75; v.g.add(v.tag); } v.named = want; }
     // carried over a shoulder or across a saddle
     if (e.carrier) {
+      if (e.carrier === Net.me && fpOn()) { v.g.visible = false; continue; }
       const c = carrierPose(e.carrier);
       if (c) { if (c.mounted) { v.g.position.set(c.hx - Math.sin(c.hyaw) * 0.9, c.hy + 2.05, c.hz - Math.cos(c.hyaw) * 0.9); v.g.rotation.set(0, c.hyaw + Math.PI / 2, 0); } else { v.g.position.set(c.x + Math.sin(c.yaw) * 0.1, c.y + 1.55, c.z + Math.cos(c.yaw) * 0.1); v.g.rotation.set(0, c.yaw + Math.PI / 2, 0); } v.m.position.set(0.9, 0, 0); v.m.rotation.set(0, 0, Math.PI / 2); if (v.hs) v.hs.visible = false; if (v.tag) v.tag.visible = false; animMan(v.m, dt, { spd: 0 }); continue; }
     }
@@ -105,7 +106,7 @@ function updLoot() {
 let hoofPh = 0;
 function updLocalVis(dt) {
   if (!man) return;
-  man.visible = horse.visible = state !== 'menu' && state !== 'loading';
+  man.visible = horse.visible = state !== 'menu' && state !== 'loading'; if (fpOn() && !(duel && duel.ph === 0)) man.visible = false;
   man.position.set(P.x, P.y + (P.mounted ? 0.95 : 0) + (P.downed ? 0.25 : 0), P.z); man.rotation.y = P.yaw; man.rotation.x = P.downed ? -Math.PI / 2 : 0;
   const carrying = !!myCarry();
   animMan(man, dt, { spd: P.mounted ? 0 : P.spd, mounted: P.mounted, aim: !carrying && (P.aim || TIME - P.lastFire < 0.6 || !!(duel && duel.ph === 1) || DE.on), pitch: P.cp, kick: P.kick, kickL: P.dualSide ? 0 : P.kick, carry: carrying && !P.mounted });

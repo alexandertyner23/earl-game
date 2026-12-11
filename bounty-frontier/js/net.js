@@ -5,39 +5,84 @@
 // and shares them with everyone. Transports: claude.ai live rooms when available, otherwise free PeerJS,
 // otherwise BroadcastChannel (other tabs of the same browser only).
 // ============================================================
-function loadPeer() { return new Promise((res, rej) => { if (window.Peer) return res(); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s); }); }
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s); }); }
+const withTimeout = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw new Error('slow'); })]);
+function loadPeer() { return window.Peer ? Promise.resolve() : loadScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'); }
+function loadMqtt() { return window.mqtt ? Promise.resolve() : loadScript('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js'); }
 const peerId = code => 'bountyfrontier-' + code.toLowerCase();
-async function startPeer(code, hosting) {
-  try { await Promise.race([loadPeer(), sleep(10000).then(() => { throw new Error('slow'); })]); } catch (e) { return 'err'; }
+// extra relay servers so players on strict home/school networks can still reach each other
+const ICE = { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+] };
+
+// ---- route 1: a direct browser-to-browser link (PeerJS / WebRTC). The leader's browser relays for everyone.
+const PX = { conns: new Set(), up: null };   // up = a joiner's link to the leader
+function startPeerHost(code) {
   return new Promise(res => {
-    let settled = false; const done = v => { if (!settled) { settled = true; clearTimeout(tm); res(v); } };
-    const tm = setTimeout(() => done(hosting ? 'err' : 'nohost'), 15000);
-    const conns = new Set();
-    if (hosting) {
-      const peer = new Peer(peerId(code)); Net.peer = peer;
-      peer.on('open', () => { Net.kind = 'peer'; done('ok'); });
-      peer.on('connection', c => {
-        c.on('open', () => conns.add(c));
-        c.on('data', d => { if (!d || typeof d !== 'object') return; if (!c.pid && d.id) c.pid = String(d.id).slice(0, 20); if (!c.pid) return; gotPeer(c.pid, d.s); const m = { id: c.pid, s: d.s }; for (const o of conns) if (o !== c && o.open) try { o.send(m); } catch (e) {} });
-        c.on('close', () => { conns.delete(c); if (c.pid) { dropPeer(c.pid); for (const o of conns) if (o.open) try { o.send({ id: c.pid, bye: 1 }); } catch (e) {} } });
-      });
-      peer.on('error', e => { if (e.type === 'unavailable-id') { try { peer.destroy(); } catch (x) {} done('taken'); } else if (!settled) done('err'); });
-      Net.send = s => { const m = { id: Net.me, s }; for (const o of conns) if (o.open) try { o.send(m); } catch (e) {} };
-    } else {
-      const peer = new Peer(); Net.peer = peer;
-      peer.on('open', () => {
-        const c = peer.connect(peerId(code), { reliable: true });
-        c.on('open', () => { Net.kind = 'peer'; done('ok'); });
-        c.on('data', d => { if (!d || typeof d !== 'object' || !d.id) return; const id = String(d.id).slice(0, 20); if (d.bye) dropPeer(id); else gotPeer(id, d.s); });
-        c.on('close', () => { for (const id of [...Net.peers.keys()]) dropPeer(id); Net.send = () => {}; toast('The posse broke up', 'The leader left — you ride alone now'); });
-        Net.send = s => { if (c.open) try { c.send({ id: Net.me, s }); } catch (e) {} };
-      });
-      peer.on('error', e => done(e.type === 'peer-unavailable' ? 'nohost' : 'err'));
-    }
+    let settled = false; const done = v => { if (!settled) { settled = true; res(v); } }; setTimeout(() => done('err'), 12000);
+    const peer = new Peer(peerId(code), { config: ICE }); Net.peer = peer;
+    peer.on('open', () => done('ok'));
+    peer.on('connection', c => {
+      c.on('open', () => PX.conns.add(c));
+      c.on('data', d => { if (!d || typeof d !== 'object') return; if (!c.pid && d.id) c.pid = String(d.id).slice(0, 20); if (!c.pid) return; gotPeer(c.pid, d.s); const m = { id: c.pid, s: d.s }; for (const o of PX.conns) if (o !== c && o.open) try { o.send(m); } catch (e) {} relaySend(m); });
+      c.on('close', () => { PX.conns.delete(c); if (c.pid) { dropPeer(c.pid); const m = { id: c.pid, bye: 1 }; for (const o of PX.conns) if (o.open) try { o.send(m); } catch (e) {} relaySend(m); } });
+    });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+    peer.on('error', e => { if (e.type === 'unavailable-id') { try { peer.destroy(); } catch (x) {} done('taken'); } else done('err'); });
   });
 }
+function startPeerJoin(code) {
+  return new Promise(res => {
+    let settled = false; const done = v => { if (!settled) { settled = true; res(v); } }; setTimeout(() => done('slow'), 10000);
+    const peer = new Peer({ config: ICE }); Net.peer = peer;
+    peer.on('open', () => {
+      const c = peer.connect(peerId(code), { reliable: true });
+      c.on('open', () => { if (settled) { try { c.close(); } catch (e) {} return; } PX.up = c; done('ok'); });
+      c.on('data', d => { if (!d || typeof d !== 'object' || !d.id) return; const id = String(d.id).slice(0, 20); if (d.bye) dropPeer(id); else gotPeer(id, d.s); });
+      c.on('close', () => { if (PX.up !== c) return; PX.up = null; for (const id of [...Net.peers.keys()]) dropPeer(id); toast('The posse broke up', 'The leader left — you ride alone now'); });
+      c.on('error', () => done('slow'));
+    });
+    peer.on('error', e => done(e.type === 'peer-unavailable' ? 'nohost' : 'slow'));
+  });
+}
+
+// ---- route 2: a public message relay over a secure web socket, for when the direct link is blocked.
+const RX = { c: null, topic: '', last: 0, heard: 0, q: null };
+const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+async function startRelay(code) {
+  try { await withTimeout(loadMqtt(), 8000); } catch (e) { return false; }
+  RX.topic = 'bountyfrontier/v1/' + code.toLowerCase();
+  for (const url of RELAYS) {
+    const ok = await new Promise(res => {
+      let c; try { c = mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 2000, clean: true, clientId: 'bf' + Math.random().toString(36).slice(2, 10) }); } catch (e) { return res(false); }
+      const t = setTimeout(() => { try { c.end(true); } catch (e) {} res(false); }, 8000);
+      c.once('connect', () => c.subscribe(RX.topic, err => { clearTimeout(t); if (err) { try { c.end(true); } catch (e) {} res(false); } else { RX.c = c; res(true); } }));
+      c.on('message', (tp, buf) => {
+        let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
+        if (!d || typeof d !== 'object' || !d.id) return; const id = String(d.id).slice(0, 20); if (id === Net.me) return;
+        for (const o of PX.conns) if (o.pid === id) return;   // our own echo of a direct-link rider
+        RX.heard = performance.now();
+        if (d.bye) dropPeer(id); else gotPeer(id, d.s);
+        // the leader passes relay riders' updates on to riders on the direct link
+        if (PX.conns.size) for (const o of PX.conns) if (o.open) try { o.send(d); } catch (e) {}
+      });
+    });
+    if (ok) return true;
+  }
+  return false;
+}
+function relaySend(m, force) {
+  if (!RX.c || !RX.c.connected) return;
+  const n = performance.now(); if (!force && !m.bye && m.id === Net.me && n - RX.last < 110) return; if (m.id === Net.me) RX.last = n;   // about 9 updates a second through the relay
+  try { RX.c.publish(RX.topic, JSON.stringify(m), { qos: 0 }); } catch (e) {}
+}
+function stopRelay() { if (RX.c) { try { RX.c.end(true); } catch (e) {} RX.c = null; } }
+
 async function startNet(code, hosting) {
   Net.code = code; Net.mode = 'posse'; Net.me = '?'; let room = null;
+  Net.j = Date.now() - (hosting ? 1e7 : 0);   // whoever starts the posse leads it
   try {
     if (window.claude && typeof window.claude.use === 'function') {
       const r = await Promise.race([window.claude.use('room'), sleep(9000).then(() => null)]);
@@ -50,20 +95,48 @@ async function startNet(code, hosting) {
     Net.send = s => room.presence({ s }).catch(() => {});
     for (let i = 0; i < 40 && Net.me === '?'; i++) await sleep(100);
     if (Net.me === '?') Net.me = 'p' + Math.random().toString(36).slice(2, 9);
-  } else {
-    Net.me = 'p' + Math.random().toString(36).slice(2, 9);
-    const r = await startPeer(code, hosting);
-    if (r === 'ok') return 'ok';
-    if (r === 'nohost' || r === 'taken') { Net.mode = 'solo'; Net.me = 'me'; return r; }
-    Net.kind = 'local';
-    let bc = null; try { bc = new BroadcastChannel('bf-' + code); } catch (e) {}
-    if (bc) {
-      bc.onmessage = m => { const d = m.data; if (!d || d.id === Net.me) return; if (d.bye) { dropPeer(d.id); return; } gotPeer(d.id, d.s); };
-      Net.send = s => { try { bc.postMessage({ id: Net.me, s }); } catch (e) {} };
-      addEventListener('pagehide', () => { try { bc.postMessage({ id: Net.me, bye: 1 }); } catch (e) {} });
-      setInterval(() => { const n = performance.now(); for (const [id, p] of Net.peers) if (n - p.t > 4000) dropPeer(id); }, 1000);
-    } else Net.send = () => {};
+    return 'ok';
   }
+  Net.me = 'p' + Math.random().toString(36).slice(2, 9);
+  const dropQuiet = () => setInterval(() => { const n = performance.now(); for (const [id, p] of Net.peers) if (n - p.t > 10000) dropPeer(id); }, 1000);
+  const peerLib = withTimeout(loadPeer(), 10000).then(() => true, () => false);
+  const relay = startRelay(code);
+  if (hosting) {
+    const [pl, rl] = await Promise.all([peerLib, relay]);
+    const pr = pl ? await startPeerHost(code) : 'err';
+    if (pr === 'taken') { stopRelay(); Net.mode = 'solo'; Net.me = 'me'; return 'taken'; }
+    if (pr !== 'ok' && !rl) return startLocal(code);
+    Net.kind = pr === 'ok' && rl ? 'peer+relay' : pr === 'ok' ? 'peer' : 'relay';
+    Net.send = s => { const m = { id: Net.me, s }; for (const o of PX.conns) if (o.open) try { o.send(m); } catch (e) {} relaySend(m); };
+    addEventListener('pagehide', () => relaySend({ id: Net.me, bye: 1 }, true)); dropQuiet();
+    return 'ok';
+  }
+  // joining: try the direct link first, then the relay
+  const pl = await peerLib; const pr = pl ? await startPeerJoin(code) : 'slow';
+  if (pr === 'ok') { stopRelay(); Net.kind = 'peer'; Net.send = s => { if (PX.up && PX.up.open) try { PX.up.send({ id: Net.me, s }); } catch (e) {} }; return 'ok'; }
+  const rl = await relay;
+  if (rl) {
+    for (let i = 0; i < 60 && !RX.heard; i++) await sleep(100);   // wait up to 6 s to hear the posse
+    if (RX.heard) {
+      Net.kind = 'relay'; Net.send = s => relaySend({ id: Net.me, s });
+      addEventListener('pagehide', () => relaySend({ id: Net.me, bye: 1 }, true)); dropQuiet();
+      return 'ok';
+    }
+    stopRelay();
+  }
+  Net.mode = 'solo'; Net.me = 'me';
+  return pr === 'nohost' || rl ? 'nohost' : 'blocked';
+}
+// last resort for the leader: other tabs of this same browser only
+function startLocal(code) {
+  Net.kind = 'local';
+  let bc = null; try { bc = new BroadcastChannel('bf-' + code); } catch (e) {}
+  if (bc) {
+    bc.onmessage = m => { const d = m.data; if (!d || d.id === Net.me) return; if (d.bye) { dropPeer(d.id); return; } gotPeer(d.id, d.s); };
+    Net.send = s => { try { bc.postMessage({ id: Net.me, s }); } catch (e) {} };
+    addEventListener('pagehide', () => { try { bc.postMessage({ id: Net.me, bye: 1 }); } catch (e) {} });
+    setInterval(() => { const n = performance.now(); for (const [id, p] of Net.peers) if (n - p.t > 4000) dropPeer(id); }, 1000);
+  } else Net.send = () => {};
   return 'ok';
 }
 function onRoomPeers(list) {
