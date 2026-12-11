@@ -108,7 +108,7 @@ let look = false, releasing = false;
 function relook() { look = true; lock(); }
 function setLook(on) {
   if (on) { relook(); toast('Look & shoot', 'Move on the trackpad to look · click to shoot · M to let go of the mouse'); }
-  else { look = false; releasing = true; if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => { releasing = false; }, 400); toast('Mouse released', 'Press M or click the game to look & shoot again'); }
+  else { look = false; releasing = true; fallbackLook = false; clearTimeout(lockRetry); setCursor(); if (document.pointerLockElement) document.exitPointerLock(); setTimeout(() => { releasing = false; }, 400); toast('Mouse released', 'Press M or click the game to look & shoot again'); }
 }
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
@@ -134,7 +134,7 @@ addEventListener('blur', () => { for (const k in K) K[k] = false; });
 canvas.addEventListener('mousedown', e => {
   audio();
   if (state === 'play' && !look) { setLook(true); return; }
-  if (state === 'play' && !document.pointerLockElement && !fallbackLook) { relook(); return; }
+  if (state === 'play' && !document.pointerLockElement) { const was = fallbackLook; relook(); if (!was) return; }
   if (e.button === 0) fire();
   if (e.button === 2) { if (DE.on) deFire(); else if (!duelLocked()) { K.Mouse2 = true; P.aim = true; } }
 });
@@ -149,10 +149,18 @@ addEventListener('wheel', e => {
   const m = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1, s = P.aim ? 0.0018 : 0.0035;
   P.cy += clamp(e.deltaX * m, -150, 150) * s; P.cp = clamp(P.cp + clamp(e.deltaY * m, -150, 150) * s * 0.8, -1.2, 0.9);
 }, { passive: false });
-function lock() { if (fallbackLook) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { fallbackLook = true; }); } catch (e) { fallbackLook = true; } }
-document.addEventListener('pointerlockerror', () => { fallbackLook = true; });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) { if (!fallbackLook) look = false; if (state === 'play' && !uiOpen() && !releasing) pause(); } });
-function pause() { state = 'pause'; P.aim = false; for (const k in K) K[k] = false; $('#pause').classList.remove('hide'); $('#pinfo').textContent = Net.mode === 'posse' ? `Posse code ${Net.code} — the world keeps turning while you're paused.` : 'Game paused. Your progress saves by itself.'; $('#music').textContent = 'Music: ' + (save.music ? 'on' : 'off'); }
+// Always ask the browser to lock the mouse, so only the centre crosshair shows and turning never hits the screen edge.
+// If the browser says no (Chrome refuses for about a second after Esc), look with the cursor hidden and try again.
+let lockRetry = 0, lockTries = 0;
+function lockFailed() { fallbackLook = true; setCursor(); clearTimeout(lockRetry); if (++lockTries > 3) return; lockRetry = setTimeout(() => { if (look && state === 'play' && !uiOpen() && !document.pointerLockElement) lock(true); }, 1300); }
+function lock(retry) { if (!retry) lockTries = 0; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(lockFailed); } catch (e) { lockFailed(); } setCursor(); }
+function setCursor() { canvas.style.cursor = look && state === 'play' ? 'none' : 'default'; }
+document.addEventListener('pointerlockerror', lockFailed);
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) { fallbackLook = false; clearTimeout(lockRetry); setCursor(); return; }
+  if (!fallbackLook || releasing) look = false; setCursor(); if (state === 'play' && !uiOpen() && !releasing) pause();
+});
+function pause() { state = 'pause'; setTimeout(setCursor); P.aim = false; for (const k in K) K[k] = false; $('#pause').classList.remove('hide'); $('#pinfo').textContent = Net.mode === 'posse' ? `Posse code ${Net.code} — the world keeps turning while you're paused.` : 'Game paused. Your progress saves by itself.'; $('#music').textContent = 'Music: ' + (save.music ? 'on' : 'off'); }
 $('#resume').onclick = () => { $('#pause').classList.add('hide'); state = 'play'; audio(); relook(); };
 $('#quit').onclick = () => { saveNow(); location.hash = ''; location.reload(); };
 $('#home').onclick = () => { saveNow(); location.href = '../'; };
@@ -193,7 +201,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: co-op works on phone hotspots and strict networks, through a backup route when a direct link is blocked`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: M locks the mouse so only the centre crosshair shows, and turning never stops at the screen edge`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
