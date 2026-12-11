@@ -39,7 +39,7 @@ function simWorld(dt) {
 function simTrain(dt) {
   const ds = ((STATION_S + 30 - world.ts) % TL + TL) % TL;
   if (world.tw > 0) { world.tw -= dt; world.tv = 0; if (world.tw <= 0) { world.ts += 0.5; departTrain(); hostEv({ t: 'wh' }); } }
-  else { const target = ds < 160 ? lerp(1.2, 15, ds / 160) : 15; world.tv = lerp(world.tv, target, ease(1.5, dt)); if (ds < 1.2) { world.tw = 10; arriveTrain(); } }
+  else { const target = ds < 220 ? lerp(1.2, 22, ds / 220) : 22; world.tv = lerp(world.tv, target, ease(1.5, dt)); if (ds < 1.2) { world.tw = 10; arriveTrain(); } }
   world.ts = (world.ts + world.tv * dt) % TL;
 }
 function arriveTrain() { for (const [id, e] of world.en) if (e.k === 5) world.en.delete(id); world.pay = 0; }
@@ -141,7 +141,7 @@ function simLawman(e, dt, near, nd) {
     spd = 12;
   } else {
     e.st = 1; const dx = near.x - e.x, dz = near.z - e.z, l = Math.hypot(dx, dz) || 1, nx = dx / l, nz = dz / l;
-    if (l > 40) { mvx = nx; mvz = nz; spd = 18; } else { const rad = (l - 22) * 0.08, strafe = Math.sin(TIME * 0.6 + e.id * 1.3) > 0 ? 1 : -1; mvx = nx * rad - nz * strafe; mvz = nz * rad + nx * strafe; spd = 11; }
+    if (l > 40) { mvx = nx; mvz = nz; spd = 17; } else { const rad = (l - 22) * 0.08, strafe = Math.sin(TIME * 0.6 + e.id * 1.3) > 0 ? 1 : -1; mvx = nx * rad - nz * strafe; mvz = nz * rad + nx * strafe; spd = 11; }
     if (!(e.stag > 0)) tryShoot(e, near, nd, dt);
   }
   rideMove(e, mvx, mvz, spd, dt);
@@ -241,16 +241,24 @@ function simPatrols(dt, tg) {
   }
 }
 // ---------------- the law ----------------
+const LAW_AT_ONCE = [0, 2, 3, 4, 5, 6], LAW_TOTAL = [0, 2, 4, 7, 10, 14];   // a chase sends a fixed number of lawmen, then the law gives up
 function simLaw(dt, tg) {
+  const L = world.law || (world.law = {});
   for (const t of tg) {
-    if (!(t.wl > 0)) continue;
-    const want = [0, 2, 3, 4, 6, 8][t.wl]; let have = 0; for (const e of world.en.values()) if (e.k === 4 && e.tgt === t.id && e.st === 1) have++;
-    world.lawT[t.id] = (world.lawT[t.id] || 0) - dt;
-    if (have >= want || world.lawT[t.id] > 0 || world.en.size > 60) continue;
-    world.lawT[t.id] = R(2.5, 4.5);
+    let c = L[t.id];
+    if (!(t.wl > 0)) { if (c) delete L[t.id]; continue; }
+    if (!c) c = L[t.id] = { sent: 0, left: -1, gone: 0, t: 0 };
+    if (c.gone) continue;
+    let have = 0; for (const e of world.en.values()) if (e.k === 4 && e.tgt === t.id && e.st === 1) have++;
+    const total = LAW_TOTAL[t.wl], left = Math.max(0, total - c.sent) + have;
+    if (left !== c.left) { c.left = left; hostEv({ t: 'ln', to: t.id, n: left }); }
+    if (left <= 0) { c.gone = 1; hostEv({ t: 'lgu', to: t.id }); continue; }
+    c.t -= dt;
+    if (have >= LAW_AT_ONCE[t.wl] || c.sent >= total || c.t > 0 || world.en.size > 60) continue;
+    c.t = R(2.5, 4.5);
     for (let i = 0; i < 20; i++) {
       const a = R(0, 6.28), d = R(170, 230), x = clamp(t.x + Math.cos(a) * d, -1400, 1400), z = clamp(t.z + Math.sin(a) * d, -1400, 1400);
-      if (blocked(x, z, 2)) continue; const hp = 85 + 15 * t.wl; spawn(4, x, z, { tgt: t.id, st: 1, alert: 1, mx: hp, hp }); if (!have) hostEv({ t: 'law', to: t.id }); break;
+      if (blocked(x, z, 2)) continue; const hp = 70 + 10 * t.wl; spawn(4, x, z, { tgt: t.id, st: 1, alert: 1, mx: hp, hp }); if (!c.sent) hostEv({ t: 'law', to: t.id }); c.sent++; break;
     }
   }
 }

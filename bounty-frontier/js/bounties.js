@@ -108,7 +108,10 @@ function handleEv(from, ev, mine) {
       else if (ev.ty === 'a') { save.ammo.p += 18; save.ammo.r += 8; save.ammo.s += 6; persist(); toast('Ammo', '+18 pistol · +8 rifle · +6 shells'); sfx.reload(3, 0.6); }
       else { save.tonics++; persist(); toast('Health tonic', 'Press T to drink it'); sfx.drink(); }
     } break;
-    case 'law': if (fromHost && toMe) toast('The law is coming', 'Lawmen ride after you — break line of sight to lose them'); break;
+    case 'ln': if (fromHost && toMe) P.lawLeft = +ev.n || 0; break;
+    case 'lgu': if (fromHost && toMe && P.wanted) { P.wanted = 0; P.lawLeft = 0; toast('The law gave up on you', 'You beat every lawman they sent. Your wanted level is cleared'); feed('Beat the law'); sfx.bell(); } break;
+    case 'law': if (fromHost && toMe) toast('The law is coming', 'Beat every lawman they send, or outgallop them and stay out of sight'); break;
+    case 'dyn': if (Array.isArray(ev.p) && Array.isArray(ev.v)) spawnDyn(ev.p.map(Number), ev.v.map(Number), mine); break;
     case 'tk': if (!mine) { const f = FOLK.find(q => q.t === +ev.tw && q.i === +ev.i); if (f && !f.dead) killFolk(f, +ev.dx || 0, +ev.dz || 0); } break;
     case 'dl': if (!mine) feed(`${nameOf(from)} won a duel in ${TOWNS[+ev.tw] ? TOWNS[+ev.tw].n : 'town'}`); break;
   }

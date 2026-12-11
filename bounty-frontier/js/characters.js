@@ -29,20 +29,56 @@ function makeMan(o) {
   u.mzR = new T.Object3D(); u.aR.add(u.mzR); u.mzL = new T.Object3D(); u.aL.add(u.mzL);
   g.userData = u; if (o.gun !== null) setGun(g, o.gun || 'revolver'); return g;
 }
-// what each person holds: revolver, two revolvers, rifle or shotgun
+// ---------------- guns: detailed models, built barrel along +z, sights up +y, hand at the origin ----------------
+const GUN_MC = {};
+const gmat = (c, shiny) => GUN_MC[c + shiny] || (GUN_MC[c + shiny] = shiny ? new T.MeshPhongMaterial({ color: c, specular: '#9a9a9a', shininess: 70, flatShading: true }) : new T.MeshLambertMaterial({ color: c, flatShading: true }));
+function gpart(g, geo, c, shiny, x, y, z, rx = 0) { const m = new T.Mesh(geo, gmat(c, shiny)); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; g.add(m); return m; }
+const gbar = (g, r, len, c, x, y, z, seg = 10) => gpart(g, cgeo(r, r, len, seg), c, true, x, y, z + len / 2, Math.PI / 2);
+const STEEL = '#3b3f45', BLUED = '#24272d', BRASS = '#b8913a', WALNUT = '#6a3f22', OAK = '#8a5a30', IVORY = '#e6dcc4';
+function gunMesh(type) {
+  const g = new T.Group(); let len, sightY;
+  if (type === 'rifle') {
+    gpart(g, bgeo(0.046, 0.085, 0.16), BRASS, true, 0, 0.012, 0.0);                         // receiver
+    gpart(g, bgeo(0.05, 0.1, 0.3), WALNUT, false, 0, -0.035, -0.23, -0.12);                 // stock
+    gpart(g, bgeo(0.052, 0.13, 0.03), '#2a1a10', false, 0, -0.06, -0.385, -0.12);           // butt plate
+    gbar(g, 0.012, 0.56, BLUED, 0, 0.035, 0.08);                                             // barrel
+    gbar(g, 0.0095, 0.42, STEEL, 0, 0.008, 0.08);                                            // magazine tube
+    gpart(g, bgeo(0.044, 0.04, 0.24), WALNUT, false, 0, 0.012, 0.2);                        // forend
+    const lv = gpart(g, new T.TorusGeometry(0.038, 0.007, 5, 12, Math.PI * 1.4), STEEL, true, 0, -0.06, 0.01); lv.rotation.set(0, Math.PI / 2, 0.6);   // lever loop
+    gpart(g, bgeo(0.006, 0.04, 0.012), STEEL, true, 0, 0.06, 0.6);                         // front blade
+    for (const x of [-0.011, 0.011]) gpart(g, bgeo(0.008, 0.04, 0.01), STEEL, true, x, 0.06, 0.16);   // buckhorn rear sight
+    len = 0.64; sightY = 0.08;
+  } else if (type === 'shotgun') {
+    gpart(g, bgeo(0.06, 0.07, 0.12), STEEL, true, 0, 0.008, 0);                             // action
+    gpart(g, bgeo(0.052, 0.1, 0.3), OAK, false, 0, -0.04, -0.21, -0.14);                    // stock
+    gbar(g, 0.0155, 0.5, BLUED, -0.0155, 0.025, 0.06); gbar(g, 0.0155, 0.5, BLUED, 0.0155, 0.025, 0.06);   // side-by-side barrels
+    gpart(g, bgeo(0.02, 0.006, 0.5), STEEL, true, 0, 0.042, 0.31);                          // rib
+    gpart(g, bgeo(0.05, 0.035, 0.18), OAK, false, 0, -0.005, 0.15);                         // forend
+    for (const x of [-0.012, 0.012]) gpart(g, bgeo(0.008, 0.016, 0.03), STEEL, true, x, 0.05, -0.04);   // twin hammers
+    gpart(g, bgeo(0.006, 0.022, 0.01), STEEL, true, 0, 0.055, 0.555); gpart(g, cgeo(0.006, 0.006, 0.01, 6), BRASS, true, 0, 0.066, 0.555);   // bead on a post
+    for (const x of [-0.009, 0.009]) gpart(g, bgeo(0.006, 0.03, 0.01), STEEL, true, x, 0.055, 0.02);   // rear notch
+    len = 0.56; sightY = 0.07;
+  } else {
+    gpart(g, bgeo(0.04, 0.12, 0.055), type === 'dual' ? IVORY : WALNUT, false, 0, -0.06, -0.035, -0.38);   // grip
+    gpart(g, bgeo(0.038, 0.055, 0.09), STEEL, true, 0, 0.012, 0.005);                      // frame
+    const cyl = gpart(g, cgeo(0.03, 0.03, 0.058, 8), BLUED, true, 0, 0.02, 0.035, Math.PI / 2); cyl.rotation.y = Math.PI / 8;   // cylinder
+    gbar(g, 0.012, 0.16, BLUED, 0, 0.031, 0.064);                                            // barrel
+    gbar(g, 0.005, 0.12, STEEL, 0, 0.012, 0.07, 6);                                          // ejector rod
+    gpart(g, bgeo(0.012, 0.024, 0.02), STEEL, true, 0, 0.034, -0.05, 0.9);                   // hammer, cocked back below the sight line
+    for (const x of [-0.009, 0.009]) gpart(g, bgeo(0.006, 0.01, 0.012), STEEL, true, x, 0.043, -0.035);   // rear notch
+    const tg = gpart(g, new T.TorusGeometry(0.018, 0.004, 4, 10, Math.PI), BRASS, true, 0, -0.022, 0.0); tg.rotation.set(0, Math.PI / 2, Math.PI);   // trigger guard
+    gpart(g, bgeo(0.005, 0.014, 0.008), STEEL, true, 0, 0.046, 0.218);                     // front sight
+    len = 0.225; sightY = 0.046;
+  }
+  g.userData = { len, sightY }; return g;
+}
+// what each person holds: revolver, two revolvers, rifle or shotgun. Guns sit in the hand along the arm, so they point where the arm points.
 function setGun(m, type) {
   const u = m.userData; if (u.gunType === type) return; u.gunType = type;
   for (const gg of [u.gR, u.gL]) while (gg.children.length) gg.remove(gg.children[0]);
-  const rev = gg => { bx(0.07, 0.14, 0.38, '#1c1c1c', 0, -0.7, 0.14, gg); bx(0.06, 0.16, 0.08, '#5a3a22', 0, -0.62, -0.02, gg); };
   u.long = type === 'rifle' || type === 'shotgun'; u.dual = type === 'dual';
-  if (u.long) {
-    const wood = type === 'rifle' ? '#6a4226' : '#4a3020', len = type === 'rifle' ? 1.15 : 0.9;
-    bx(0.07, 0.09, len, type === 'rifle' ? '#262626' : '#303030', 0, -0.68, len / 2 + 0.05, u.gR);
-    if (type === 'shotgun') bx(0.07, 0.09, len, '#303030', 0.07, -0.68, len / 2 + 0.05, u.gR);
-    bx(0.09, 0.17, 0.42, wood, 0, -0.74, -0.12, u.gR);
-    u.mzR.position.set(0, -0.68, len + 0.08);
-  } else { rev(u.gR); u.mzR.position.set(0, -0.7, 0.36); }
-  if (u.dual) { rev(u.gL); u.mzL.position.set(0, -0.7, 0.36); }
+  const hold = (gg, mz) => { const w = gunMesh(type), S = 1.25; w.scale.setScalar(S); w.rotation.x = Math.PI / 2; w.position.set(0, -0.68, 0.03); gg.add(w); mz.position.set(0, -0.68 - w.userData.len * S, 0.03 + 0.03 * S); };
+  hold(u.gR, u.mzR); if (u.dual) hold(u.gL, u.mzL);
 }
 function animMan(m, dt, s) {
   const u = m.userData; u.ph = (u.ph || 0) + dt * Math.min(s.spd, 9) * 1.7;

@@ -8,6 +8,40 @@ let camDist = 6, camFov = 65, menuA = 0, duelCam = 0, camSh = 0.55;
 // first person: F toggles; falls back to third person while downed
 const fpOn = () => save.fp && !P.downed && (state === 'play' || state === 'pause');
 function toggleFirstPerson() { save.fp = !save.fp; persist(); toast(save.fp ? 'First-person view' : 'Third-person view', 'Press F to switch'); }
+// first-person gun: held low on the right, raised to line up the sights when aiming (Z or right click)
+scene.add(camera);
+const VM = { g: new T.Group(), type: '', guns: [], ads: 0, bob: 0 };
+camera.add(VM.g);
+function vmBuild(type) {
+  VM.type = type; while (VM.g.children.length) VM.g.remove(VM.g.children[0]); VM.guns = [];
+  const skin = '#d9a77a', sleeve = COLORS[save.color] || COLORS[0], long = type === 'rifle' || type === 'shotgun';
+  for (const side of type === 'dual' ? [1, -1] : [1]) {
+    const h = new T.Group(), w = gunMesh(type); w.rotation.y = Math.PI; w.scale.setScalar(0.85); w.userData.len *= 0.85; w.userData.sightY *= 0.85; h.add(w);
+    // the hand on the grip and a sleeve running back off screen; long guns get a second hand on the forend
+    const hand = (x, y, z) => { bx(0.05, 0.08, 0.075, skin, x, y, z, h); bx(0.075, 0.075, 0.32, sleeve, x + 0.01 * side, y - 0.035, z + 0.2, h); };
+    if (long) { hand(0, -0.05, 0.08); hand(-0.02, -0.025, -0.22); } else hand(0, -0.06, 0.04);
+    h.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    const mz = new T.Object3D(); mz.position.set(0, w.userData.sightY - 0.015, -w.userData.len); h.add(mz);
+    VM.g.add(h); VM.guns.push({ h, side, mz, sightY: w.userData.sightY, long });
+  }
+}
+function vmMuzzle(left) { const v = VM.guns[left && VM.guns[1] ? 1 : 0]; camera.updateMatrixWorld(true); return v.mz.getWorldPosition(new T.Vector3()); }
+const vmShown = () => fpOn() && !(duel && duel.ph === 0) && !myCarry();
+function updViewModel(dt) {
+  VM.g.visible = vmShown(); if (!VM.g.visible) return;
+  if (VM.type !== save.cur) vmBuild(save.cur);
+  const ads = P.aim && !P.downed && P.reload <= 0; VM.ads = lerp(VM.ads, ads ? 1 : 0, ease(14, dt));
+  const mv = P.mounted ? Math.min(1, Math.abs(HZ.spd) / 20) : Math.min(1, P.spd / 8); VM.bob += dt * (P.mounted ? 9 : 10) * (0.3 + mv);
+  const bx_ = Math.sin(VM.bob) * 0.012 * mv * (1 - VM.ads * 0.85), by_ = Math.abs(Math.cos(VM.bob)) * 0.012 * mv * (1 - VM.ads * 0.85);
+  const rl = P.reload > 0 ? Math.sin(Math.min(1, P.reload / WEAP[save.cur].rl) * Math.PI) : 0;
+  for (const v of VM.guns) {
+    const left = v.side < 0, k = left ? 0 : VM.ads, kick = (left ? (P.kickL || 0) : P.kick);
+    const hip = v.long ? [0.15, -0.16, -0.36] : [0.17 * v.side, -0.17, -0.45], sight = v.long ? [0, -v.sightY - 0.003, -0.32] : [0, -v.sightY - 0.003, -0.4];
+    const x = lerp(hip[0], sight[0], k), y = lerp(hip[1], sight[1], k) - (left ? VM.ads * 0.2 : 0) - rl * 0.16, z = lerp(hip[2], sight[2], k) + kick * 0.09;
+    v.h.position.set(x + bx_, y - by_, z); v.h.rotation.set(kick * 0.45 + rl * 0.7, lerp(v.long ? 0.06 : 0.05 * v.side, 0, k), rl * -0.4);
+  }
+  $('#xh').style.opacity = VM.ads > 0.6 ? 0 : 1;
+}
 const beacon = new T.Mesh(new T.CylinderGeometry(1.4, 1.4, 420, 8, 1, true), new T.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.32, depthWrite: false, fog: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
 scene.add(beacon);
 function updCamera(dt) {
@@ -25,13 +59,14 @@ function updCamera(dt) {
   }
   const aim = P.aim && !P.downed, rifle = aim && save.cur === 'rifle';
   if (fpOn()) {
-    camDist = 0; const wf = rifle ? 30 : aim ? 52 : 72; camFov = lerp(camFov, wf, ease(8, dt)); if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
+    camDist = 0; const wf = rifle ? 28 : aim ? 50 : 72; camFov = lerp(camFov, wf, ease(8, dt)); if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
     const bob = P.mounted ? Math.sin(TIME * 9) * Math.min(1, Math.abs(HZ.spd) / 20) * 0.06 : Math.sin(TIME * 10) * Math.min(1, P.spd / 8) * 0.04;
     const ey = P.y + (P.mounted ? 2.6 : 1.68) + bob, fx = Math.sin(P.cy) * 0.18, fz = Math.cos(P.cy) * 0.18;
     const s = shake * shake * 0.12; camera.position.set(P.x + fx + R(-s, s), ey + R(-s, s), P.z + fz + R(-s, s));
     const dx = Math.sin(P.cy) * Math.cos(P.cp), dy = Math.sin(P.cp), dz = Math.cos(P.cy) * Math.cos(P.cp);
-    camera.lookAt(camera.position.x + dx * 40, camera.position.y + dy * 40, camera.position.z + dz * 40); return;
+    camera.lookAt(camera.position.x + dx * 40, camera.position.y + dy * 40, camera.position.z + dz * 40); updViewModel(dt); return;
   }
+  VM.g.visible = false; $('#xh').style.opacity = 1;
   const wantD = P.downed ? 7 : aim ? 2.6 : P.mounted ? 7.8 : 5.2; camDist = lerp(camDist, wantD, ease(10, dt));
   const wantF = rifle ? 30 : aim ? 50 : (P.mounted && Math.abs(HZ.spd) > 15 ? 74 : 66); camFov = lerp(camFov, wantF, ease(8, dt));
   if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }

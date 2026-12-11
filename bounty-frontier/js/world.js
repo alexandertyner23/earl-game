@@ -201,10 +201,10 @@ function buildTrack() {
 // ---------------- towns ----------------
 const TOWN_LAYOUT = [
   { s: [[-44, 16, 9, '#8b5a36', 'SALOON'], [-21, 12, 7, '#7a6a58', 'SHERIFF'], [1, 13, 8, '#9c8c74', 'BANK'], [24, 15, 11, '#6f4a33', 'HOTEL'], [47, 10, 7, '#5d5148', 'UNDERTAKER']],
-    n: [[-44, 14, 7, '#a0703f', 'GENERAL STORE'], [-21, 16, 8, '#7b3f2a', 'LIVERY'], [0, 10, 6, '#8a7a5c', 'BARBER'], [20, 12, 7, '#5b4636', 'GUNSMITH'], [42, 13, 7, '#7d6a4a', 'POST OFFICE']], houses: [[-62, 46], [-28, 50], [12, 47], [50, 44], [-55, -47]] },
-  { s: [[-34, 12, 7, '#6f5a48', 'SHERIFF'], [-10, 16, 9, '#7d4a2c', 'SALOON'], [13, 12, 8, '#8a7a62', 'ASSAY OFFICE'], [34, 10, 6, '#6a5240', 'BATHS']],
-    n: [[-34, 14, 7, '#9a6a3c', 'GENERAL STORE'], [-12, 11, 7, '#7a6a5a', 'DOCTOR'], [10, 15, 11, '#6a4a36', 'HOTEL'], [32, 12, 7, '#5a4a3a', 'TELEGRAPH']], houses: [[-50, 45], [-8, 48], [30, 46], [-30, -46], [20, -48]] },
-  { s: [[-26, 14, 7, '#a3764a', 'GENERAL STORE'], [-2, 16, 9, '#87522f', 'SALOON'], [22, 11, 6, '#6d5c4b', 'BLACKSMITH']],
+    n: [[-44, 14, 7, '#a0703f', 'GENERAL STORE'], [-21, 16, 8, '#7b3f2a', 'STABLES'], [0, 10, 6, '#8a7a5c', 'BARBER'], [20, 12, 7, '#5b4636', 'GUNSMITH'], [42, 13, 7, '#7d6a4a', 'POST OFFICE']], houses: [[-62, 46], [-28, 50], [12, 47], [50, 44], [-55, -47]] },
+  { s: [[-34, 12, 7, '#6f5a48', 'SHERIFF'], [-10, 16, 9, '#7d4a2c', 'SALOON'], [13, 12, 8, '#8a7a62', 'ASSAY OFFICE'], [34, 12, 7, '#6a5240', 'STABLES']],
+    n: [[-34, 14, 7, '#9a6a3c', 'GENERAL STORE'], [-12, 11, 7, '#7a6a5a', 'DOCTOR'], [10, 15, 11, '#6a4a36', 'HOTEL'], [32, 12, 7, '#5a4a3a', 'GUNSMITH']], houses: [[-50, 45], [-8, 48], [30, 46], [-30, -46], [20, -48]] },
+  { s: [[-26, 14, 7, '#a3764a', 'GENERAL STORE'], [-2, 16, 9, '#87522f', 'SALOON'], [22, 11, 6, '#6d5c4b', 'GUNSMITH']],
     n: [[-26, 12, 7, '#76685a', 'SHERIFF'], [-2, 11, 9, '#d9cdb4', 'CHAPEL'], [22, 12, 7, '#7b5a3c', 'STABLES']], houses: [[-50, 44], [40, 46], [-46, -45], [0, -48], [44, -44]] },
 ];
 function townGroup(t, lx, lz, yawOff = 0) { const [x, z] = townPt(t, lx, lz); const g = new T.Group(); g.position.set(x, t.h, z); g.rotation.y = townYaw(t) + yawOff; t.g.add(g); return g; }
@@ -249,8 +249,10 @@ function buildTowns() {
   TOWNS.forEach((t, ti) => {
     t.g = new T.Group(); scene.add(t.g); LODG.push({ g: t.g, x: t.x, z: t.z, r: 1150 });
     const L = TOWN_LAYOUT[ti];
-    for (const b of L.s) { const s = building(t, b[0], 1, b[1], b[2], b[3], b[4]); if (b[4] === 'SHERIFF') t.sheriff = s; if (b[4] === 'GENERAL STORE') t.store = s; }
-    for (const b of L.n) { const s = building(t, b[0], -1, b[1], b[2], b[3], b[4], '#3d2a1c'); if (b[4] === 'SHERIFF') t.sheriff = s; if (b[4] === 'GENERAL STORE') t.store = s; }
+    const SHOPK = { 'GENERAL STORE': 'gen', GUNSMITH: 'gun', STABLES: 'stable' }; t.shops = [];
+    const mark = (b, s) => { if (b[4] === 'SHERIFF') t.sheriff = s; if (SHOPK[b[4]]) t.shops.push({ k: SHOPK[b[4]], x: s.x, z: s.z }); };
+    for (const b of L.s) mark(b, building(t, b[0], 1, b[1], b[2], b[3], b[4]));
+    for (const b of L.n) mark(b, building(t, b[0], -1, b[1], b[2], b[3], b[4], '#3d2a1c'));
     for (const [hx, hz] of L.houses) house(t, hx + rr(-3, 3), hz + rr(-2, 2));
     // bounty board beside the sheriff's office
     const s = t.sheriff, blx = s.lx + 10, blz = -8 * s.face, [bxw, bzw] = townPt(t, blx, blz); t.board = { x: bxw, z: bzw };

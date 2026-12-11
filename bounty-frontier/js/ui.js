@@ -50,29 +50,42 @@ function faceSVG(id) {
 $('#bclose').onclick = closeOverlays;
 $('#abandon').onclick = () => { emitEv({ t: 'abd' }); closeOverlays(); };
 
-// ---------------- general store ----------------
-let shopTown = 0;
+// ---------------- shops: the gunsmith, the stables and the general store ----------------
+let shopTown = 0, shopKind = 'gen';
 const priceMult = () => 1 - (save.honor - 50) / 250;
-const SHOP = [
-  { sec: 'Guns', items: [
-    { id: 'dual', n: 'Double Revolvers', d: 'Twelve shots, fast as you can click', p: 300, own: () => save.guns.includes('dual'), buy: () => save.guns.push('dual') },
-    { id: 'rifle', n: 'Lever Rifle', d: 'Long range, hits hard, zooms when aiming', p: 250, own: () => save.guns.includes('rifle'), buy: () => save.guns.push('rifle') },
-    { id: 'shotgun', n: 'Coach Shotgun', d: 'Two barrels of close-range trouble', p: 200, own: () => save.guns.includes('shotgun'), buy: () => save.guns.push('shotgun') } ] },
-  { sec: 'Ammo', items: [
-    { n: 'Pistol cartridges ×24', d: () => `For the double revolvers · you have ${save.ammo.p}`, p: 15, buy: () => save.ammo.p += 24 },
-    { n: 'Rifle cartridges ×16', d: () => `You have ${save.ammo.r}`, p: 20, buy: () => save.ammo.r += 16 },
-    { n: 'Shotgun shells ×12', d: () => `You have ${save.ammo.s}`, p: 18, buy: () => save.ammo.s += 12 } ] },
-  { sec: 'Supplies', items: [
-    { n: 'Health tonic', d: () => `Heals 60 and tops up Dead Eye · press T · you have ${save.tonics}`, p: 25, max: () => save.tonics >= 10, buy: () => save.tonics++ } ] },
-  { sec: 'Horse', items: [
-    { n: 'Mustang', d: 'A faster horse — gallops at 25 instead of 21', p: 400, own: () => save.fast, buy: () => { save.fast = true; rebuildHorse(); } },
-    { n: 'Saddlebags of oats', d: 'Your horse tires half as fast', p: 250, own: () => save.stam, buy: () => save.stam = true } ] },
-];
-function openShop(tw) { shopTown = tw; openOverlay('#shop'); renderShop(); }
+const SHOP_NAME = {
+  gun: { n: 'Gunsmith', verb: 'Browse the gunsmith', leave: 'Leave the gunsmith' },
+  stable: { n: 'Stables', verb: 'Visit the stables', leave: 'Leave the stables' },
+  gen: { n: 'General Store', verb: 'Shop at the general store', leave: 'Leave the store' },
+};
+const SHOPS = {
+  gun: [
+    { sec: 'Guns', items: [
+      { id: 'dual', n: 'Double Revolvers', d: 'Twelve ivory-handled shots, fast as you can click', p: 300, own: () => save.guns.includes('dual'), buy: () => save.guns.push('dual') },
+      { id: 'rifle', n: 'Lever Rifle', d: 'Long range, hits hard, zooms when aiming', p: 250, own: () => save.guns.includes('rifle'), buy: () => save.guns.push('rifle') },
+      { id: 'shotgun', n: 'Coach Shotgun', d: 'Two barrels of close-range trouble', p: 200, own: () => save.guns.includes('shotgun'), buy: () => save.guns.push('shotgun') } ] },
+    { sec: 'Ammo', items: [
+      { n: 'Pistol cartridges ×24', d: () => `For the double revolvers · you have ${save.ammo.p}`, p: 15, buy: () => save.ammo.p += 24 },
+      { n: 'Rifle cartridges ×16', d: () => `You have ${save.ammo.r}`, p: 20, buy: () => save.ammo.r += 16 },
+      { n: 'Shotgun shells ×12', d: () => `You have ${save.ammo.s}`, p: 18, buy: () => save.ammo.s += 12 } ] },
+  ],
+  stable: [
+    { sec: 'Horses', items: [
+      { n: 'Mustang', d: 'A faster horse: gallops at 29 instead of 25, trots at 18', p: 400, own: () => save.fast, buy: () => { save.fast = true; rebuildHorse(); } } ] },
+    { sec: 'Tack and feed', items: [
+      { n: 'Saddlebags of oats', d: 'Your horse tires half as fast and gets its wind back sooner', p: 250, own: () => save.stam, buy: () => save.stam = true } ] },
+  ],
+  gen: [
+    { sec: 'Supplies', items: [
+      { n: 'Health tonic', d: () => `Heals 60 and tops up Dead Eye · press T · you have ${save.tonics}`, p: 25, max: () => save.tonics >= 10, buy: () => save.tonics++ },
+      { n: 'Dynamite ×3', d: () => `Press G to light and throw a stick · you have ${save.dyn}`, p: 45, max: () => save.dyn >= 18, buy: () => save.dyn = Math.min(20, save.dyn + 3) } ] },
+  ],
+};
+function openShop(tw, kind = 'gen') { shopTown = tw; shopKind = kind; $('#shop h2').textContent = SHOP_NAME[kind].n; $('#shopclose').textContent = SHOP_NAME[kind].leave; openOverlay('#shop'); renderShop(); }
 function renderShop() {
   const box = $('#shopbody'); box.textContent = ''; const m = priceMult();
   $('#shopsub').textContent = `${TOWNS[shopTown].n} · you have $${save.money}` + (Math.abs(m - 1) > 0.01 ? ` · prices ${m < 1 ? 'lower' : 'higher'} for a ${m < 1 ? 'well-respected' : 'disreputable'} stranger` : '');
-  for (const s of SHOP) {
+  for (const s of SHOPS[shopKind]) {
     const sec = document.createElement('section'), h = document.createElement('h3'); h.textContent = s.sec; sec.appendChild(h);
     for (const it of s.items) {
       const row = document.createElement('div'); row.className = 'item'; const p = Math.round(it.p * m), owned = it.own && it.own(), full = it.max && it.max();
@@ -126,6 +139,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX') deStart();
   if (e.code === 'KeyT') drinkTonic();
   if (e.code === 'KeyF') toggleFirstPerson();
+  if (e.code === 'KeyG') throwDynamite();
   const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0 && !duel && !DE.on) switchGun(GUNS[n]);
   if (e.code === 'Escape' && !document.pointerLockElement) { if (uiOpen()) closeOverlays(); else pause(); }
 });
@@ -201,7 +215,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: M locks the mouse so only the centre crosshair shows, and turning never stops at the screen edge`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: dynamite (G), aim down the sights in first person, new gun models, a gunsmith, stables and general store in every town, a faster train and horse, and 5-star chases you can win`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
@@ -242,12 +256,12 @@ function updHud(dt) {
   $('#hpb').style.width = clamp(P.hp, 0, 100) + '%'; $('#stb').style.width = HZ.stam + '%'; $('#deb').style.width = P.de + '%'; $('#deb').parentNode.classList.toggle('ready', P.de >= 25);
   moneyPop = Math.max(0, moneyPop - 0.1);
   $('#money').textContent = '$' + save.money; $('#money').style.transform = `scale(${1 + moneyPop * 0.25})`;
-  $('#honor').textContent = `Honor ${Math.round(save.honor)} · Tonics ${save.tonics} (T) · ${clockText()}`;
+  $('#honor').textContent = `Honor ${Math.round(save.honor)} · Tonics ${save.tonics} (T) · Dynamite ${save.dyn} (G) · ${clockText()}`;
   $('#ammot').textContent = P.reload > 0 ? '…' : String(P.clip[save.cur]); $('#ammor').textContent = w.am ? `/ ${save.ammo[w.am]}` : '/ ∞';
   $('#gunn').textContent = w.name; $('#guns').textContent = GUNS.map((g, i) => save.guns.includes(g) ? (g === save.cur ? `[${i + 1}]` : `${i + 1}`) : '').filter(Boolean).join(' ');
   const e1 = computePrompt(), f1 = fPrompt(); $('#prompt').textContent = [e1, f1].filter(Boolean).join('   ·   ') || (look ? '' : 'M or click — look & shoot with your mouse or trackpad');
   const wl = $('#wanted'); wl.classList.toggle('hide', !P.wanted);
-  if (P.wanted) { $('#wstars').textContent = '★'.repeat(P.wanted) + '☆'.repeat(5 - P.wanted); const k = clamp((TIME - P.seenT) / escapeTime(), 0, 1); $('#wbar').style.width = (k * 100) + '%'; $('#wtxt').textContent = k > 0.05 ? 'Out of sight — keep hiding' : 'Lawmen can see you'; }
+  if (P.wanted) { $('#wstars').textContent = '★'.repeat(P.wanted) + '☆'.repeat(5 - P.wanted); const k = clamp((TIME - P.seenT) / escapeTime(), 0, 1); $('#wbar').style.width = (k * 100) + '%'; $('#wtxt').textContent = (k > 0.05 ? 'Out of sight — keep hiding' : 'Lawmen can see you') + (P.lawLeft > 0 ? ` · ${P.lawLeft} lawm${P.lawLeft === 1 ? 'an' : 'en'} left` : ''); }
   const a = world.act, bc = $('#bcard'); bc.classList.toggle('hide', !a);
   if (a) {
     const e = targetEnt(), d = tp ? Math.round(dist2(tp, P)) : null; $('#btype').textContent = `Bounty · ${stars(a.diff)}`; $('#bname').textContent = a.nm;
@@ -269,7 +283,7 @@ function drawMini(tp) {
   const w2m = (x, z) => [(x - P.x) * sc + S / 2, (z - P.z) * sc + S / 2];
   mx.fillStyle = '#2a1a0f'; CT.forEach(t => { const [x, y] = w2m(t.x, t.z); mx.fillRect(x - 2, y - 2, 4, 4); });
   mx.font = 'bold 11px Alegreya Sans, sans-serif'; mx.textAlign = 'center';
-  for (const t of TOWNS) { const [x, y] = w2m(t.x, t.z); mx.fillStyle = '#fff3d2'; mx.strokeStyle = '#2a1a0f'; mx.lineWidth = 3; mx.strokeText(t.n, x, y - 14); mx.fillText(t.n, x, y - 14); const [bx_, by] = w2m(t.board.x, t.board.z); mx.fillStyle = '#ffe39c'; mx.fillRect(bx_ - 3, by - 3, 6, 6); const [sx, sy] = w2m(t.store.x, t.store.z); mx.fillStyle = '#3a8a3a'; mx.fillRect(sx - 3, sy - 3, 6, 6); }
+  for (const t of TOWNS) { const [x, y] = w2m(t.x, t.z); mx.fillStyle = '#fff3d2'; mx.strokeStyle = '#2a1a0f'; mx.lineWidth = 3; mx.strokeText(t.n, x, y - 14); mx.fillText(t.n, x, y - 14); const [bx_, by] = w2m(t.board.x, t.board.z); mx.fillStyle = '#ffe39c'; mx.fillRect(bx_ - 3, by - 3, 6, 6); for (const sh of t.shops) { const [sx, sy] = w2m(sh.x, sh.z); mx.fillStyle = sh.k === 'gun' ? '#c0392b' : sh.k === 'stable' ? '#8a5a2a' : '#3a8a3a'; mx.fillRect(sx - 3, sy - 3, 6, 6); } }
   HIDE.forEach((o, i) => { const [x, y] = w2m(o.x, o.z); const st = world.hide[i] ? world.hide[i].st : 0; mx.fillStyle = st === 2 ? '#5a6a3a' : '#8a1a10'; mx.beginPath(); mx.moveTo(x, y - 6); mx.lineTo(x + 6, y + 5); mx.lineTo(x - 6, y + 5); mx.fill(); });
   for (const l of world.loot.values()) { const [x, y] = w2m(l.x, l.z); mx.fillStyle = '#ffd24a'; mx.beginPath(); mx.arc(x, y, 3, 0, 7); mx.fill(); }
   for (const e of world.en.values()) { if (e.st === 3) continue; const [x, y] = w2m(e.rx ?? e.x, e.rz ?? e.z); if (Math.hypot(x - S / 2, y - S / 2) > S / 2) continue; mx.fillStyle = e.k === 4 ? '#2a5ad8' : e.k === 5 ? '#4a4a6a' : e.boss ? '#ff2a10' : '#b0281a'; mx.beginPath(); mx.arc(x, y, e.boss ? 4.5 : 3, 0, 7); mx.fill(); }

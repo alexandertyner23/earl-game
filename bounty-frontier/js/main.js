@@ -141,7 +141,7 @@ function frame(now) {
   if (isHost()) simWorld(wdt); else clientWorld(wdt);
   placeTrain(world.ts);
   if (state === 'play' || state === 'pause') { updatePlayer(dt); updDuel(rdt); updDeadEye(rdt); updChallenge(dt); updWanted(rdt); }
-  updLocalVis(dt); updEnemies(dt); updRemote(dt); updFolk(dt); updLoot(); updFx(dt); updCamera(rdt); updSky();
+  updLocalVis(dt); updEnemies(dt); updRemote(dt); updFolk(dt); updLoot(); updFx(dt); updDynamite(dt); updCamera(rdt); updSky();
   streamT -= rdt; if (streamT <= 0) { streamT = 0.1; updWorldStream(false); }
   sky.position.copy(camera.position);
   if (state === 'play' || state === 'pause') updHud(rdt);

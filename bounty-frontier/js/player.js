@@ -58,10 +58,10 @@ function updatePlayer(dt) {
   if (duel || uiOpen()) ix = iz = 0;
   const sprint = K.ShiftLeft || K.ShiftRight;
   if (P.mounted) {
-    const trot = save.fast ? 14 : 12, gallop = save.fast ? 25 : 21;
+    const trot = save.fast ? 18 : 16, gallop = save.fast ? 29 : 25;   // lawmen chase at 17: gallop to get away
     let tgt = 0; if (iz > 0) tgt = sprint && HZ.stam > 2 ? gallop : trot; if (iz < 0) tgt = -3.5;
     HZ.spd = lerp(HZ.spd, tgt, ease(tgt > HZ.spd ? 1.4 : 2.6, dt));
-    if (sprint && iz > 0) HZ.stam = Math.max(0, HZ.stam - dt * (save.stam ? 6 : 13)); else HZ.stam = Math.min(100, HZ.stam + dt * (save.stam ? 12 : 9));
+    if (sprint && iz > 0) HZ.stam = Math.max(0, HZ.stam - dt * (save.stam ? 3.5 : 6.5)); else HZ.stam = Math.min(100, HZ.stam + dt * (save.stam ? 16 : 12));
     if (iz > 0 && !P.aim && !ix) HZ.yaw = angLerp(HZ.yaw, P.cy, dt * 1.8);
     HZ.turn = lerp(HZ.turn, -ix * (Math.abs(HZ.spd) > 15 ? 1.5 : 2.2), ease(5, dt)); HZ.yaw += HZ.turn * dt;
     HZ.x += Math.sin(HZ.yaw) * HZ.spd * dt; HZ.z += Math.cos(HZ.yaw) * HZ.spd * dt;
@@ -104,7 +104,7 @@ function safeHold(dt) {
 const ammoLeft = () => { const am = WEAP[save.cur].am; return am ? save.ammo[am] : 999; };
 function startReload() {
   const w = WEAP[save.cur]; if (P.reload > 0 || P.clip[save.cur] >= w.mag || P.downed) return;
-  if (ammoLeft() <= 0) { sfx.click(); toast('Out of ammo', `Buy ${w.am === 'r' ? 'rifle cartridges' : w.am === 's' ? 'shells' : 'pistol cartridges'} at a general store`); return; }
+  if (ammoLeft() <= 0) { sfx.click(); toast('Out of ammo', `Buy ${w.am === 'r' ? 'rifle cartridges' : w.am === 's' ? 'shells' : 'pistol cartridges'} at a gunsmith`); return; }
   P.reload = w.rl; if (save.cur === 'shotgun') sfx.pump(); else sfx.reload(w.mag, w.rl);
 }
 function finishReload() {
@@ -193,7 +193,7 @@ function fire() {
   P.clip[save.cur]--; P.fireCd = w.rof; P.lastFire = TIME; P.combatT = TIME; P.kick = w.am === 's' ? 0.6 : w.am === 'r' ? 0.45 : 0.35;
   shake = Math.min(1, shake + (w.am === 's' ? 0.55 : w.am === 'r' ? 0.4 : 0.22));
   const left = save.cur === 'dual' && !!(P.dualSide ^= 1), d0 = new T.Vector3(); camera.getWorldDirection(d0);
-  const o = camera.position.clone().addScaledVector(d0, camDist * 0.9), m = muzzleOf(man, left);
+  const o = camera.position.clone().addScaledVector(d0, camDist * 0.9), m = vmShown() && VM.guns.length ? vmMuzzle(left) : muzzleOf(man, left);
   let main = null;
   for (let i = 0; i < (w.pellets || 1); i++) {
     const d = d0.clone(), sp = (P.aim ? w.sp[0] : w.sp[1]) + (P.spd > 6 && !w.pellets ? 0.004 : 0); d.x += R(-sp, sp); d.y += R(-sp, sp); d.z += R(-sp, sp); d.normalize();
@@ -227,7 +227,7 @@ function updDeadEye(rdt) {
   const tag = DE.tags.shift(); if (!tag) { deEnd(); return; }
   const e = world.en.get(tag.e); if (!e || e.st === 3) return;
   const tp = V(e.rx ?? e.x, (e.ry ?? e.y) + tag.hy - (e.crouch ? 0.45 : 0), e.rz ?? e.z); P.yaw = Math.atan2(tp.x - P.x, tp.z - P.z);
-  const m = muzzleOf(man, save.cur === 'dual' && !!(P.dualSide ^= 1)), dx = tp.x - m.x, dz = tp.z - m.z, l = Math.hypot(dx, dz) || 1;
+  const lft = save.cur === 'dual' && !!(P.dualSide ^= 1), m = vmShown() && VM.guns.length ? vmMuzzle(lft) : muzzleOf(man, lft), dx = tp.x - m.x, dz = tp.z - m.z, l = Math.hypot(dx, dz) || 1;
   tracer(m, tp); flash(m.x, m.y, m.z); flashLight.position.copy(m); flashLight.intensity = 3; sfx.shot(1, WEAP[save.cur].sound); hitPuff(tp.x, tp.y, tp.z, dx / l, dz / l); hitMark(tag.head); sfx.hit(tag.head);
   P.kick = 0.35; P.lastFire = TIME; P.combatT = TIME; shake = Math.min(1, shake + 0.2);
   emitEv({ t: 'hit', e: e.id, d: tag.head ? 160 : 85, hd: tag.head ? 1 : 0, dx: r2(dx / l), dz: r2(dz / l) });
@@ -270,7 +270,7 @@ function computePrompt() {
   if (!P.mounted && !c) for (let i = 0; i < TOWNS.length; i++) {
     const t = TOWNS[i];
     if (Math.hypot(P.x - t.board.x, P.z - t.board.z) < 4.5) { promptAct = () => openBoard(i); return 'E — Read the bounty board'; }
-    if (Math.hypot(P.x - t.store.x, P.z - t.store.z) < 4) { promptAct = () => openShop(i); return 'E — Shop at the general store'; }
+    for (const sh of t.shops) if (Math.hypot(P.x - sh.x, P.z - sh.z) < 4) { promptAct = () => openShop(i, sh.k); return 'E — ' + SHOP_NAME[sh.k].verb; }
     if (P.wanted && Math.hypot(P.x - t.sheriff.x, P.z - t.sheriff.z) < 6) { if (i === P.crimeTown) return `The sheriff of ${t.n} wants you — pay off your bounty in another town`; promptAct = () => payOff(i); return `E — Pay off your bounty · $${WANT_COST[P.wanted]}`; }
   }
   if (P.onCar < 0 && nearTrain(P.x, P.z, P.mounted ? 4 : 3) >= 0) { promptAct = boardTrain; return P.mounted ? 'E — Leap onto the train' : 'E — Climb aboard the train'; }
@@ -288,3 +288,56 @@ function boardTrain() {
   P.x = x; P.z = z; P.y = CT[best].y + CARS[best].deck + 0.1; P.vy = 2; P.onCar = best;
 }
 function whistle() { if (P.mounted || P.downed) return; const d = Math.hypot(P.x - HZ.x, P.z - HZ.z); sfx.neigh(); if (d > 140) { const a = P.cy + Math.PI; HZ.x = P.x + Math.sin(a) * 60; HZ.z = P.z + Math.cos(a) * 60; collide(HZ, 1); } HZ.call = true; toast('*whistle*', 'Your horse is coming'); }
+
+// ---------------- dynamite: G lights and throws a stick; it bounces and blows after a short fuse ----------------
+const DYN = [], DYN_FUSE = 2.2, DYN_R = 8;
+function dynStick() {
+  const g = new T.Group(); cy(0.045, 0.045, 0.26, 8, '#b8281c', 0, 0, 0, g).rotation.x = Math.PI / 2; cy(0.006, 0.006, 0.08, 4, '#d8c8a0', 0, 0.02, 0.15, g).rotation.x = 1.2;
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g); return g;
+}
+function throwDynamite() {
+  if (state !== 'play' || P.downed || uiOpen() || duel || DE.on) return;
+  if (myCarry()) { toast('Your hands are full', 'Press L to put him down'); return; }
+  if ((save.dyn || 0) <= 0) { sfx.click(); toast('No dynamite', 'Buy sticks at a general store'); return; }
+  if (TIME - (P.dynT || -9) < 0.8) return; P.dynT = TIME;
+  save.dyn--; persist();
+  const d = new T.Vector3(); camera.getWorldDirection(d);
+  const p = { x: P.x + d.x * 0.8, y: P.y + (P.mounted ? 2.7 : 1.7), z: P.z + d.z * 0.8 }, sp = 24;
+  const v = { x: d.x * sp + (P.mounted ? Math.sin(HZ.yaw) * HZ.spd * 0.6 : 0), y: d.y * sp + 5, z: d.z * sp + (P.mounted ? Math.cos(HZ.yaw) * HZ.spd * 0.6 : 0) };
+  P.lastFire = TIME; P.combatT = TIME; sfx.lasso();
+  emitEv({ t: 'dyn', p: [p.x, p.y, p.z].map(r2), v: [v.x, v.y, v.z].map(r2) });
+}
+function spawnDyn(p, v, mine) { DYN.push({ x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], t: DYN_FUSE, m: dynStick(), mine, spin: R(-12, 12) }); }
+function updDynamite(dt) {
+  for (let i = DYN.length - 1; i >= 0; i--) {
+    const s = DYN[i]; s.t -= dt; s.vy -= 20 * dt;
+    const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt, nz = s.z + s.vz * dt;
+    if (blockedRay(nx, ny, nz)) { s.vx *= -0.35; s.vz *= -0.35; } else { s.x = nx; s.z = nz; }
+    s.y = ny; const [gy] = carUnder(s.x, s.z, s.y); if (s.y < gy + 0.05) { s.y = gy + 0.05; if (s.vy < -2) sfx.thud(); s.vy = Math.abs(s.vy) * 0.3; s.vx *= 0.6; s.vz *= 0.6; s.spin *= 0.6; }
+    s.m.position.set(s.x, s.y, s.z); s.m.rotation.y += s.spin * dt; s.m.rotation.x += s.spin * 0.5 * dt;
+    if (Math.random() < dt * 30) puff(s.x, s.y + 0.1, s.z, { vx: R(-1, 1), vy: R(1, 3), vz: R(-1, 1), life: 0.25, max: 0.25, size: 0.15, grow: 0, r: 1, g: 0.75, b: 0.3, a: 1 });
+    if (s.t <= 0) { scene.remove(s.m); DYN.splice(i, 1); explode(s.x, s.y, s.z, s.mine); }
+  }
+}
+function explode(x, y, z, mine) {
+  // the blast: flash, fireball, smoke, dirt, a boom and a shake that fades with distance
+  flash(x, y + 0.6, z, true); flashLight.position.set(x, y + 1.5, z); flashLight.intensity = 9;
+  for (let i = 0; i < 26; i++) puff(x, y + 0.5, z, { vx: R(-7, 7), vy: R(1, 9), vz: R(-7, 7), life: R(0.25, 0.6), max: 0.6, size: R(0.9, 1.8), grow: 2.5, r: 1, g: R(0.45, 0.75), b: 0.15, a: 1 });
+  for (let i = 0; i < 16; i++) puff(x, y + 0.8, z, { vx: R(-2.5, 2.5), vy: R(1.5, 4.5), vz: R(-2.5, 2.5), life: R(1.6, 2.8), max: 2.8, size: R(1.6, 2.6), grow: 2.4, r: 0.32, g: 0.28, b: 0.25, a: 0.85 });
+  dust(x, y + 0.3, z, 18);
+  const dme = Math.hypot(P.x - x, P.y - y, P.z - z), v = clamp(1 - dme / 220, 0, 1);
+  sfx.shot(1.6 * v + 0.1, 'shotgun'); sfx.thud(); shake = Math.min(1, shake + clamp(1.2 - dme / 40, 0, 1));
+  if (dme < 6.5 && !P.downed) hurtMe(Math.round(75 * (1 - dme / 6.5)), true);
+  if (!mine) return;
+  // only the thrower deals the damage, through the same hit events as bullets
+  for (const e of world.en.values()) {
+    if (e.st === 3 || e.carrier) continue; const ex = e.rx ?? e.x, ey = e.ry ?? e.y, ez = e.rz ?? e.z, dd = Math.hypot(ex - x, ey + 1 - y, ez - z); if (dd > DYN_R) continue;
+    const l = Math.hypot(ex - x, ez - z) || 1, dmg = Math.round(clamp(230 * (1 - dd / DYN_R), 30, 160));
+    emitEv({ t: 'hit', e: e.id, d: dmg, hd: 0, dx: r2((ex - x) / l), dz: r2((ez - z) / l) }); crimeFor(e);
+  }
+  for (const f of FOLK) {
+    if (f.dead || f === chal) continue; const dd = Math.hypot(f.x - x, f.z - z); if (dd > DYN_R * 0.75) continue;
+    killFolk(f, f.x - x, f.z - z); emitEv({ t: 'tk', tw: f.t, i: f.i, dx: r2(f.x - x), dz: r2(f.z - z) }); addWanted(2, 'Blew up a townsperson'); save.honor = clamp(save.honor - 15, 0, 100); persist();
+  }
+  folkPanic(x, z);
+}

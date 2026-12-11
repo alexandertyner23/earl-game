@@ -5,7 +5,7 @@
 // The files in js/ are plain scripts loaded in order by index.html, so no build step is needed
 // and the folder can be served as-is by GitHub Pages.
 // ============================================================
-const GAME_VERSION = '1.06';
+const GAME_VERSION = '1.07';
 const T = THREE, $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, R = (a, b) => a + Math.random() * (b - a);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -52,7 +52,7 @@ save.ammo = Object.assign({ p: 36, r: 0, s: 0 }, save.ammo && typeof save.ammo =
 for (const k of ['p', 'r', 's']) save.ammo[k] = clamp(Math.round(+save.ammo[k] || 0), 0, 999);
 save.money = Math.max(0, Math.round(+save.money || 0)); save.honor = clamp(Number.isFinite(+save.honor) ? +save.honor : 50, 0, 100);
 save.tonics = clamp(Math.round(+save.tonics || 0), 0, 20); save.de = clamp(Number.isFinite(+save.de) ? +save.de : 100, 0, 100);
-save.fp = !!save.fp;
+save.fp = !!save.fp; save.dyn = clamp(Math.round(save.dyn == null ? 2 : +save.dyn || 0), 0, 20);
 if (!Array.isArray(save.pos) || save.pos.length !== 2 || !save.pos.every(Number.isFinite)) save.pos = null;
 const persist = () => { try { localStorage.setItem('bf.save', JSON.stringify(save)); } catch (e) {} };
 
@@ -128,7 +128,7 @@ const K = {};
 const P = {
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI / 2, cy: Math.PI / 2, cp: -0.1, mounted: false, hp: 100, reload: 0, fireCd: 0, lastFire: -9, lastHurt: -9,
   downed: false, bleed: 0, onGround: true, onCar: -1, spd: 0, aim: false, kick: 0, holdE: 0, holdR: 0, clip: { revolver: 6, dual: 12, rifle: 8, shotgun: 2 },
-  wanted: 0, crimeTown: -1, seenT: 0, combatT: -99, dualSide: 0, ropeT: 0,
+  wanted: 0, lawLeft: 0, crimeTown: -1, seenT: 0, combatT: -99, dualSide: 0, ropeT: 0,
 };
 const HZ = { x: 0, y: 0, z: 0, yaw: Math.PI / 2, spd: 0, turn: 0, call: false, stam: 100, pitch: 0, roll: 0 };
 const world = {
