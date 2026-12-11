@@ -225,7 +225,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: click the map (Tab) to set a waypoint, then follow the gold marker on your compass`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: in first person on horseback you sit higher and see over your horse's head`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 

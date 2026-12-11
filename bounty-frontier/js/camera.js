@@ -63,7 +63,8 @@ function updCamera(dt) {
   if (fpOn()) {
     camDist = 0; const wf = rifle ? 28 : aim ? 50 : 72; camFov = lerp(camFov, wf, ease(8, dt)); if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
     const bob = P.mounted ? Math.sin(TIME * 9) * Math.min(1, Math.abs(HZ.spd) / 20) * 0.06 : Math.sin(TIME * 10) * Math.min(1, P.spd / 8) * 0.04;
-    const ey = P.y + (P.mounted ? 2.6 : 1.68) + bob, fx = Math.sin(P.cy) * 0.18, fz = Math.cos(P.cy) * 0.18;
+    // on horseback the eye sits high in the saddle, so the horse's head and ears stay below the middle of the view
+    const ey = P.y + (P.mounted ? 3.2 : 1.68) + bob, fo = P.mounted ? -0.05 : 0.18, fx = (P.mounted ? Math.sin(HZ.yaw) : Math.sin(P.cy)) * fo, fz = (P.mounted ? Math.cos(HZ.yaw) : Math.cos(P.cy)) * fo;
     const s = shake * shake * 0.12; camera.position.set(P.x + fx + R(-s, s), ey + R(-s, s), P.z + fz + R(-s, s));
     const dx = Math.sin(P.cy) * Math.cos(P.cp), dy = Math.sin(P.cp), dz = Math.cos(P.cy) * Math.cos(P.cp);
     camera.lookAt(camera.position.x + dx * 40, camera.position.y + dy * 40, camera.position.z + dz * 40); updViewModel(dt); return;
