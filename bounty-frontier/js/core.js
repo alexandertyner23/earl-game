@@ -5,7 +5,7 @@
 // The files in js/ are plain scripts loaded in order by index.html, so no build step is needed
 // and the folder can be served as-is by GitHub Pages.
 // ============================================================
-const GAME_VERSION = '1.09';
+const GAME_VERSION = '1.10';
 const T = THREE, $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, R = (a, b) => a + Math.random() * (b - a);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

@@ -14,7 +14,7 @@ function enemyVis(e) {
   if (v && v.key !== key) { releaseVis(e.id, v); v = null; }
   if (v) return v;
   const pool = VPOOL[key] || (VPOOL[key] = []);
-  if (pool.length) { v = pool.pop(); v.g.visible = true; v.dead = false; v.tumble = 0; v.named = null; v.m.rotation.set(0, 0, 0); v.m.position.set(0, v.hs ? 0.95 : 0, 0); v.m.userData.hat.visible = true; setGun(v.m, enemyGun(e.k, e.id)); }
+  if (pool.length) { v = pool.pop(); v.g.visible = true; v.dead = false; v.tumble = 0; v.named = null; v.m.rotation.set(0, 0, 0); v.m.position.set(0, v.hs ? 0.95 : 0, 0); v.m.userData.hat.visible = true; v.m.userData.hat.rotation.set(0, 0, 0); v.m.userData.hat.position.z = 0; v.m.userData.gR.visible = v.m.userData.gL.visible = true; if (v.drop) { v.g.remove(v.drop); v.drop = null; } setGun(v.m, enemyGun(e.k, e.id)); }
   else {
     const g = new T.Group(), m = makeMan(outfit(e.k, e.id)); g.add(m); let hs = null;
     if (MOUNTED(e.k)) { hs = makeHorse(e.k === 4 ? '#8a5a36' : HORSE_COLS[hash(e.id * 3.7, 6) * 6 | 0]); g.add(hs); m.position.y = 0.95; }
@@ -50,8 +50,13 @@ function updEnemies(dt) {
     if (v.tag) v.tag.visible = e.st !== 3;
     if (e.st === 3) {
       // fall over: a quick tumble away from the shot, off the horse if mounted
-      if (!v.dead) { v.dead = true; v.tumble = 0.001; v.fall = v.hs ? 1 : 0; }
-      if (v.tumble > 0 && v.tumble < 1) { v.tumble = Math.min(1, v.tumble + dt * 2.2); const t = v.tumble, b = Math.sin(Math.min(1, t * 1.15) * Math.PI / 2); v.m.rotation.set(-b * Math.PI / 2, 0, 0); v.m.position.set(v.fall ? 1.4 * b : 0, (v.fall ? lerp(0.95, 0.22, b) : 0.22 * b) + Math.sin(t * Math.PI) * 0.25, -b * 0.8); }
+      if (!v.dead) { v.dead = true; v.tumble = 0.001; v.fall = v.hs ? 1 : 0; startDeath(v, e); }
+      if (v.tumble > 0 && v.tumble < 1) {
+        v.tumble = Math.min(1, v.tumble + dt * 2.2); const t = v.tumble, b = Math.sin(Math.min(1, t * 1.15) * Math.PI / 2), d = v.dp;
+        v.m.rotation.set(d.fwd * b * Math.PI / 2, 0, d.roll * b);
+        v.m.position.set(v.fall ? 1.4 * b : d.side * b * 0.3, (v.fall ? lerp(0.95, 0.2, b) : 0.2 * b) + Math.sin(t * Math.PI) * 0.25, d.fwd * b * 0.8);
+        deathPose(v.m.userData, d, b);
+      }
       if (v.hs) animHorse(v.hs, dt, 0); continue;
     }
     v.dead = false;
@@ -62,6 +67,27 @@ function updEnemies(dt) {
     animMan(v.m, dt, { spd: v.hs ? 0 : e.sp, mounted: !!v.hs, aim, pitch: 0, kick: e.fireT > 0 ? 0.3 : 0, crouch: e.crouch });
     if (v.hs) { v.hs.rotation.order = 'YXZ'; const ph = animHorse(v.hs, dt, e.sp); v.m.position.set(0, 0.95 + v.hs.userData.body.position.y, -0.05); if (e.sp > 8 && Math.random() < dt * 8) dust(e.rx, e.ry + 0.2, e.rz, 1); if (e.sp > 6 && Math.floor(ph / Math.PI) !== Math.floor((ph - dt * 9) / Math.PI)) sfx.hoof(volAt(e.rx, e.ry, e.rz) * 0.6); }
   }
+}
+// ---------------- death: the gun drops, the body goes limp ----------------
+// Each body falls its own way (face down or on its back, a little roll), arms flung out, legs splayed, hat knocked askew,
+// and the gun lands in the dirt beside him. The pose blends in over the fall so nobody keeps aiming as he goes down.
+function startDeath(v, e) {
+  const u = v.m.userData, h = n => hash(e.id * 7.13 + n, 3);
+  v.dp = { fwd: h(1) < 0.4 ? 1 : -1, roll: (h(2) - 0.5) * 0.5, side: h(3) < 0.5 ? -1 : 1,
+    aR: u.aR.rotation.clone(), aL: u.aL.rotation.clone(), lL: u.lL.rotation.clone(), lR: u.lR.rotation.clone(),
+    sR: (h(4) - 0.5) * 0.8, sL: (h(5) - 0.5) * 0.8, kL: h(6) * 0.5, kR: h(7) * 0.5 };
+  // the gun leaves his hand and lands a little way off
+  u.gR.visible = u.gL.visible = false;
+  const gt = u.gunType; if (gt) { const gm = gunMesh(gt); gm.scale.setScalar(1.25); const a = h(8) * 6.28, r = 0.9 + h(9) * 0.6; gm.position.set(Math.cos(a) * r, 0.04, Math.sin(a) * r + v.dp.fwd * 0.6); gm.rotation.set(0, h(10) * 6.28, Math.PI / 2 * (h(11) < 0.5 ? 1 : -1)); gm.traverse(o => { if (o.isMesh) o.castShadow = true; }); v.g.add(gm); v.drop = gm; }
+}
+function deathPose(u, d, b) {
+  const L = (r, s, x, y, z) => r.set(lerp(s.x, x, b), lerp(s.y, y, b), lerp(s.z, z, b));
+  // arms thrown wide (over the head when face down), legs apart and a bit bent
+  if (d.fwd > 0) { L(u.aR.rotation, d.aR, -2.6 + d.sR, 0, 0.6); L(u.aL.rotation, d.aL, -2.3 + d.sL, 0, -0.5); }
+  else { L(u.aR.rotation, d.aR, 0.2 + d.sR, 0, 1.45); L(u.aL.rotation, d.aL, -0.1 + d.sL, 0, -1.3); }
+  L(u.lR.rotation, d.lR, -d.kR, 0, -0.28); L(u.lL.rotation, d.lL, -d.kL, 0, 0.22);
+  u.hat.rotation.set(0.5 * b, 0, 0.7 * b * d.side); u.hat.position.z = -0.12 * b * d.fwd;
+  u.body.rotation.x = 0; u.body.position.y = 0;
 }
 // sit a rider in the saddle: follows the horse's slope tilt and gallop bounce, so he never floats or slides off
 const _seat = new T.Vector3();

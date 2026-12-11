@@ -223,20 +223,11 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 <div id="downui" class="hide"><div><h2>You're down</h2><p id="downt"></p></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js"></script>
-<script src="js/world.js"></script>
-<script src="js/train.js"></script>
-<script src="js/characters.js"></script>
-<script src="js/fx.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/relay.js"></script>
-<script src="js/net.js"></script>
-<script src="js/enemies.js"></script>
-<script src="js/bounties.js"></script>
-<script src="js/player.js"></script>
-<script src="js/duel.js"></script>
-<script src="js/camera.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/main.js"></script>
+<script>
+// every release loads its own copy of each file, so a browser never mixes old and new files after an update
+// (bump BUILD together with GAME_VERSION in js/core.js)
+const BUILD = '1.10';
+for (const f of ['js/core.js', 'js/world.js', 'js/train.js', 'js/characters.js', 'js/fx.js', 'js/audio.js', 'js/relay.js', 'js/net.js', 'js/enemies.js', 'js/bounties.js', 'js/player.js', 'js/duel.js', 'js/camera.js', 'js/ui.js', 'js/main.js']) document.write('<script src="' + f + (/github\.io$|localhost$/.test(location.hostname) ? '?v=' + BUILD : '') + '"><\/script>');
+</script>
 </body>
 </html>

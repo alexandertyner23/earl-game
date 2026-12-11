@@ -225,7 +225,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: in first person on horseback you sit higher and see over your horse's head`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: outlaws drop their guns and go limp when they die, falling face down or on their backs`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
