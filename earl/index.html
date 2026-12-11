@@ -223,6 +223,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <section class="tab hide" id="tab-emp"><div id="empList"></div></section>
 </div></div>
 
+<script src="relay.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -330,7 +331,7 @@ const farmRate=lv=>[0,2,3.5,5.5][lv]||0;const farmCap=lv=>lv*25;
 const farmCost=(i,lv)=>lv>=3?undefined:Math.max(80,Math.round(PLANETS[i].outpost*1.5))*[1,3,8][lv];
 const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
 
-const GAME_VERSION='2.4';
+const GAME_VERSION='2.5';
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
@@ -1815,23 +1816,57 @@ function renderCoopUI(){const on=!!coop.peer;$('#bHost').classList.toggle('hide'
   const h=$('#coopHud');h.classList.toggle('hide',!on);if(!on)return;
   h.innerHTML=coop.host?`Co-op room <b>${coop.code}</b> · ${coopLive()?'Friend connected':'Waiting for a friend… (Esc for details)'}`:(coop.guest?(together()||coop.ppi<0?"Co-op · You're in your friend's world":"Co-op · Exploring on your own"):'Co-op · Connecting…');if(coopOn()&&coop.ppi>=0&&coop.ppi!==PI_)h.innerHTML+=' · '+esc(friendName())+' is on <b>'+PLANETS[coop.ppi].name+'</b>';$('#giftRow').classList.toggle('hide',!coopOn())}
 function coopFail(msg){leaveCoop();coopStatus(msg)}
-async function hostCoop(){if(coop.peer)return;coop.peer={};coopStatus('Starting…');try{await loadPeer()}catch(e){coop.peer=null;coopStatus("Couldn't load co-op. Check your internet connection.");return}
+// Two routes: a direct browser link (PeerJS), and a backup that passes messages through public Nostr relays
+// on the normal web port. The backup is what makes co-op work on phone hotspots, which block direct links.
+const EICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}]};
+function relayConn(to){const h={open:[],data:[],close:[]};const c={open:true,relay:true,peer:to,heard:Date.now(),
+  on(e,f){if(!h[e])return;h[e].push(f);if(e==='open')setTimeout(()=>{if(c.open)f()},0)},
+  send(m){if(c.open)NRelay.send({to:c.peer,m})},
+  close(){if(!c.open)return;c.open=false;clearInterval(c.iv);try{NRelay.send({to:c.peer,bye:1});NRelay.flush()}catch(e){}h.close.forEach(f=>f())},
+  _data(m){c.heard=Date.now();h.data.forEach(f=>f(m))}};
+  c.iv=setInterval(()=>{if(Date.now()-c.heard>15000)c.close()},1000);return c}
+function hostConn(c,code){if(coop.conn&&coop.conn.open){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),500)});return}
+  coop.conn=c;c.on('open',()=>{sendInit();SFX.pick();toast('Your friend joined!','#8cff4a');coopStatus('Friend connected. Room '+code+'.')});
+  c.on('data',onMsg);c.on('close',()=>{if(coop.conn!==c)return;coop.conn=null;coop.rp=null;remoteEarl.visible=false;toast('Your friend left','#ff9a8a');if(coop.peer)coopStatus('Room code: '+code+'. Waiting for a friend…')})}
+async function hostCoop(){if(coop.peer)return;coop.peer={};coopStatus('Starting…');try{await loadPeer()}catch(e){}
   let code='';for(let i=0;i<5;i++)code+=CODE_CH[Math.floor(rand()*CODE_CH.length)];
-  const peer=new Peer(peerId(code));coop.peer=peer;coop.host=true;coop.code=code;renderCoopUI();
-  peer.on('open',()=>coopStatus('Room code: '+code+'. Your friend opens the game, plays any campaign, presses Esc and joins with this code.'));
-  peer.on('connection',c=>{if(coop.conn){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),500)});return}
-    coop.conn=c;c.on('open',()=>{sendInit();SFX.pick();toast('Your friend joined!','#8cff4a');coopStatus('Friend connected. Room '+code+'.')});
-    c.on('data',onMsg);c.on('close',()=>{if(coop.conn!==c)return;coop.conn=null;coop.rp=null;remoteEarl.visible=false;toast('Your friend left','#ff9a8a');if(coop.peer)coopStatus('Room code: '+code+'. Waiting for a friend…')})});
-  peer.on('error',e=>{if(e.type==='unavailable-id'){leaveCoop();hostCoop();return}if(e.type==='peer-unavailable')return;coopFail('Co-op stopped ('+(e.type||'network')+'). Try hosting again.')})}
+  const ready=()=>coopStatus('Room code: '+code+'. Your friend opens the game, plays any campaign, presses Esc and joins with this code.');
+  let peer={};try{if(window.Peer)peer=new Peer(peerId(code),{config:EICE})}catch(e){}
+  coop.peer=peer;coop.host=true;coop.code=code;renderCoopUI();
+  const relayP=NRelay.open('earl/'+code,(f,d)=>{if(coop.peer!==peer||!d)return;const c=coop.conn;
+    if(c&&c.relay&&c.peer===f){if(d.bye)c.close();else if(d.m)c._data(d.m);return}
+    if(d.hello){if(c&&c.open){NRelay.send({to:f,m:{t:'full'}});return}hostConn(relayConn(f),code)}}).then(ok=>{if(coop.peer!==peer)return ok;if(ok)ready();return ok});
+  if(!peer.on){if(!await relayP&&coop.peer===peer)coopFail("Couldn't start co-op. Check your internet connection.");return}
+  peer.on('open',()=>{if(coop.peer===peer)ready()});
+  peer.on('connection',c=>hostConn(c,code));
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  peer.on('error',e=>{if(coop.peer!==peer)return;if(e.type==='unavailable-id'){leaveCoop();hostCoop();return}if(e.type==='peer-unavailable')return;
+    relayP.then(ok=>{if(coop.peer===peer&&!ok)coopFail('Co-op stopped ('+(e.type||'network')+'). Try hosting again.')})})}
 async function joinCoop(code){code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code||coop.peer)return;coop.peer={};coopStatus('Connecting to '+code+'…');
-  try{await loadPeer()}catch(e){coop.peer=null;coopStatus("Couldn't load co-op. Check your internet connection.");return}
-  const peer=new Peer();coop.peer=peer;coop.code=code;renderCoopUI();
-  const timer=setTimeout(()=>{if(!coop.guest&&coop.peer===peer)coopFail("Couldn't reach that game. Some networks block co-op; try again or on another network.")},15000);
-  peer.on('open',()=>{const c=peer.connect(peerId(code),{reliable:true});coop.conn=c;c.on('open',renderCoopUI);c.on('data',m=>{if(m&&m.t==='init')clearTimeout(timer);onMsg(m)});
+  try{await loadPeer()}catch(e){}
+  let peer={};try{if(window.Peer)peer=new Peer({config:EICE})}catch(e){}
+  coop.peer=peer;coop.code=code;renderCoopUI();let viaRelay=false;
+  const timer=setTimeout(()=>{if(!coop.guest&&coop.peer===peer)coopFail("Couldn't reach that game. Check the code, and that your friend is hosting on version "+GAME_VERSION+'.')},32000);
+  const goRelay=async()=>{if(viaRelay||coop.peer!==peer||coop.guest)return;viaRelay=true;const old=coop.conn;coop.conn=null;try{old&&old.close()}catch(e){}
+    coopStatus('Connecting to '+code+' by the backup route…');
+    const rc=relayConn('h');rc.host=null;rc.on('data',m=>{if(m&&m.t==='init')clearTimeout(timer);onMsg(m)});
+    rc.on('close',()=>{if(coop.conn!==rc)return;const was=coop.guest;leaveCoop();if(was)toast('Co-op ended','#ff9a8a')});
+    const ok=await NRelay.open('earl/'+code,(f,d)=>{if(coop.peer!==peer||!d||d.to!==NRelay.me)return;if(!rc.host){rc.host=f;rc.peer=f}if(f!==rc.host)return;
+      if(d.bye){rc.close();return}if(d.m){if(coop.conn!==rc){coop.conn=rc;renderCoopUI()}rc._data(d.m)}});
+    if(coop.peer!==peer)return;
+    if(!ok){clearTimeout(timer);coopFail("Couldn't reach the co-op servers. Check your internet connection.");return}
+    let n=0;const hi=setInterval(()=>{if(coop.peer!==peer||coop.conn===rc){clearInterval(hi);return}
+      if(++n>14){clearInterval(hi);clearTimeout(timer);coopFail('No game found with code '+code+'. Check the code and that your friend is still hosting.');return}
+      NRelay.send({hello:1})},1000);NRelay.send({hello:1})};
+  if(!peer.on){goRelay();return}
+  const slow=setTimeout(goRelay,7000);
+  peer.on('open',()=>{if(viaRelay)return;const c=peer.connect(peerId(code),{reliable:true});coop.conn=c;
+    c.on('open',()=>{if(viaRelay){try{c.close()}catch(e){}return}clearTimeout(slow);renderCoopUI()});
+    c.on('data',m=>{if(m&&m.t==='init')clearTimeout(timer);onMsg(m)});
     c.on('close',()=>{if(coop.conn!==c)return;const was=coop.guest;leaveCoop();if(was)toast('Co-op ended','#ff9a8a')})});
-  peer.on('error',e=>{clearTimeout(timer);coopFail(e.type==='peer-unavailable'?'No game found with code '+code+'. Check the code and that your friend is still hosting.':'Co-op stopped ('+(e.type||'network')+').')})}
+  peer.on('error',()=>{if(coop.guest)return;clearTimeout(slow);goRelay()})}
 function leaveCoop(){const p=coop.peer,c=coop.conn,wasGuest=coop.guest;coop.peer=null;coop.conn=null;coop.host=false;coop.guest=false;coop.rp=null;coop.ppi=-1;coop.pu=null;coop.pn='';coop.wasT=true;coop.vWarn=false;remoteEarl.visible=false;
-  try{c&&c.close&&c.close()}catch(e){}try{p&&p.destroy&&p.destroy()}catch(e){}
+  try{c&&c.close&&c.close()}catch(e){}try{p&&p.destroy&&p.destroy()}catch(e){}try{NRelay.close()}catch(e){}
   if(wasGuest){applyArmour();coop.rp=null}if(wasGuest&&coop.backup){S.won=!!coop.backup.won;Object.assign(S,coop.backup);coop.backup=null;if(mode!=='title'){buildWorld(S.planet);updQuest();updRes()}save()}
   coopStatus('Play this world with a friend. Free, no account needed.')}
 function sendInit(){send({t:'init',pi:PI_,pl:S.pl,sb:!!S.sandbox})}
@@ -1907,7 +1942,7 @@ $('#bGift').onclick=sendGift;$('#giftAmt').addEventListener('keydown',e=>{if(e.k
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
 $('#pName').value=myName;$('#pName').addEventListener('input',e=>{myName=e.target.value.trim().slice(0,16);lsSet('earl-name',myName)});
-$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: an All games button on the title screen and pause menu takes you back to the game picker';
+$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: co-op now works on phone hotspots and strict networks, with a backup route when a direct link is blocked';
 
 /* ---------------- world mobs ---------------- */
 function makeWalker(kind,hx,hz,boss){

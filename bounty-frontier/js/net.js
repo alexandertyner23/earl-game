@@ -8,13 +8,9 @@
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s); }); }
 const withTimeout = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw new Error('slow'); })]);
 function loadPeer() { return window.Peer ? Promise.resolve() : loadScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'); }
-function loadMqtt() { return window.mqtt ? Promise.resolve() : loadScript('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js'); }
 const peerId = code => 'bountyfrontier-' + code.toLowerCase();
-// extra relay servers so players on strict home/school networks can still reach each other
-const ICE = { iceServers: [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+const ICE = { iceServers: [   // PeerJS's and Open Relay's free TURN servers have shut down; the Nostr relay below covers hotspots
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
 ] };
 
 // ---- route 1: a direct browser-to-browser link (PeerJS / WebRTC). The leader's browser relays for everyone.
@@ -35,7 +31,7 @@ function startPeerHost(code) {
 }
 function startPeerJoin(code) {
   return new Promise(res => {
-    let settled = false; const done = v => { if (!settled) { settled = true; res(v); } }; setTimeout(() => done('slow'), 10000);
+    let settled = false; const done = v => { if (!settled) { settled = true; res(v); } }; setTimeout(() => done('slow'), 7000);
     const peer = new Peer({ config: ICE }); Net.peer = peer;
     peer.on('open', () => {
       const c = peer.connect(peerId(code), { reliable: true });
@@ -49,36 +45,24 @@ function startPeerJoin(code) {
 }
 
 // ---- route 2: a public message relay over a secure web socket, for when the direct link is blocked.
-const RX = { c: null, topic: '', last: 0, heard: 0, q: null };
-const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const RX = { last: 0, heard: 0 };
 async function startRelay(code) {
-  try { await withTimeout(loadMqtt(), 8000); } catch (e) { return false; }
-  RX.topic = 'bountyfrontier/v1/' + code.toLowerCase();
-  for (const url of RELAYS) {
-    const ok = await new Promise(res => {
-      let c; try { c = mqtt.connect(url, { connectTimeout: 7000, reconnectPeriod: 2000, clean: true, clientId: 'bf' + Math.random().toString(36).slice(2, 10) }); } catch (e) { return res(false); }
-      const t = setTimeout(() => { try { c.end(true); } catch (e) {} res(false); }, 8000);
-      c.once('connect', () => c.subscribe(RX.topic, err => { clearTimeout(t); if (err) { try { c.end(true); } catch (e) {} res(false); } else { RX.c = c; res(true); } }));
-      c.on('message', (tp, buf) => {
-        let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
-        if (!d || typeof d !== 'object' || !d.id) return; const id = String(d.id).slice(0, 20); if (id === Net.me) return;
-        for (const o of PX.conns) if (o.pid === id) return;   // our own echo of a direct-link rider
-        RX.heard = performance.now();
-        if (d.bye) dropPeer(id); else gotPeer(id, d.s);
-        // the leader passes relay riders' updates on to riders on the direct link
-        if (PX.conns.size) for (const o of PX.conns) if (o.open) try { o.send(d); } catch (e) {}
-      });
-    });
-    if (ok) return true;
-  }
-  return false;
+  // relay through public Nostr servers on the normal web port (443), which phone hotspots allow
+  return NRelay.open('bountyfrontier/v2/' + code.toLowerCase(), (f, d) => {
+    if (!d || typeof d !== 'object' || !d.id) return; const id = String(d.id).slice(0, 20); if (id === Net.me) return;
+    for (const o of PX.conns) if (o.pid === id) return;   // our own echo of a direct-link rider
+    RX.heard = performance.now();
+    if (d.bye) dropPeer(id); else gotPeer(id, d.s);
+    // the leader passes relay riders' updates on to riders on the direct link
+    if (PX.conns.size) for (const o of PX.conns) if (o.open) try { o.send(d); } catch (e) {}
+  });
 }
 function relaySend(m, force) {
-  if (!RX.c || !RX.c.connected) return;
+  if (!NRelay.up) return;
   const n = performance.now(); if (!force && !m.bye && m.id === Net.me && n - RX.last < 110) return; if (m.id === Net.me) RX.last = n;   // about 9 updates a second through the relay
-  try { RX.c.publish(RX.topic, JSON.stringify(m), { qos: 0 }); } catch (e) {}
+  NRelay.send(m); if (force) NRelay.flush();
 }
-function stopRelay() { if (RX.c) { try { RX.c.end(true); } catch (e) {} RX.c = null; } }
+function stopRelay() { NRelay.close(); }
 
 async function startNet(code, hosting) {
   Net.code = code; Net.mode = 'posse'; Net.me = '?'; let room = null;

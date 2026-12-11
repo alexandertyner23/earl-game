@@ -193,7 +193,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: shots land where you aim, bullets stop at cacti, rocks, trees and the train, riders sit in the saddle, and Esc → Controls shows every key`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: co-op works on phone hotspots and strict networks, through a backup route when a direct link is blocked`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
