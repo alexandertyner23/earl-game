@@ -44,6 +44,8 @@ function updViewModel(dt) {
 }
 const beacon = new T.Mesh(new T.CylinderGeometry(1.4, 1.4, 420, 8, 1, true), new T.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.32, depthWrite: false, fog: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
 scene.add(beacon);
+const wpBeam = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, 420, 8, 1, true), new T.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.3, depthWrite: false, fog: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+wpBeam.visible = false; scene.add(wpBeam);
 function updCamera(dt) {
   if (state === 'menu' || state === 'loading') {
     const t = TOWNS[0]; menuA += dt * 0.04; const cx = t.x + Math.cos(menuA) * 130, cz = t.z + Math.sin(menuA) * 130;

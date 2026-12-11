@@ -101,13 +101,23 @@ $('#shopclose').onclick = closeOverlays;
 
 // ---------------- map ----------------
 function toggleMap() { if ($('#map').classList.contains('hide')) { openOverlay('#map'); drawBigMap(); } else closeOverlays(); }
-$('#map').onclick = toggleMap;
+$('#map').onclick = e => {
+  const c = $('#mapc'); if (e.target !== c) { toggleMap(); return; }
+  const r = c.getBoundingClientRect(), wx = (e.clientX - r.left) / r.width * WS - HALF, wz = (e.clientY - r.top) / r.height * WS - HALF;
+  if (save.wp && Math.hypot(save.wp[0] - wx, save.wp[1] - wz) < WS * 0.02) { save.wp = null; toast('Waypoint removed', ''); }
+  else { save.wp = [Math.round(wx), Math.round(wz)]; toast('Waypoint set', 'Follow the gold marker on your compass'); sfx.tag(); }
+  persist(); drawBigMap();
+};
+// the waypoint: a gold marker on the compass and minimap, and a gold beam in the sky; it clears when you get there
+const WP_GOLD = '#ffd24a';
+function wpTick() { if (save.wp && state === 'play' && Math.hypot(save.wp[0] - P.x, save.wp[1] - P.z) < 12) { save.wp = null; persist(); toast('You made it', 'Waypoint reached'); sfx.tag(); } }
 function drawBigMap() {
   const c = $('#mapc'), x = c.getContext('2d'), S = c.width, m = v => (v + HALF) / WS * S; x.drawImage(mapImg, 0, 0, S, S);
   x.textAlign = 'center'; x.font = 'bold 15px Alegreya Sans, sans-serif';
   HIDE.forEach((o, i) => { const st = world.hide[i] ? world.hide[i].st : 0; x.fillStyle = st === 2 ? '#5a6a3a' : '#8a1a10'; x.beginPath(); x.moveTo(m(o.x), m(o.z) - 8); x.lineTo(m(o.x) + 8, m(o.z) + 6); x.lineTo(m(o.x) - 8, m(o.z) + 6); x.fill(); x.fillStyle = '#2a1a0f'; x.fillText(o.n + (st === 2 ? ' (cleared)' : ''), m(o.x), m(o.z) + 22); });
   x.font = 'bold 18px Rye, serif'; TOWNS.forEach(t => { x.fillStyle = '#fff3d2'; x.strokeStyle = '#2a1a0f'; x.lineWidth = 4; x.strokeText(t.n, m(t.x), m(t.z) - 16); x.fillText(t.n, m(t.x), m(t.z) - 16); });
   for (const l of world.loot.values()) { x.fillStyle = '#ffd24a'; x.beginPath(); x.arc(m(l.x), m(l.z), 4, 0, 7); x.fill(); }
+  if (save.wp) { const wx = m(save.wp[0]), wy = m(save.wp[1]); x.fillStyle = WP_GOLD; x.strokeStyle = '#1a0f08'; x.lineWidth = 3; x.beginPath(); x.moveTo(wx, wy); x.lineTo(wx - 9, wy - 16); x.arc(wx, wy - 18, 9, Math.PI * 0.85, Math.PI * 2.15); x.closePath(); x.stroke(); x.fill(); x.fillStyle = '#1a0f08'; x.beginPath(); x.arc(wx, wy - 18, 3.5, 0, 7); x.fill(); }
   const tp = targetPos(); if (tp) { x.fillStyle = '#ff3a1a'; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(m(tp.x), m(tp.z), 9, 0, 7); x.fill(); x.stroke(); }
   for (const e of world.en.values()) if (e.k === 4 && e.st !== 3) { x.fillStyle = '#2a5ad8'; x.beginPath(); x.arc(m(e.rx ?? e.x), m(e.rz ?? e.z), 4, 0, 7); x.fill(); }
   for (const r of Net.peers.values()) if (r.s && r.s.p) { x.fillStyle = COLORS[+r.s.c] || '#fff'; x.beginPath(); x.arc(m(+r.s.p[0]), m(+r.s.p[2]), 6, 0, 7); x.fill(); }
@@ -215,7 +225,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: dynamite (G), aim down the sights in first person, new gun models, a gunsmith, stables and general store in every town, a faster train and horse, and 5-star chases you can win`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: click the map (Tab) to set a waypoint, then follow the gold marker on your compass`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
@@ -232,6 +242,7 @@ function updHud(dt) {
   vig = Math.max(0, vig - dt * 0.6); $('#vig').style.opacity = (vig + (P.hp < 35 ? 0.35 : 0)).toFixed(2);
   $('#xh').className = P.aim ? 'aim' : '';
   const tp = targetPos();
+  wpTick(); wpBeam.visible = !!save.wp && state === 'play'; if (save.wp) { const gy = hAt(save.wp[0], save.wp[1]); wpBeam.position.set(save.wp[0], gy + 210, save.wp[1]); wpBeam.material.opacity = clamp((Math.hypot(save.wp[0] - P.x, save.wp[1] - P.z) - 20) / 120, 0, 0.3); }
   beacon.visible = !!tp && state === 'play'; if (tp) { beacon.position.set(tp.x, tp.y + 210, tp.z); beacon.material.opacity = clamp((dist2(tp, P) - 30) / 150, 0, 0.35); }
   // compass
   const W = cmp.width; cmx.clearRect(0, 0, W, cmp.height); cmx.fillStyle = 'rgba(26,15,8,.55)'; cmx.fillRect(0, 6, W, 26);
@@ -243,6 +254,9 @@ function updHud(dt) {
   if (Math.hypot(HZ.x - P.x, HZ.z - P.z) > 30 && !P.mounted) mark(HZ.x, HZ.z, '#d9b88a');
   const c0 = myCarry(); if (c0) { let bt = TOWNS[0], bd = 1e9; for (const t of TOWNS) { const d = Math.hypot(t.sheriff.x - P.x, t.sheriff.z - P.z); if (d < bd) { bd = d; bt = t; } } mark(bt.sheriff.x, bt.sheriff.z, '#ffd27a', true); }
   if (tp) mark(tp.x, tp.z, '#ff3a1a', true);
+  if (save.wp) { const o = wrapDeg(bearing(save.wp[0] - P.x, save.wp[1] - P.z) - cb), px = W / 2 + clamp(o, -86, 86) * ppd, dm = Math.round(Math.hypot(save.wp[0] - P.x, save.wp[1] - P.z));
+    cmx.fillStyle = WP_GOLD; cmx.strokeStyle = '#1a0f08'; cmx.lineWidth = 2; cmx.beginPath(); cmx.moveTo(px, 1); cmx.lineTo(px + 7, 9); cmx.lineTo(px, 17); cmx.lineTo(px - 7, 9); cmx.closePath(); cmx.stroke(); cmx.fill();
+    cmx.font = 'bold 12px Alegreya Sans, sans-serif'; cmx.fillStyle = '#ffe9a8'; cmx.fillText(dm >= 1000 ? (dm / 1000).toFixed(1) + ' km' : dm + ' m', clamp(px, 22, W - 22), 29); }
   cmx.fillStyle = '#ffe39c'; cmx.fillRect(W / 2 - 1, 4, 2, 30);
   drawMini(tp);
   // revolver cylinder / magazine
@@ -289,6 +303,7 @@ function drawMini(tp) {
   for (const e of world.en.values()) { if (e.st === 3) continue; const [x, y] = w2m(e.rx ?? e.x, e.rz ?? e.z); if (Math.hypot(x - S / 2, y - S / 2) > S / 2) continue; mx.fillStyle = e.k === 4 ? '#2a5ad8' : e.k === 5 ? '#4a4a6a' : e.boss ? '#ff2a10' : '#b0281a'; mx.beginPath(); mx.arc(x, y, e.boss ? 4.5 : 3, 0, 7); mx.fill(); }
   { const [x, y] = w2m(HZ.x, HZ.z); mx.fillStyle = '#6b4226'; mx.beginPath(); mx.arc(x, y, 3.5, 0, 7); mx.fill(); }
   for (const r of Net.peers.values()) if (r.s && r.s.p) { const [x, y] = w2m(+r.s.p[0], +r.s.p[2]); mx.fillStyle = COLORS[+r.s.c] || '#fff'; mx.strokeStyle = '#000'; mx.beginPath(); mx.arc(x, y, 4, 0, 7); mx.fill(); mx.stroke(); }
+  if (save.wp) { let [x, y] = w2m(save.wp[0], save.wp[1]); const dx = x - S / 2, dy = y - S / 2, d = Math.hypot(dx, dy); if (d > S / 2 - 8) { x = S / 2 + dx / d * (S / 2 - 8); y = S / 2 + dy / d * (S / 2 - 8); } mx.fillStyle = WP_GOLD; mx.strokeStyle = '#1a0f08'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(x, y - 7); mx.lineTo(x + 6, y); mx.lineTo(x, y + 7); mx.lineTo(x - 6, y); mx.closePath(); mx.fill(); mx.stroke(); }
   if (tp) { let [x, y] = w2m(tp.x, tp.z); const dx = x - S / 2, dy = y - S / 2, d = Math.hypot(dx, dy); if (d > S / 2 - 8) { x = S / 2 + dx / d * (S / 2 - 8); y = S / 2 + dy / d * (S / 2 - 8); } mx.fillStyle = '#ff3a1a'; mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath(); mx.arc(x, y, 6, 0, 7); mx.fill(); mx.stroke(); }
   mx.translate(S / 2, S / 2); mx.rotate(bearing(Math.sin(P.cy), Math.cos(P.cy)) * Math.PI / 180); mx.fillStyle = '#fff6dc'; mx.strokeStyle = '#1a0f08'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, -8); mx.lineTo(6, 6); mx.lineTo(0, 3); mx.lineTo(-6, 6); mx.closePath(); mx.fill(); mx.stroke();
   mx.restore();

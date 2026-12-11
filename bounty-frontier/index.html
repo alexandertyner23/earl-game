@@ -109,7 +109,7 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 #dtext{font:clamp(48px,10vw,120px)/1 Rye,serif;color:#ffe7a8;text-shadow:4px 4px 0 #5a1a0e;transform:translateY(-24vh)}
 #downui{position:fixed;inset:0;z-index:6;pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(60,0,0,.2),rgba(60,0,0,.75))}
 #downui div{text-align:center}#downui h2{font-size:56px;margin:0;color:#ffb39c;text-shadow:3px 3px 0 #000}
-#map canvas{width:min(84vmin,640px);height:min(84vmin,640px);border:6px solid var(--leather);border-radius:6px;box-shadow:0 0 0 3px var(--brass),8px 8px 0 rgba(0,0,0,.4)}
+#map canvas{cursor:crosshair;width:min(84vmin,640px);height:min(84vmin,640px);border:6px solid var(--leather);border-radius:6px;box-shadow:0 0 0 3px var(--brass),8px 8px 0 rgba(0,0,0,.4)}
 #map .cap{text-align:center;margin-top:10px;font-weight:800}
 
 .bar.de i{background:linear-gradient(#e8e0c8,#b8a46a)}.bar.de.ready{box-shadow:0 0 6px #ffe7a0}
@@ -218,7 +218,7 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
   <div class="bfoot"><button id="shopclose">Leave the store</button></div>
 </div></div></div>
 
-<div id="map" class="ov hide"><div><canvas id="mapc" width="640" height="640"></canvas><div class="cap">Tab to close · red marks your bounty · triangles are gang hideouts · blue dots are lawmen</div></div></div>
+<div id="map" class="ov hide"><div><canvas id="mapc" width="640" height="640"></canvas><div class="cap">Click the map to set a waypoint (click it again to remove) · Tab to close · red marks your bounty · triangles are gang hideouts · blue dots are lawmen</div></div></div>
 <div id="duelui" class="hide"><div id="dtext"></div></div>
 <div id="downui" class="hide"><div><h2>You're down</h2><p id="downt"></p></div></div>
 

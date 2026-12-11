@@ -5,7 +5,7 @@
 // The files in js/ are plain scripts loaded in order by index.html, so no build step is needed
 // and the folder can be served as-is by GitHub Pages.
 // ============================================================
-const GAME_VERSION = '1.07';
+const GAME_VERSION = '1.08';
 const T = THREE, $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, R = (a, b) => a + Math.random() * (b - a);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -52,7 +52,7 @@ save.ammo = Object.assign({ p: 36, r: 0, s: 0 }, save.ammo && typeof save.ammo =
 for (const k of ['p', 'r', 's']) save.ammo[k] = clamp(Math.round(+save.ammo[k] || 0), 0, 999);
 save.money = Math.max(0, Math.round(+save.money || 0)); save.honor = clamp(Number.isFinite(+save.honor) ? +save.honor : 50, 0, 100);
 save.tonics = clamp(Math.round(+save.tonics || 0), 0, 20); save.de = clamp(Number.isFinite(+save.de) ? +save.de : 100, 0, 100);
-save.fp = !!save.fp; save.dyn = clamp(Math.round(save.dyn == null ? 2 : +save.dyn || 0), 0, 20);
+save.fp = !!save.fp; if (!(Array.isArray(save.wp) && save.wp.length === 2 && save.wp.every(Number.isFinite))) save.wp = null; save.dyn = clamp(Math.round(save.dyn == null ? 2 : +save.dyn || 0), 0, 20);
 if (!Array.isArray(save.pos) || save.pos.length !== 2 || !save.pos.every(Number.isFinite)) save.pos = null;
 const persist = () => { try { localStorage.setItem('bf.save', JSON.stringify(save)); } catch (e) {} };
 
