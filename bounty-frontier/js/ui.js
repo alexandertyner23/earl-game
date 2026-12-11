@@ -154,6 +154,9 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 function pause() { state = 'pause'; P.aim = false; for (const k in K) K[k] = false; $('#pause').classList.remove('hide'); $('#pinfo').textContent = Net.mode === 'posse' ? `Posse code ${Net.code} — the world keeps turning while you're paused.` : 'Game paused. Your progress saves by itself.'; $('#music').textContent = 'Music: ' + (save.music ? 'on' : 'off'); }
 $('#resume').onclick = () => { $('#pause').classList.add('hide'); state = 'play'; audio(); relook(); };
 $('#quit').onclick = () => { saveNow(); location.hash = ''; location.reload(); };
+$('#home').onclick = () => { saveNow(); location.href = '../'; };
+// the game picker only exists on the website, not on the claude.ai copy
+if (!/\/bounty-frontier\//.test(location.pathname)) { $('#home').remove(); $('#homelink').parentNode.remove(); }
 $('#music').onclick = () => { setMusic(!save.music); $('#music').textContent = 'Music: ' + (save.music ? 'on' : 'off'); };
 
 // ---------------- title menu ----------------
@@ -186,7 +189,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: three towns, alive-or-dead bounties with the lasso, Dead Eye, shops, wanted levels, payroll trains, duels, day and night`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: an All games button on the title screen and pause menu takes you back to the game picker`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 

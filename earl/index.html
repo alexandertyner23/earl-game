@@ -180,7 +180,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <p>Earl is a small green alien with a big red hat. When the Kruggs kidnap his wife Pearl, he sets out to build an empire big enough to get her back, one planet at a time.</p>
   <div id="camps"></div>
   <form id="newCamp" class="newc"><input id="campName" maxlength="40" autocomplete="off" placeholder="Name your campaign" aria-label="Campaign name"><button class="go" type="submit">New campaign</button></form>
-  <button id="bImport" type="button">Import a save</button> <button id="bSpec" type="button">Spectator mode</button>
+  <button id="bImport" type="button">Import a save</button> <button id="bSpec" type="button">Spectator mode</button> <button id="bHome" type="button">← All games</button>
   <div class="keys"><kbd>W / S or ↑ / ↓</kbd><span>Walk forward / back</span><kbd>A / D or ← / →</kbd><span>Turn left / right</span><kbd>Mouse / trackpad</kbd><span>Move the crosshair, click to zap (hold to keep firing)</span><kbd>1 – 8 / scroll</kbd><span>Switch weapons</span><kbd>R / F</kbd><span>Look up / down</span><kbd>Q / Z</kbd><span>Side-step</span><kbd>M</kbd><span>Switch to classic mouse-look</span><kbd>Space / Shift</kbd><span>Jump / sprint</span><kbd>I</kbd><span>Inventory</span><kbd>B / G</kbd><span>Hoverbike / grappling hook (build them at the Zap Shack)</span><kbd>C</kbd><span>Dive while swimming</span><kbd>E</kbd><span>Talk, build, board the saucer</span><kbd>V</kbd><span>Look at Earl (third person)</span><kbd>Esc</kbd><span>Pause · play co-op with a friend</span></div>
   <p style="font-size:13px;margin-top:16px;color:#8f98bf">Best with keyboard and mouse. Progress saves in this browser.</p>
 </div></div>
@@ -205,7 +205,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 <div id="spec" class="hide"><div class="pan"><b id="specName"></b><span>W A S D fly · drag the mouse to look · Space up · C down · Shift fast · 1 – 9 change world · Esc leave</span></div><div id="specW"></div></div>
 <div id="help" class="hide"><span id="aimMode">Cursor aim</span> · <kbd>M</kbd> switch · <kbd>A</kbd><kbd>D</kbd> turn · <kbd>E</kbd> interact · <kbd>I</kbd> inventory · <kbd>K</kbd> skills · <kbd>V</kbd> camera · <kbd>N</kbd> music · <kbd>B</kbd> bike · <kbd>G</kbd> hook · <kbd>Esc</kbd> pause</div>
 
-<div id="pause" class="ov hide"><h2>Paused</h2><p>Earl is waiting patiently. Click to jump back in.</p><button class="go" id="bResume">Resume</button><button id="bTitle">Title screen</button><button id="bMusic">Music: on</button><button id="bGfx">Graphics: Best</button>
+<div id="pause" class="ov hide"><h2>Paused</h2><p>Earl is waiting patiently. Click to jump back in.</p><button class="go" id="bResume">Resume</button><button id="bTitle">Title screen</button><button id="bHome2">All games</button><button id="bMusic">Music: on</button><button id="bGfx">Graphics: Best</button>
 <div id="coopBox"><h3>Co-op</h3><p id="coopSt"></p><div id="nameRow"><input id="pName" maxlength="16" autocomplete="off" placeholder="Your name (shown to your friend)" aria-label="Your name"></div><button class="go" id="bHost">Host a game</button><div id="joinRow"><input id="joinCode" maxlength="8" autocomplete="off" placeholder="Room code" aria-label="Room code"><button id="bJoin">Join</button></div><div id="giftRow" class="hide"><input id="giftAmt" type="number" min="1" step="1" inputmode="numeric" placeholder="Credits" aria-label="Credits to give"><button id="bGift">Give to friend</button></div><button id="bLeave" class="hide">Leave co-op</button></div></div>
 <div id="xfer" class="ov hide"><div class="card"><h2 id="xH" style="margin:0 0 8px"></h2><p id="xP"></p><textarea id="xTa" rows="6" spellcheck="false" aria-label="Save code"></textarea><div class="row"><button class="go" id="xGo"></button><button id="xClose">Close</button></div></div></div>
 <div id="dead" class="ov hide"><h2>Earl got zapped</h2><p id="deadp">The saucer beams him back…</p></div>
@@ -330,7 +330,7 @@ const farmRate=lv=>[0,2,3.5,5.5][lv]||0;const farmCap=lv=>lv*25;
 const farmCost=(i,lv)=>lv>=3?undefined:Math.max(80,Math.round(PLANETS[i].outpost*1.5))*[1,3,8][lv];
 const lootVal=i=>Math.round(4*Math.pow(1.7,PLANETS[i].tier));
 
-const GAME_VERSION='2.3';
+const GAME_VERSION='2.4';
 const UPG={
  blaster:{name:'Weapon Power',desc:'Level 1 gets you the Zap Blaster. Every level after makes all your weapons hit harder.',costs:[40,140,360,800,1700,3400,6800,13500]},
  suit:{name:'Suit Plating',desc:'More health, whatever armour you wear. The fur trim is load-bearing.',costs:[80,280,700,1500,3200,6400]},
@@ -1614,6 +1614,7 @@ $('#bResume').onclick=()=>{setMode('play');requestLock()};
 $('#pause').addEventListener('click',e=>{if(e.target.id==='pause'){setMode('play');requestLock()}});
 $('#bMusic').onclick=toggleMusic;$('#bMusic').textContent='Music: '+(musicOn?'on':'off');
 $('#bTitle').onclick=()=>{if(coop.peer)leaveCoop();save();setMode('title')};
+$('#bHome').onclick=()=>{location.href='../'};$('#bHome2').onclick=()=>{if(coop.peer)leaveCoop();save();location.href='../'};
 function startGame(){audioInit();if(!S.sandbox)advance(true);save();gun.visible=S.up.blaster>0;applyArmour();setWeapon(S.weps.includes(S.wep)?S.wep:'zap',true);pl.shield=0;S.hp=Math.min(S.hp||maxHp(),maxHp());buildWorld(S.planet);setMode('play');requestLock();updRes();updQuest();setTimeout(()=>transmit(S.sandbox?"Welcome to the testing ground, Earl! Everything's unlocked and the credits never run out. Board the saucer and warp anywhere. Planets stay hostile and bosses come back every time you visit.":Q[S.quest].m),900)}
 function renderCamps(){const box=$('#camps');box.innerHTML='';
   slots.list.slice().sort((a,b)=>(b.at||0)-(a.at||0)).forEach(c=>{const r=document.createElement('div');r.className='camp';
@@ -1906,7 +1907,7 @@ $('#bGift').onclick=sendGift;$('#giftAmt').addEventListener('keydown',e=>{if(e.k
 $('#joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinCoop($('#joinCode').value)});
 coopStatus('Play this world with a friend. Free, no account needed.');
 $('#pName').value=myName;$('#pName').addEventListener('input',e=>{myName=e.target.value.trim().slice(0,16);lsSet('earl-name',myName)});
-$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: raids are gone (they could crash the game). Your farms all keep producing. Outpost turrets still shoot nearby mobs';
+$('#ver').innerHTML='<b>Version '+GAME_VERSION+'</b> New: an All games button on the title screen and pause menu takes you back to the game picker';
 
 /* ---------------- world mobs ---------------- */
 function makeWalker(kind,hx,hz,boss){
