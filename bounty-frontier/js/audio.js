@@ -41,6 +41,7 @@ const sfx = {
   bell() { [523, 1046, 1569, 2093].forEach((f, i) => osc('sine', f, f * 0.995, 2.2 - i * 0.3, 0.35 / (i + 1))); },
   whistle(v) { if (v < 0.03) return; [440, 554, 659].forEach(f => osc('sawtooth', f * 0.98, f, 1.4, 0.05 * v)); [440, 554, 659].forEach(f => osc('sawtooth', f * 0.98, f, 0.9, 0.04 * v, 1.6)); },
   coin() { osc('square', 988, 988, 0.08, 0.12); osc('square', 1319, 1319, 0.35, 0.12, 0.08); },
+  rattle(v = 1) { for (let i = 0; i < 6; i++) nz(0.05, 5200, 3800, 0.09 * v, 'highpass', 2, i * 0.06); },
   neigh() { osc('sawtooth', 700, 350, 0.6, 0.08); },
   ricochet(v = 1) { if (v < 0.05) return; osc('sine', R(2600, 3400), R(700, 1000), R(0.35, 0.55), 0.09 * v); nz(0.05, 4000, 2000, 0.15 * v, 'highpass'); },
   thud() { nz(0.12, 400, 90, 0.4); },

@@ -97,7 +97,7 @@ function animMan(m, dt, s) {
   u.st = Math.max(0, (u.st || 0) - dt); u.body.rotation.x = -Math.sin(Math.min(1, u.st / 0.32) * Math.PI) * 0.35;
 }
 function muzzleOf(m, left) { const u = m.userData; m.updateMatrixWorld(true); return (left ? u.mzL : u.mzR).getWorldPosition(new T.Vector3()); }
-function makeHorse(col) {
+function makeHorse(col, bare = false) {
   const g = new T.Group(), body = new T.Group(), u = { body }, dark = '#241812'; g.add(body); g.rotation.order = 'YXZ';
   bx(0.78, 0.85, 2.0, col, 0, 1.5, 0, body);
   const neck = bx(0.42, 1.0, 0.5, col, 0, 2.05, 0.95, body); neck.rotation.x = 0.6;
@@ -105,7 +105,7 @@ function makeHorse(col) {
   const head = bx(0.36, 0.38, 0.8, col, 0, 2.45, 1.45, body); head.rotation.x = 0.35;
   bx(0.1, 0.22, 0.1, col, 0.12, 2.75, 1.2, body); bx(0.1, 0.22, 0.1, col, -0.12, 2.75, 1.2, body);
   const tail = bx(0.16, 0.9, 0.18, dark, 0, 1.4, -1.1, body); tail.rotation.x = -0.45;
-  bx(0.82, 0.14, 0.7, '#5a3218', 0, 1.97, -0.05, body); bx(0.84, 0.5, 0.06, '#5a3218', 0, 1.75, -0.05, body);
+  if (!bare) { bx(0.82, 0.14, 0.7, '#5a3218', 0, 1.97, -0.05, body); bx(0.84, 0.5, 0.06, '#5a3218', 0, 1.75, -0.05, body); }
   u.legs = [];
   for (const [x, z] of [[0.26, 0.75], [-0.26, 0.75], [0.26, -0.75], [-0.26, -0.75]]) { const p = new T.Group(); p.position.set(x, 1.15, z); bx(0.18, 1.1, 0.22, col, 0, -0.55, 0, p); bx(0.2, 0.14, 0.24, dark, 0, -1.08, 0, p); body.add(p); u.legs.push(p); }
   g.userData = u; return g;

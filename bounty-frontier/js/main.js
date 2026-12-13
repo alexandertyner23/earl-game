@@ -37,7 +37,7 @@ function updEnemies(dt) {
     e.rx = lerp(e.rx, e.x, k); e.ry = lerp(e.ry, e.y, k); e.rz = lerp(e.rz, e.z, k); e.ryaw = angLerp(e.ryaw, e.yaw, k);
     const far = Math.hypot(e.rx - camera.position.x, e.rz - camera.position.z) > 700; v.g.visible = !far; if (far) continue;
     // name tags: the bounty target, gang bosses
-    const want = e.b || (world.act && e.id === world.act.tid) ? (world.act ? world.act.nm : e.name) : e.boss ? 'Gang boss' : e.k === 4 ? 'Lawman' : null;
+    const want = e.b || (world.act && e.id === world.act.tid) ? (world.act ? world.act.nm : e.name) : e.boss ? 'Gang boss' : e.k === 4 ? 'Lawman' : rivalName(e.id);
     if (want !== v.named) { if (v.tag) v.g.remove(v.tag); v.tag = want ? tagSprite(want, e.k === 4 ? '#9ac0ff' : want === 'Gang boss' ? '#ffc09a' : '#ff8a6a') : null; if (v.tag) { v.tag.position.y = (v.hs ? 0.95 : 0) + 2.75; v.g.add(v.tag); } v.named = want; }
     // carried over a shoulder or across a saddle
     if (e.carrier) {
@@ -167,7 +167,7 @@ function frame(now) {
   if (isHost()) simWorld(wdt); else clientWorld(wdt);
   placeTrain(world.ts);
   if (state === 'play' || state === 'pause') { updatePlayer(dt); updDuel(rdt); updDeadEye(rdt); updChallenge(dt); updWanted(rdt); }
-  updLocalVis(dt); updEnemies(dt); updRemote(dt); updFolk(dt); updLoot(); updFx(dt); updDynamite(dt); updCamera(rdt); updSky();
+  updLocalVis(dt); updEnemies(dt); updRemote(dt); updFolk(dt); updLife(dt); updLoot(); updFx(dt); updDynamite(dt); updCamera(rdt); updSky();
   streamT -= rdt; if (streamT <= 0) { streamT = 0.1; updWorldStream(false); }
   sky.position.copy(camera.position);
   if (state === 'play' || state === 'pause') updHud(rdt);
@@ -185,7 +185,7 @@ setInterval(() => {
 // ---------------- start-up ----------------
 async function boot() {
   try { await Promise.race([document.fonts.load('64px Rye'), sleep(2500)]); await Promise.race([document.fonts.load('bold 52px "Alegreya Sans"'), sleep(1000)]); } catch (e) {}
-  buildTrack(); buildTowns(); buildTelegraph(); buildHideouts(); buildNature(); groundCheck(); refreshTelegraph(); buildEdge(); buildTrain(); buildMapImage(); buildFolk(); initHideouts();
+  buildTrack(); buildTowns(); buildTelegraph(); buildHideouts(); buildLandmarks(); buildNature(); groundCheck(); refreshTelegraph(); buildEdge(); buildTrain(); buildMapImage(); buildFolk(); initHideouts();
   rebuildHorse(); rebuildMan();
   placeTrain(world.ts); placeTrain(world.ts);
   updCamera(0); updWorldStream(true); updSky();

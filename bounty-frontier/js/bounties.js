@@ -113,6 +113,7 @@ function handleEv(from, ev, mine) {
     case 'law': if (fromHost && toMe) toast('The law is coming', 'Beat every lawman they send, or outgallop them and stay out of sight'); break;
     case 'dyn': if (Array.isArray(ev.p) && Array.isArray(ev.v)) spawnDyn(ev.p.map(Number), ev.v.map(Number), mine); break;
     case 'tk': if (!mine) { const f = FOLK.find(q => q.t === +ev.tw && q.i === +ev.i); if (f && !f.dead) killFolk(f, +ev.dx || 0, +ev.dz || 0); } break;
+    default: lifeEv(from, ev, mine, fromHost, toMe); break;
     case 'dl': if (!mine) feed(`${nameOf(from)} won a duel in ${TOWNS[+ev.tw] ? TOWNS[+ev.tw].n : 'town'}`); break;
   }
 }
@@ -122,7 +123,7 @@ function enemyShot(ev) {
   const a = v && v.g.visible ? muzzleOf(v.m) : { x: e.rx ?? e.x, y: (e.ry ?? e.y) + 1.5 + (MOUNTED(e.k) ? 0.95 : 0), z: e.rz ?? e.z };
   const b = { x: tp.x + (ev.h ? 0 : R(-1.6, 1.6)), y: tp.y + (ev.h ? 1.3 : R(0.3, 2.6)), z: tp.z + (ev.h ? 0 : R(-1.6, 1.6)) };
   if (gun === 'shotgun') for (let i = 0; i < 3; i++) tracer(a, { x: b.x + R(-0.8, 0.8), y: b.y + R(-0.5, 0.5), z: b.z + R(-0.8, 0.8) }); else tracer(a, b);
-  flash(a.x, a.y, a.z, gun === 'shotgun'); sfx.shot(volAt(a.x, a.y, a.z) * 0.9, gun);
+  flash(a.x, a.y, a.z, gun === 'shotgun'); sfx.shot(volAt(a.x, a.y, a.z) * 0.9, gun); scareAt(a.x, a.z);
   if (!ev.h) { const gy = hAt(b.x, b.z); dust(b.x, gy + 0.2, b.z, 3); if (ev.to === Net.me && Math.random() < 0.35) sfx.ricochet(0.7); }
   if (ev.to === Net.me && ev.h && state === 'play') hurtMe(clamp(+ev.d || 0, 0, 40), a);
 }

@@ -164,6 +164,8 @@ function killFolk(f, dx, dz) { f.dead = TIME + 150; f.m.rotation.x = -Math.PI / 
 let hmT = 0; function hitMark(head) { const h = $('#hm'); h.className = 'on' + (head ? ' head' : ''); hmT = 0.12; }
 function shootRay(o, d, w, dmgScale = 1) {
   const hit = enemyHit(o, d, w.range), fh = folkHit(o, d, w.range), lim = Math.min(hit ? hit.t : w.range, fh ? fh.t : w.range), tt = terrainHit(o, d, lim);
+  const ah = lifeHit(o, d, Math.min(lim, tt));
+  if (ah) { const end = o.clone().addScaledVector(d, ah.t); hitPuff(end.x, end.y, end.z, d.x, d.z); hitMark(false); killAnimal(ah, d.x, d.z); return { end }; }
   if (hit && hit.t <= tt && (!fh || hit.t <= fh.t)) {
     const e = hit.e, end = o.clone().addScaledVector(d, hit.t); hitPuff(end.x, end.y, end.z, d.x, d.z); hitMark(hit.head); sfx.hit(hit.head);
     let dmg = hit.head ? w.head : R(w.dmg[0], w.dmg[1]); if (w.pellets) dmg *= clamp(1.4 - hit.t / 30, 0.2, 1) * (hit.head ? 1.5 : 1);
@@ -199,7 +201,7 @@ function fire() {
     const d = d0.clone(), sp = (P.aim ? w.sp[0] : w.sp[1]) + (P.spd > 6 && !w.pellets ? 0.004 : 0); d.x += R(-sp, sp); d.y += R(-sp, sp); d.z += R(-sp, sp); d.normalize();
     const res = shootRay(o, d, w); tracer(m, res.end); if (!main) main = res;
   }
-  flash(m.x, m.y, m.z, !!w.pellets); flashLight.position.copy(m); flashLight.intensity = 3; sfx.shot(1, w.sound); folkPanic(P.x, P.z);
+  flash(m.x, m.y, m.z, !!w.pellets); flashLight.position.copy(m); flashLight.intensity = 3; sfx.shot(1, w.sound); folkPanic(P.x, P.z); scareAt(P.x, P.z);
   P.cp = clamp(P.cp + (w.am === 's' ? 0.03 : 0.012), -1.2, 0.9);
   emitEv({ t: 'sh', a: [m.x, m.y, m.z, main.end.x, main.end.y, main.end.z].map(r1), g: w.sound, hat: main.hat || 0 });
 }
@@ -273,6 +275,7 @@ function computePrompt() {
     for (const sh of t.shops) if (Math.hypot(P.x - sh.x, P.z - sh.z) < 4) { promptAct = () => openShop(i, sh.k); return 'E — ' + SHOP_NAME[sh.k].verb; }
     if (P.wanted && Math.hypot(P.x - t.sheriff.x, P.z - t.sheriff.z) < 6) { if (i === P.crimeTown) return `The sheriff of ${t.n} wants you — pay off your bounty in another town`; promptAct = () => payOff(i); return `E — Pay off your bounty · $${WANT_COST[P.wanted]}`; }
   }
+  { const lp = travelerPrompt() || encPrompt(); if (lp) return lp; }
   if (P.onCar < 0 && nearTrain(P.x, P.z, P.mounted ? 4 : 3) >= 0) { promptAct = boardTrain; return P.mounted ? 'E — Leap onto the train' : 'E — Climb aboard the train'; }
   if (P.mounted) { promptAct = dismount; return Math.abs(HZ.spd) < 2 ? 'E — Dismount' : ''; }
   if (Math.hypot(P.x - HZ.x, P.z - HZ.z) < 3.2) { promptAct = mount; return 'E — Mount your horse'; }
@@ -321,7 +324,7 @@ function updDynamite(dt) {
 }
 function explode(x, y, z, mine) {
   // the blast: flash, fireball, smoke, dirt, a boom and a shake that fades with distance
-  flash(x, y + 0.6, z, true); flashLight.position.set(x, y + 1.5, z); flashLight.intensity = 9;
+  flash(x, y + 0.6, z, true); flashLight.position.set(x, y + 1.5, z); flashLight.intensity = 9; lifeBlast(x, z, 7);
   for (let i = 0; i < 26; i++) puff(x, y + 0.5, z, { vx: R(-7, 7), vy: R(1, 9), vz: R(-7, 7), life: R(0.25, 0.6), max: 0.6, size: R(0.9, 1.8), grow: 2.5, r: 1, g: R(0.45, 0.75), b: 0.15, a: 1 });
   for (let i = 0; i < 16; i++) puff(x, y + 0.8, z, { vx: R(-2.5, 2.5), vy: R(1.5, 4.5), vz: R(-2.5, 2.5), life: R(1.6, 2.8), max: 2.8, size: R(1.6, 2.6), grow: 2.4, r: 0.32, g: 0.28, b: 0.25, a: 0.85 });
   dust(x, y + 0.3, z, 18);

@@ -116,6 +116,11 @@ function drawBigMap() {
   x.textAlign = 'center'; x.font = 'bold 15px Alegreya Sans, sans-serif';
   HIDE.forEach((o, i) => { const st = world.hide[i] ? world.hide[i].st : 0; x.fillStyle = st === 2 ? '#5a6a3a' : '#8a1a10'; x.beginPath(); x.moveTo(m(o.x), m(o.z) - 8); x.lineTo(m(o.x) + 8, m(o.z) + 6); x.lineTo(m(o.x) - 8, m(o.z) + 6); x.fill(); x.fillStyle = '#2a1a0f'; x.fillText(o.n + (st === 2 ? ' (cleared)' : ''), m(o.x), m(o.z) + 22); });
   x.font = 'bold 18px Rye, serif'; TOWNS.forEach(t => { x.fillStyle = '#fff3d2'; x.strokeStyle = '#2a1a0f'; x.lineWidth = 4; x.strokeText(t.n, m(t.x), m(t.z) - 16); x.fillText(t.n, m(t.x), m(t.z) - 16); });
+  // ranches, farms, the ghost town and other landmarks
+  x.font = 'italic bold 13px Alegreya Sans, sans-serif'; const seenLm = new Set();
+  for (const L of LANDMARKS) { if (L.k === 'wagon' || (L.k === 'mill' && seenLm.has('Windmill'))) continue; seenLm.add(L.n); const lx = m(L.x), ly = m(L.z); x.fillStyle = L.k === 'ghost' || L.k === 'grave' ? '#5a5048' : '#7a4a22'; x.fillRect(lx - 4, ly - 4, 8, 8); x.strokeStyle = '#2a1a0f'; x.lineWidth = 3; x.fillStyle = '#f4e4c0'; x.strokeText(L.n, lx, ly - 9); x.fillText(L.n, lx, ly - 9); }
+  // travelers on the roads
+  for (const tr of TRAVELERS) if (tr.s) { x.fillStyle = tr.ty === 'merchant' ? '#d8a030' : '#e8dcc0'; x.strokeStyle = '#2a1a0f'; x.lineWidth = 1.5; x.beginPath(); x.arc(m(tr.x), m(tr.z), 3.5, 0, 7); x.fill(); x.stroke(); }
   for (const l of world.loot.values()) { x.fillStyle = '#ffd24a'; x.beginPath(); x.arc(m(l.x), m(l.z), 4, 0, 7); x.fill(); }
   if (save.wp) { const wx = m(save.wp[0]), wy = m(save.wp[1]); x.fillStyle = WP_GOLD; x.strokeStyle = '#1a0f08'; x.lineWidth = 3; x.beginPath(); x.moveTo(wx, wy); x.lineTo(wx - 9, wy - 16); x.arc(wx, wy - 18, 9, Math.PI * 0.85, Math.PI * 2.15); x.closePath(); x.stroke(); x.fill(); x.fillStyle = '#1a0f08'; x.beginPath(); x.arc(wx, wy - 18, 3.5, 0, 7); x.fill(); }
   const tp = targetPos(); if (tp) { x.fillStyle = '#ff3a1a'; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(m(tp.x), m(tp.z), 9, 0, 7); x.fill(); x.stroke(); }
@@ -225,7 +230,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: outlaws drop their guns and go limp when they die, falling face down or on their backs`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: two new towns (Silverpick and Iron Junction), no more floating buildings, wildlife, stagecoaches and wagons on the roads, ranches, a ghost town, and trouble on the trail`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 

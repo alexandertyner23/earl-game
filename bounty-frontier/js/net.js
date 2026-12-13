@@ -183,7 +183,7 @@ function packWorld(lim) {
   const cr = []; for (const x of world.en.values()) if (x.carrier) cr.push(x.id, x.carrier);
   const lt = []; for (const l of world.loot.values()) lt.push(l.id, l.ty, r1(l.x), r1(l.z));
   const a = world.act ? [...packPoster(world.act), world.act.tid || 0] : 0;
-  return { e, ts: r1(world.ts), tv: r1(world.tv), tod: Math.round(world.tod * 10000) / 10000, b: world.boards.map(r => r.map(packPoster)), a, hs: world.hide.map(h => h.st), lt, cr, pay: world.pay, id: world.eid, pid: world.pid };
+  return { e, ts: r1(world.ts), tv: r1(world.tv), tod: Math.round(world.tod * 10000) / 10000, b: world.boards.map(r => r.map(packPoster)), a, hs: world.hide.map(h => h.st), lt, cr, pay: world.pay, id: world.eid, pid: world.pid, enc: packEnc() };
 }
 let recvTS = null;
 function applyWorld(w) {
@@ -192,6 +192,7 @@ function applyWorld(w) {
   if (Number.isFinite(+w.tod)) world.tod = +w.tod;
   if (Array.isArray(w.b)) world.boards = TOWNS.map((t, i) => [0, 1, 2].map(j => unpackPoster(w.b[i] && w.b[i][j])));
   if (Array.isArray(w.a)) { world.act = unpackPoster(w.a); world.act.tid = +w.a[6] || 0; } else world.act = null;
+  applyEnc(w.enc);
   if (Array.isArray(w.hs)) w.hs.forEach((s, i) => { if (world.hide[i]) world.hide[i].st = +s; });
   const now = performance.now();
   for (let i = 0; i + 9 < w.e.length; i += 10) {

@@ -520,11 +520,200 @@ function buildHideouts() {
   });
 }
 
+// ---------------- landmarks between the towns ----------------
+// Ranches, small farms, windmills, abandoned homesteads, a ghost town with its graveyard, a hermit's cabin and broken-down wagons.
+// Each landmark's boards and beams are merged into one mesh (one draw call) and hidden when far away.
+const LANDMARKS = [], WINDMILLS = [], CROPS = [];
+const ROADPTS = ROADS.flat();
+const distRoad = (x, z) => { let m = 1e18; for (const p of ROADPTS) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < m) m = d; } return Math.sqrt(m); };
+const distTrack = (x, z) => { let m = 1e18; for (let i = 0; i < TN; i += 2) { const p = TP[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < m) m = d; } return Math.sqrt(m); };
+function spotOK(x, z, r, o = {}) {
+  if (Math.abs(x) > 1290 - r || Math.abs(z) > 1290 - r) return false;
+  for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < (o.town || 270) + r) return false;
+  for (const h of HIDE) if (Math.hypot(x - h.x, z - h.z) < 190 + r) return false;
+  for (const l of LANDMARKS) if (Math.hypot(x - l.x, z - l.z) < l.r + r + 60) return false;
+  for (const m of MESAS) if (Math.hypot(x - m.x, z - m.z) < m.r + r + 20) return false;
+  if (fAt(FR, x, z) < 24 || distTrack(x, z) < r + 30) return false;
+  const dr = distRoad(x, z); if (dr < (o.road ? o.road[0] : r + 14) || dr > (o.road ? o.road[1] : 1e9)) return false;
+  let mn = 1e9, mx = -1e9; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.28; for (const f of [0.5, 1]) { const h = hAt(x + Math.cos(a) * r * f, z + Math.sin(a) * r * f); mn = Math.min(mn, h); mx = Math.max(mx, h); } }
+  return mx - mn < (o.slope || 7);
+}
+function findSpot(r, o = {}) {
+  for (let i = 0; i < 3000; i++) {
+    const x = o.near ? o.near.x + rr(-o.near.r, o.near.r) : rr(-1290, 1290), z = o.near ? o.near.z + rr(-o.near.r, o.near.r) : rr(-1290, 1290);
+    if (spotOK(x, z, r, o)) return { x, z };
+  }
+  return null;
+}
+// turn a landmark (in quarter turns) so its front faces the nearest road
+function faceRoad(x, z) { let b = ROADPTS[0], bd = 1e18; for (const p of ROADPTS) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } return Math.round(Math.atan2(b.x - x, b.z - z) / (Math.PI / 2)) * (Math.PI / 2); }
+function Parts() {
+  const p = [];
+  return { p,
+    box: (w, h, d, c, x, y, z, ry = 0, rx = 0, rz = 0) => p.push([bgeo(w, h, d), c, M4(x, y, z, ry, 1, 1, 1, rx, rz)]),
+    cyl: (a, b, h, sg, c, x, y, z, ry = 0, rx = 0, rz = 0) => p.push([cgeo(a, b, h, sg), c, M4(x, y, z, ry, 1, 1, 1, rx, rz)]),
+    geo: (g, c, m) => p.push([g, c, m]),
+    done(g) { if (!p.length) return null; const m = new T.Mesh(mergeGeos(p), VCOL); m.castShadow = m.receiveShadow = true; g.add(m); p.length = 0; return m; } };
+}
+// a solid triangular roof: ridge along x, w wide, d deep, hh tall
+function prismGeo(w, d, hh) {
+  const k = 'pr' + w + ',' + d + ',' + hh; if (GC[k]) return GC[k];
+  const A = [-w / 2, 0, -d / 2], B = [-w / 2, 0, d / 2], C = [-w / 2, hh, 0], D = [w / 2, 0, -d / 2], E = [w / 2, 0, d / 2], F = [w / 2, hh, 0];
+  const v = [A, B, C, D, F, E, B, E, F, B, F, C, A, C, F, A, F, D].flat(), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return (GC[k] = g);
+}
+function lmStart(n, k, x, z, r, ang, label = true) {
+  const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = ang; scene.add(g); LODG.push({ g, x, z, r: 950 });
+  const c = Math.cos(ang), s = Math.sin(ang), lp = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+  const L = { n, k, x, z, r, ang, g, lp, label, P: Parts(), hy: (lx, lz) => { const [wx, wz] = lp(lx, lz); return hAt(wx, wz); }, gy: (lx, lz, rad) => { const [wx, wz] = lp(lx, lz); return groundY(wx, wz, rad); } };
+  LANDMARKS.push(L); return L;
+}
+// a box collider given in the landmark's own frame
+function lmCol(L, lx, lz, hw, hd, hy) { const pts = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => L.lp(lx + a * hw, lz + b * hd)); boxCol(Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1])), hy); }
+// a building in the landmark's frame, turned a2 more; o: porch, chimney, roof colour, ruin, barn, logs, sign
+function lmBuilding(L, n, lx, lz, a2, w, d, h, col, o = {}) {
+  const ang = L.ang + a2, extra = o.porch ? 3 : 1, [wx, wz] = L.lp(lx, lz), cx = wx + Math.sin(ang) * extra / 2, cz = wz + Math.cos(ang) * extra / 2;
+  const y = groundPad(n, cx, cz, w / 2 + 0.6, d / 2 + extra / 2 + 0.2, ang, levelY(cx, cz, w / 2, d / 2 + extra / 2, ang), 8);
+  const g = new T.Group(); g.position.set(lx, y, lz); g.rotation.y = a2; L.g.add(g); const P = Parts(), rc = o.roof || '#4a3020';
+  P.box(w + 0.4, 1.3, d + 0.4, STONE, 0, -0.5, 0);
+  if (o.logs) {
+    for (let i = 0; i < Math.round(h / 0.42); i++) { const yy = 0.25 + i * 0.42; P.cyl(0.22, 0.22, w + 0.6, 6, i % 2 ? '#6a4a30' : '#5e4128', 0, yy, d / 2, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, w + 0.6, 6, i % 2 ? '#6a4a30' : '#5e4128', 0, yy, -d / 2, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, d + 0.6, 6, i % 2 ? '#5e4128' : '#6a4a30', w / 2, yy + 0.21, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, d + 0.6, 6, i % 2 ? '#5e4128' : '#6a4a30', -w / 2, yy + 0.21, 0, 0, Math.PI / 2); }
+    P.box(w - 0.3, h - 0.2, d - 0.3, '#3a2a1c', 0, h / 2, 0);
+  } else if (o.ruin) {
+    // what's left: two whole walls, a broken one, no roof, a fallen roof panel
+    P.box(w, h, 0.25, col, 0, h / 2, -d / 2); P.box(0.25, h * 0.8, d, col, -w / 2, h * 0.4, 0); P.box(0.25, h * 0.45, d * 0.6, col, w / 2, h * 0.22, -d * 0.2);
+    P.box(w * 0.45, h * 0.7, 0.25, col, -w * 0.27, h * 0.35, d / 2); P.box(w + 0.6, 0.2, d * 0.6, rc, w * 0.1, 0.6, d * 0.05, 0.3, 0.25, 0.1);
+    for (let i = 0; i < 6; i++) P.box(rr(1, 2.6), 0.12, 0.25, '#5a4632', rr(-w / 2, w / 2), 0.1, rr(-d / 2, d / 2), rr(0, 3));
+  } else P.box(w, h, d, col, 0, h / 2, 0);
+  if (!o.ruin) {
+    if (o.front) { P.box(w + 0.3, 2.2, 0.3, col, 0, h + 1.1, d / 2 - 0.1); P.box(w, 0.6, d, rc, 0, h + 0.3, 0); }
+    else P.geo(prismGeo(w + 0.7, d + 0.7, o.barn ? d * 0.55 : d * 0.38), rc, M4(0, h, 0));
+    P.box(o.barn ? 3.4 : 1.2, o.barn ? 3.6 : 2.2, 0.1, o.barn ? '#5a2a1e' : '#2a1a10', o.barn ? 0 : -w / 4, o.barn ? 1.8 : 1.1, d / 2 + 0.04);
+    if (o.barn) { P.box(3.6, 0.16, 0.06, '#e8dcc0', 0, 1.8, d / 2 + 0.1, 0, 0, 0.8); P.box(3.6, 0.16, 0.06, '#e8dcc0', 0, 1.8, d / 2 + 0.1, 0, 0, -0.8); P.box(1.8, 1.2, 0.1, '#2a1a10', 0, h + d * 0.18, d / 2 + 0.36); }
+    if (!o.barn) for (const wx2 of o.front ? [-w / 4 - 0.3, w / 4 + 0.3] : [w / 4]) bx(1.1, 1.1, 0.1, o.dark ? '#141110' : WIN_M, wx2, 1.7, d / 2 + 0.06, g);
+    if (o.chimney) P.box(0.8, h + 2.2, 0.8, STONE, w / 2 - 0.7, (h + 2.2) / 2, -d / 4);
+    if (o.porch) { P.box(w, 0.22, 2.8, '#6b4a2e', 0, 0.11, d / 2 + 1.4); P.box(w + 0.4, 0.15, 3.1, rc, 0, 2.9, d / 2 + 1.5, 0, -0.12); for (const px of [-w / 2 + 0.3, w / 2 - 0.3]) P.box(0.18, 2.8, 0.18, '#5a3b22', px, 1.4, d / 2 + 2.7); }
+    else P.box(1.6, 0.2, 0.7, STONE, -w / 4, 0.1, d / 2 + 0.4);
+  }
+  if (o.sign) { const sm = signMesh(o.sign, Math.min(w * 0.8, 9), 1.1, o.faded ? { bg: '#5d4a38', fg: '#bba98c', border: '#7a6650', size: 58 } : { size: 60 }); sm.position.set(0, o.front ? h + 1.1 : h - 0.7, d / 2 + 0.08); g.add(sm); }
+  P.done(g);
+  const sw = Math.abs(Math.sin(a2)) > 0.5; if (!o.ruin) lmCol(L, lx, lz, (sw ? d : w) / 2, (sw ? w : d) / 2, y + h + 2); else lmCol(L, lx, lz - (sw ? 0 : d / 2), sw ? 0.3 : w / 2, sw ? w / 2 : 0.3, y + h);
+  return { g, y };
+}
+// one straight run of fence in the landmark's frame; posts follow the ground
+function lmFence(L, ax, az, bx2, bz, o = {}) {
+  const len = Math.hypot(bx2 - ax, bz - az), n = Math.max(1, Math.round(len / 2.4)), yaw = Math.atan2(bx2 - ax, bz - az), P = L.P, hgt = o.low ? 0.9 : 1.4;
+  let prev = null;
+  for (let k = 0; k <= n; k++) {
+    const lx = lerp(ax, bx2, k / n), lz = lerp(az, bz, k / n), y = L.hy(lx, lz) - 0.25;
+    if (!(o.broken && rnd() < 0.25)) P.box(0.16, hgt + 0.25, 0.16, o.col || '#6a5038', lx, y + (hgt + 0.25) / 2, lz, 0, o.broken ? rr(-0.2, 0.2) : 0, o.broken ? rr(-0.2, 0.2) : 0);
+    if (prev && !(o.broken && rnd() < 0.4)) { const mx = (prev[0] + lx) / 2, mz = (prev[1] + lz) / 2, my = (prev[2] + y) / 2, sl = Math.hypot(lx - prev[0], lz - prev[1]), pitch = Math.atan2(y - prev[2], sl); for (const hh of o.low ? [0.7] : [0.6, 1.2]) P.box(0.07, 0.12, sl + 0.1, o.col || '#7a5a40', mx, my + 0.25 + hh, mz, yaw, -pitch); }
+    prev = [lx, lz, y];
+  }
+  if (o.col !== false && !o.nocol) { const hy = L.hy((ax + bx2) / 2, (az + bz) / 2) + hgt; lmCol(L, (ax + bx2) / 2, (az + bz) / 2, Math.max(0.15, Math.abs(bx2 - ax) / 2), Math.max(0.15, Math.abs(bz - az) / 2), hy); }
+}
+// a rectangle of fence with a gap for a gate in the front side
+function lmFenceRect(L, cx, cz, hw, hd, gate = 4, o = {}) {
+  lmFence(L, cx - hw, cz - hd, cx + hw, cz - hd, o); lmFence(L, cx - hw, cz - hd, cx - hw, cz + hd, o); lmFence(L, cx + hw, cz - hd, cx + hw, cz + hd, o);
+  lmFence(L, cx - hw, cz + hd, cx - gate / 2, cz + hd, o); lmFence(L, cx + gate / 2, cz + hd, cx + hw, cz + hd, o);
+}
+function lmWindmill(L, lx, lz, hgt = 10) {
+  const y = L.gy(lx, lz, 1.6) - 0.2, P = L.P, tilt = Math.atan(1.0 / hgt);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { P.box(0.16, hgt + 0.3, 0.16, '#6a5a48', lx + sx * 0.85, y + hgt / 2, lz + sz * 0.85, 0, -sz * tilt, sx * tilt); P.box(0.5, 0.4, 0.5, STONE, lx + sx * 1.35, y + 0.1, lz + sz * 1.35); }
+  for (const f of [0.3, 0.6]) { const s = 1.35 - f * 1.0; P.box(s * 2, 0.1, 0.1, '#6a5a48', lx, y + hgt * f, lz + s); P.box(s * 2, 0.1, 0.1, '#6a5a48', lx, y + hgt * f, lz - s); P.box(0.1, 0.1, s * 2, '#6a5a48', lx + s, y + hgt * f, lz); P.box(0.1, 0.1, s * 2, '#6a5a48', lx - s, y + hgt * f, lz); }
+  P.box(1.2, 0.15, 1.2, '#5a4a38', lx, y + hgt, lz); P.box(0.12, 0.12, 1.6, '#555', lx, y + hgt + 0.6, lz + 0.2); P.box(0.06, 1.1, 2.2, '#9a9a96', lx, y + hgt + 0.7, lz - 1.5);
+  P.cyl(1.5, 1.5, 1.4, 12, '#6a5a48', lx + 3.2, y + 0.7, lz + 0.5); P.box(3, 0.6, 0.8, '#6a4a2e', lx + 3.2, y + 0.3, lz + 2.6); P.box(2.8, 0.08, 0.6, '#4a7a8a', lx + 3.2, y + 0.62, lz + 2.6);
+  const blades = []; for (let i = 0; i < 12; i++) blades.push([bgeo(0.36, 1.7, 0.04), '#b9b2a4', M4(Math.sin(i / 12 * 6.283) * 1.25, Math.cos(i / 12 * 6.283) * 1.25, 0, 0, 1, 1, 1, 0, -i / 12 * 6.283)]);
+  blades.push([cgeo(0.22, 0.22, 0.3, 8), '#555', M4(0, 0, 0, 0, 1, 1, 1, Math.PI / 2)]);
+  const rot = new T.Mesh(mergeGeos(blades), VCOL); rot.position.set(lx, y + hgt + 0.6, lz + 1.05); rot.castShadow = true; L.g.add(rot); WINDMILLS.push({ m: rot, s: rr(1.2, 2.2), x: L.x, z: L.z });
+  const [wx, wz] = L.lp(lx, lz); addCol({ t: 'c', x: wx, z: wz, r: 1.3, hy: y + hgt }); const [tx, tz] = L.lp(lx + 3.2, lz + 0.5); addCol({ t: 'c', x: tx, z: tz, r: 1.5, cov: true, hy: y + 1.4 });
+  GROUND.push({ k: 'prop', n: 'Windmill', x: wx, z: wz, r: 1.6, sink: 0.2, y });
+}
+function lmGraveyard(L, cx, cz, hw, hd, n) {
+  lmFenceRect(L, cx, cz, hw, hd, 2, { low: true, col: '#cfc6b4', broken: L.k === 'ghost' });
+  const P = L.P;
+  for (let i = 0; i < n; i++) {
+    const lx = cx - hw + 1.6 + (i % 5) * ((hw * 2 - 3.2) / 4), lz = cz - hd + 1.6 + Math.floor(i / 5) * 2.8, y = L.hy(lx, lz), lean = rr(-0.18, 0.18);
+    if (rnd() < 0.55) { P.box(0.14, 1.3, 0.14, '#6a5038', lx, y + 0.5, lz, 0, 0, lean); P.box(0.7, 0.12, 0.12, '#6a5038', lx, y + 0.85, lz, 0, 0, lean); }
+    else P.box(0.6, 0.8, 0.18, rpick(['#8a8478', '#9a9488', '#7a7468']), lx, y + 0.3, lz, rr(-0.1, 0.1), lean * 0.5);
+    P.box(0.8, 0.18, 1.6, '#7a5a40', lx, y + 0.02, lz - 1);
+  }
+}
+// a small field of crops in rows, fenced
+function lmField(L, cx, cz, hw, hd, col) {
+  const list = []; for (let x = cx - hw + 1; x <= cx + hw - 1; x += 1.6) for (let z = cz - hd + 1; z <= cz + hd - 1; z += 1.1) { const [wx, wz] = L.lp(x + rr(-0.15, 0.15), z); list.push([wx, hAt(wx, wz), wz, rr(0.8, 1.2)]); }
+  const m = new T.InstancedMesh(cgeo(0.28, 0.05, 1, 5), mat(col), list.length), d = new T.Object3D();
+  list.forEach(([x, y, z, s], i) => { d.position.set(x, y + 0.45 * s, z); d.scale.set(1, s, 1); d.rotation.set(0, rr(0, 6), 0); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); m.castShadow = true; scene.add(m); LODG.push({ g: m, x: L.x, z: L.z, r: 700 });
+  lmFenceRect(L, cx, cz, hw + 0.8, hd + 0.8, 3);
+  CROPS.push({ L, cx, cz, hw, hd });
+}
+function lmScarecrow(L, lx, lz) { const y = L.hy(lx, lz), P = L.P; P.box(0.14, 2.6, 0.14, '#5a4632', lx, y + 1.1, lz); P.box(1.6, 0.12, 0.12, '#5a4632', lx, y + 1.9, lz); P.box(0.6, 0.8, 0.3, '#7a4a3a', lx, y + 1.75, lz); P.box(0.34, 0.34, 0.34, '#c9b48a', lx, y + 2.35, lz); P.cyl(0.42, 0.42, 0.05, 10, '#8a7a50', lx, y + 2.56, lz); P.cyl(0.16, 0.22, 0.25, 8, '#8a7a50', lx, y + 2.7, lz); }
+function lmHay(L, lx, lz) { const y = L.gy(lx, lz, 0.8), P = L.P; P.cyl(0.75, 0.75, 1.2, 10, '#c9a85a', lx, y + 0.7, lz, 0, Math.PI / 2); }
+// a sign over the way in; across: the road runs along the landmark's x instead of its z
+function lmArch(L, lx, lz, txt, across = false) {
+  const y = L.gy(lx, lz, 3), P = L.P, ox = across ? 0 : 3, oz = across ? 3 : 0;
+  P.box(0.3, 4.6, 0.3, '#4a2e1c', lx - ox, y + 2.3, lz - oz); P.box(0.3, 4.6, 0.3, '#4a2e1c', lx + ox, y + 2.3, lz + oz); P.box(across ? 0.3 : 6.8, 0.3, across ? 6.8 : 0.3, '#4a2e1c', lx, y + 4.5, lz);
+  const s = signMesh(txt, 4.8, 0.9, { size: 52, double: true }); s.position.set(lx, y + 3.8, lz); if (across) s.rotation.y = Math.PI / 2; L.g.add(s);
+}
+function lmDeadTree(L, lx, lz) { const y = L.hy(lx, lz) - 0.1, P = L.P; P.cyl(0.12, 0.26, 4, 6, '#8a7a66', lx, y + 2, lz); P.cyl(0.05, 0.1, 1.8, 5, '#8a7a66', lx + 0.55, y + 3.2, lz, 0, 0, -0.9); P.cyl(0.05, 0.1, 1.8, 5, '#8a7a66', lx - 0.5, y + 2.6, lz + 0.2, 0, 0.3, 0.9); }
+const RANCH_NAMES = ['Bar T Ranch', 'Hollis Ranch', 'Double R Ranch'], FARM_NAMES = ['Miller Farm', 'Ortega Farm'];
+function buildLandmarks() {
+  // ranches: house with a porch, red barn, a corral with a gate, a windmill and a sign over the drive
+  RANCH_NAMES.forEach((nm, i) => {
+    const s = findSpot(42, { road: [50, 240], slope: 9 }); if (!s) return; const L = lmStart(nm, 'ranch', s.x, s.z, 42, faceRoad(s.x, s.z));
+    lmBuilding(L, nm + ' house', -10, 4, 0, 10, 8, 3.6, rpick(['#8a6a4a', '#9c7a52', '#7a6a58']), { porch: true, chimney: true });
+    lmBuilding(L, nm + ' barn', 12, -4, 0, 11, 13, 5, '#8a3a2a', { barn: true, roof: '#4a2a22' });
+    lmFenceRect(L, 2, -28, 13, 9, 4); L.corral = { lx: 2, lz: -28, hw: 12, hd: 8 };
+    lmWindmill(L, -22, -14, 10); lmArch(L, 0, 30, nm.toUpperCase()); lmHay(L, 20, 6); lmHay(L, 21.6, 7.4); lmHay(L, 19, 8.2);
+    lmDone(L);
+  });
+  // small farms: farmhouse, a fenced field, a scarecrow, a shed
+  FARM_NAMES.forEach((nm, i) => {
+    const s = findSpot(36, { road: [45, 220], slope: 7 }); if (!s) return; const L = lmStart(nm, 'farm', s.x, s.z, 36, faceRoad(s.x, s.z));
+    lmBuilding(L, nm + ' house', -14, 10, 0, 8, 7, 3.4, rpick(['#a08060', '#8a7a62']), { porch: true, chimney: true });
+    lmBuilding(L, nm + ' shed', -15, -6, Math.PI / 2, 5, 4, 2.8, '#7a5a3e');
+    lmField(L, 10, 0, 12, 14, i ? '#b9a24a' : '#6f8a3a'); lmScarecrow(L, 10, 2);
+    lmDone(L);
+  });
+  // windmills by the road with a water trough
+  for (let i = 0; i < 2; i++) { const s = findSpot(8, { road: [16, 40], slope: 5 }); if (!s) continue; const L = lmStart('Windmill', 'mill', s.x, s.z, 8, faceRoad(s.x, s.z), false); lmWindmill(L, 0, 0, 9); lmDone(L); }
+  // abandoned homesteads: a roofless house, a broken fence, a dead tree
+  for (let i = 0; i < 2; i++) {
+    const s = findSpot(18, { road: [30, 400], slope: 6 }); if (!s) continue; const L = lmStart('Abandoned homestead', 'ruin', s.x, s.z, 18, faceRoad(s.x, s.z));
+    lmBuilding(L, 'Abandoned homestead', 0, 0, 0, 8, 6, 3.2, '#6e5e4e', { ruin: true });
+    lmFence(L, -12, 9, 4, 9, { broken: true, nocol: true }); lmFence(L, -12, 9, -12, -8, { broken: true, nocol: true }); lmDeadTree(L, 9, 6); lmDone(L);
+  }
+  // the ghost town of Dustwater: two rows of dead storefronts, its graveyard on the hill
+  {
+    const s = findSpot(62, { road: [70, 500], slope: 9 });
+    if (s) {
+      const L = lmStart('Dustwater (ghost town)', 'ghost', s.x, s.z, 62, faceRoad(s.x, s.z));
+      const fronts = [['SALOON', 13, 7, '#6a5644'], ['HOTEL', 12, 8, '#5e5448'], ['DRY GOODS', 10, 6, '#7a6650'], ['ASSAY', 9, 6, '#665a4e'], ['BANK', 11, 7, '#7a7062'], ['JAIL', 9, 5.5, '#5a5048']];
+      fronts.forEach(([sg, w, h, c], k) => { const side = k % 2 ? 1 : -1, lx = -26 + Math.floor(k / 2) * 20, lz = -side * 15; lmBuilding(L, 'Dustwater ' + sg.toLowerCase(), lx, lz, side > 0 ? 0 : Math.PI, w, 10, h, c, { front: true, sign: sg, faded: true, dark: true, roof: '#3a3028', ...(k === 3 ? { ruin: true } : {}) }); });
+      lmArch(L, -44, 0, 'DUSTWATER · POP. 0', true); lmGraveyard(L, 42, -4, 8, 6, 12); lmDeadTree(L, 34, 12); lmDone(L);
+    }
+  }
+  // Boot Hill outside Tumbleweed Flats, by its chapel
+  { const t = TOWNS[2], s = findSpot(10, { near: { x: t.x, z: t.z, r: 190 }, town: 120, road: [20, 200], slope: 4 }); if (s) { const L = lmStart('Boot Hill', 'grave', s.x, s.z, 10, faceRoad(s.x, s.z)); lmGraveyard(L, 0, 0, 7, 5, 10); lmDone(L); } }
+  // a hermit's log cabin up on high ground
+  {
+    let best = null; for (let i = 0; i < 400; i++) { const s = findSpot(14, { slope: 5, road: [120, 1e9] }); if (s && (!best || hAt(s.x, s.z) > hAt(best.x, best.z))) best = s; if (i > 40 && best) break; }
+    if (best) { const L = lmStart("Hermit's Cabin", 'cabin', best.x, best.z, 14, faceRoad(best.x, best.z)); lmBuilding(L, "Hermit's cabin", 0, 0, 0, 6.5, 5.5, 3, '#5e4128', { logs: true, chimney: true, roof: '#3a2a1c' }); const P = L.P, y = L.hy(5, 2); for (let k = 0; k < 6; k++) P.cyl(0.18, 0.18, 1.4, 6, '#6a4a30', 5, y + 0.2 + Math.floor(k / 3) * 0.34, 1 + (k % 3) * 0.38, 0, Math.PI / 2); lmDeadTree(L, -7, -4); lmDone(L); }
+  }
+  // broken-down wagons with spilled cargo, just off the road
+  for (let i = 0; i < 3; i++) {
+    const s = findSpot(5, { road: [10, 22], slope: 3, town: 320 }); if (!s) continue; const L = lmStart('Broken wagon', 'wagon', s.x, s.z, 5, 0, false);
+    wagon(s.x, s.z, rr(0, 6.28), 0, scene, true); for (let k = 0; k < 3; k++) { const a = rr(0, 6.28), cx = s.x + Math.cos(a) * rr(2.5, 4), cz = s.z + Math.sin(a) * rr(2.5, 4); crates(cx, cz, 0, scene); }
+  }
+}
+function lmDone(L) { L.P.done(L.g); }
+// keep scattered plants and rocks out of yards and fields
+const inLandmark = (x, z) => LANDMARKS.some(l => Math.hypot(x - l.x, z - l.z) < l.r + 4);
+
 // ---------------- scatter: cacti, rocks, scrub, dead trees (stored per cell, built when near) ----------------
 const SCS = 384, NSC = WS / SCS;
-const SCAT = Array.from({ length: NSC * NSC }, () => ({ c0: [], c1: [], rock: [], scrub: [], tree: [] }));
+const SCAT = Array.from({ length: NSC * NSC }, () => ({ c0: [], c1: [], rock: [], scrub: [], tree: [], barrel: [], pear: [], grass: [], green: [] }));
 const scatCell = (x, z) => clamp(Math.floor((z + HALF) / SCS), 0, NSC - 1) * NSC + clamp(Math.floor((x + HALF) / SCS), 0, NSC - 1);
-let CACT_G = null, TREE_G = null;
+let CACT_G = null, TREE_G = null, BARREL_G = null, PEAR_G = null, GRASS_G = null, GREEN_G = null;
 const ROCK_G = new T.DodecahedronGeometry(1, 0), SCRUB_G = new T.IcosahedronGeometry(1, 0), WHITE_M = mat('#ffffff');
 function makeScatterGeos() {
   const C = '#5d7a3a', trunk = cgeo(0.3, 0.36, 1, 7), arm = cgeo(0.2, 0.2, 1, 6), up = cgeo(0.22, 0.2, 1, 6);
@@ -532,11 +721,16 @@ function makeScatterGeos() {
   // cactus height is 1 unit, instances scale y; arms are placed in unit space and stretched with it
   CACT_G = [cact([[1, 0.5, 0.18, 0.3], [-1, 0.38, 0.16, 0.26]]), cact([[1, 0.45, 0.17, 0.32]])];
   const W = '#8a7a66', tr = cgeo(0.12, 0.26, 4, 6), br = cgeo(0.05, 0.1, 1.8, 5);
+  // barrel cactus (with a flower on top), prickly pear pads, grass tufts, and green scrub trees for the wetter ground
+  BARREL_G = mergeGeos([[cgeo(0.42, 0.46, 0.8, 9), '#5f7d3c', M4(0, 0.4, 0)], [new T.SphereGeometry(0.42, 9, 4, 0, 6.283, 0, 1.2), '#5f7d3c', M4(0, 0.78, 0)], [cgeo(0.12, 0.05, 0.16, 6), '#e8b040', M4(0, 1.15, 0)]]);
+  const pad = new T.SphereGeometry(0.34, 7, 5); PEAR_G = mergeGeos([[pad, '#6e8a46', M4(0, 0.32, 0, 0, 1, 1, 0.32)], [pad, '#6e8a46', M4(0.3, 0.7, 0.05, 0.4, 0.9, 0.9, 0.3, 0, -0.5)], [pad, '#7a9450', M4(-0.28, 0.66, -0.05, -0.3, 0.85, 0.85, 0.3, 0, 0.6)], [pad, '#6e8a46', M4(0.05, 1.0, 0, 0.2, 0.7, 0.7, 0.28)], [cgeo(0.05, 0.05, 0.08, 5), '#d04a6a', M4(0.05, 1.25, 0)]]);
+  const blade = bgeo(0.05, 0.6, 0.02); GRASS_G = mergeGeos([0, 1, 2, 3, 4, 5].map(i => [blade, i % 2 ? '#b9a45a' : '#a8a050', M4(Math.cos(i) * 0.12, 0.26, Math.sin(i) * 0.12, i * 1.05, 1, 1, 1, Math.cos(i * 2) * 0.35, Math.sin(i * 2) * 0.35)]));
+  const blob = new T.IcosahedronGeometry(1, 0); GREEN_G = mergeGeos([[cgeo(0.14, 0.22, 2.6, 6), '#6a5440', M4(0, 1.3, 0)], [blob, '#6a7f3e', M4(0, 3, 0, 0, 1.5, 1.1, 1.5)], [blob, '#5f7638', M4(0.8, 2.6, 0.3, 0, 1, 0.8, 1)], [blob, '#738a44', M4(-0.6, 2.8, -0.5, 0, 1.1, 0.8, 1.1)]]);
   TREE_G = mergeGeos([[tr, W, M4(0, 2, 0)], [br, W, M4(0.55, 3.2, 0, 0, 1, 1, 1, 0, -0.9)], [br, W, M4(-0.5, 2.6, 0.2, 0, 1, 1, 1, 0.3, 0.9)], [br, W, M4(0.1, 3.7, -0.5, 0, 1, 0.8, 1, -0.8, 0)], [br, W, M4(-0.3, 4.2, 0.3, 0, 1, 0.6, 1, 0.6, 0.5)]]);
 }
 function okScatter(x, z, town = 115) {
   for (const t of TOWNS) if (Math.hypot(x - t.x, z - t.z) < town) return false;
-  if (fAt(FT, x, z) < 7 || fAt(FD, x, z) < 6) return false;
+  if (fAt(FT, x, z) < 7 || fAt(FD, x, z) < 6 || inLandmark(x, z)) return false;
   for (const o of HIDE) if (Math.hypot(x - o.x, z - o.z) < (o.ty === 'fort' ? 44 : 28)) return false;
   return !blocked(x, z, 1);
 }
@@ -544,7 +738,7 @@ function buildNature() {
   for (let i = 0, n = 0; i < 3000 && n < 95; i++) {
     const x = rr(-1400, 1400), z = rr(-1400, 1400), r = rr(16, 48), h = rr(24, 74);
     if (TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < 240 + r)) continue; if (fAt(FT, x, z) < r + 30 || fAt(FD, x, z) < r + 24 || fAt(FR, x, z) < r + 16) continue;
-    if (HIDE.some(o => Math.hypot(x - o.x, z - o.z) < r + 75)) continue; if (MESAS.some(m => Math.hypot(x - m.x, z - m.z) < r + m.r + 30)) continue;
+    if (HIDE.some(o => Math.hypot(x - o.x, z - o.z) < r + 75)) continue; if (MESAS.some(m => Math.hypot(x - m.x, z - m.z) < r + m.r + 30)) continue; if (LANDMARKS.some(l => Math.hypot(x - l.x, z - l.z) < r + l.r + 40)) continue;
     mesa(x, z, r, h); n++;
   }
   const mm = new T.Mesh(mergeGeos(MESA_PARTS), VCOL); mm.castShadow = mm.receiveShadow = true; mm.frustumCulled = false; scene.add(mm);
@@ -559,9 +753,15 @@ function buildNature() {
     if (s > 1.3) addCol({ t: 'c', x, z, r: s * 0.9, cov: true, hy: y + s * 0.85 }); else if (s > 0.6) addCol({ t: 'c', x, z, r: s * 0.75, hy: y + s * 0.8, nw: true }); n++;
   }
   for (let li = 0; li < RIVERS.length; li++) { const L = RIVERS[li]; for (let k = 0; k < 520; k++) { const p = L[rnd() * L.length | 0]; if (p.y < 0.3) continue; const x = p.x + rr(-12, 12), z = p.z + rr(-12, 12); if (!okScatter(x, z)) continue; const s = rr(0.25, 0.7); SCAT[scatCell(x, z)].rock.push({ x, y: hAt(x, z) - s * 0.2, z, rx: rr(0, 3), ry: rr(0, 6), rz: 0, sx: s * 1.3, sy: s * 0.6, sz: s, c: rpick(['#c9b9a0', '#b0a08a', '#d8c8ae']) }); } }
-  for (let i = 0, n = 0; i < 14000 && n < 2700; i++) { const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z, 60)) continue; const s = rr(0.35, 0.95); SCAT[scatCell(x, z)].scrub.push({ x, y: Math.min(hAt(x, z) + s * 0.2, groundY(x, z, s * 1.1) + s * 0.5), z, ry: rr(0, 6), sx: s * 1.3, sy: s * 0.8, sz: s * 1.3, c: rpick(['#8a8a4a', '#7a7a42', '#9a8e55', '#6f6f3c']) }); n++; }
+  for (let i = 0, n = 0; i < 14000 && n < 2700; i++) { const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z, 60)) continue; const s = rr(0.35, 0.95); SCAT[scatCell(x, z)].scrub.push({ x, y: Math.min(hAt(x, z) + s * 0.2, groundY(x, z, s * 1.1) + s * 0.5), z, ry: rr(0, 6), sx: s * 1.3, sy: s * 0.8, sz: s * 1.3, c: rpick(['#8a8a4a', '#7a7a42', '#9a8e55', '#6f6f3c', '#8e9a7c', '#9aa58a', '#7f8c70']) }); n++; }
   // dead trees gather along the dry riverbeds and in low ground
   for (let i = 0, n = 0; i < 9000 && n < 360; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 110)) continue; const nearRiver = fAt(FR, x, z) < 60; if (!nearRiver && rnd() < 0.75) continue; const s = rr(0.8, 1.4), o = { x, y: 0, z, ry: rr(0, 6.28), rx: rr(-0.08, 0.08), sx: s, sy: s * rr(0.9, 1.2), sz: s }; o.y = groundProp('Dead tree', x, z, 0.3 * s, 0.1, v => { o.y = v; }); SCAT[scatCell(x, z)].tree.push(o); addCol({ t: 'c', x, z, r: 0.35, hy: hAt(x, z) + 3.2 * s }); n++; }
+  // more variety: barrel cactus and prickly pear on the flats, grass tufts everywhere, green scrub trees by the riverbeds and ranches
+  const put = (key, n, tries, test, mk) => { for (let i = 0, c = 0; i < tries && c < n; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!test(x, z)) continue; SCAT[scatCell(x, z)][key].push(mk(x, z)); c++; } };
+  put('barrel', 520, 6000, (x, z) => okScatter(x, z, 100) && fAt(FR, x, z) > 14, (x, z) => { const s = rr(0.6, 1.2), o = { x, y: 0, z, ry: rr(0, 6), sx: s, sy: s * rr(0.8, 1.3), sz: s }; o.y = groundProp('Barrel cactus', x, z, 0.4 * s, 0.1, v => { o.y = v; }); return o; });
+  put('pear', 560, 6000, (x, z) => okScatter(x, z, 100), (x, z) => { const s = rr(0.8, 1.5), o = { x, y: 0, z, ry: rr(0, 6), sx: s, sy: s, sz: s }; o.y = groundProp('Prickly pear', x, z, 0.4 * s, 0.1, v => { o.y = v; }); return o; });
+  put('grass', 5200, 20000, (x, z) => okScatter(x, z, 60), (x, z) => { const s = rr(0.7, 1.5); return { x, y: groundY(x, z, 0.2) - 0.05, z, ry: rr(0, 6), sx: s, sy: s * rr(0.7, 1.3), sz: s }; });
+  put('green', 420, 30000, (x, z) => okScatter(x, z, 110) && (fAt(FR, x, z) < 34 && fAt(FR, x, z) > 9 || LANDMARKS.some(l => (l.k === 'ranch' || l.k === 'farm' || l.k === 'mill') && Math.hypot(x - l.x, z - l.z) < l.r + 45)), (x, z) => { const s = rr(0.8, 1.3), o = { x, y: 0, z, ry: rr(0, 6), sx: s, sy: s * rr(0.85, 1.2), sz: s }; o.y = groundProp('Scrub tree', x, z, 0.25 * s, 0.1, v => { o.y = v; }); addCol({ t: 'c', x, z, r: 0.3, hy: o.y + 2.5 * s }); return o; });
   for (let i = 0; i < 18; i++) { const m = new T.Mesh(new T.IcosahedronGeometry(0.6, 1), new T.MeshLambertMaterial({ color: '#a8874f', wireframe: true })); scene.add(m); WEEDS.push({ m, x: rr(-500, 500), z: rr(-500, 500), v: rr(3, 6) }); }
 }
 const TREE_M = mat('#ffffff');
@@ -573,6 +773,8 @@ function buildScat(ci) {
     m.castShadow = m.receiveShadow = true; g.add(m);
   };
   mk(CACT_G[0], VCOL, s.c0); mk(CACT_G[1], VCOL, s.c1); mk(ROCK_G, WHITE_M, s.rock); mk(SCRUB_G, WHITE_M, s.scrub); mk(TREE_G, VCOL, s.tree);
+  mk(BARREL_G, VCOL, s.barrel); mk(PEAR_G, VCOL, s.pear); mk(GREEN_G, VCOL, s.green);
+  if (s.grass.length) { const n0 = g.children.length; mk(GRASS_G, VCOL, s.grass); const gm = g.children[n0]; if (gm) gm.castShadow = false; }
   scene.add(g); return g;
 }
 

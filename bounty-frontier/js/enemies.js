@@ -34,7 +34,7 @@ function simWorld(dt) {
   simTrain(dt);
   const tg = playerTargets();
   for (const e of [...world.en.values()]) simEnemy(e, dt, tg);
-  simBoards(dt); simHideouts(dt); simPatrols(dt, tg); simLaw(dt, tg);
+  simBoards(dt); simHideouts(dt); simPatrols(dt, tg); simLaw(dt, tg); simEncounters(dt, tg);
 }
 // the train pulls in to every station on the line (Dry Gulch, Iron Junction) and waits there a little while
 function nextStation() { let b = 0, bd = 1e9; STATIONS.forEach((st, i) => { const d = ((st.s + 30 - world.ts) % TL + TL) % TL; if (d < bd) { bd = d; b = i; } }); return [bd, b]; }
@@ -77,7 +77,8 @@ function simEnemy(e, dt, tg) {
   if (e.hid == null && !e.b && e.k !== 5) { const ps = playerSpots(); const far = !ps.length || ps.every(t => Math.hypot(t.x - e.x, t.z - e.z) > 480); if (far) { e.far = (e.far || 0) + dt; if (e.far > 15) { world.en.delete(e.id); return; } } else e.far = 0; }
   if (e.k === 4) { simLawman(e, dt, near, nd); return; }
   const aggro = e.car >= 0 ? 75 : e.alert ? 170 : isNight() ? 55 : 85;
-  if (e.st === 0 && near && nd < (e.k === 3 ? 120 : aggro)) alertGroup(e);
+  if (e.st === 0 && near && !e.riv && nd < (e.amb ? 32 : e.k === 3 ? 120 : aggro)) alertGroup(e);
+  if (e.st === 0 && e.amb) { e.crouch = true; e.sp = 0; if (near) e.yaw = Math.atan2(near.x - e.x, near.z - e.z); e.y = hAt(e.x, e.z); return; }
   let mvx = 0, mvz = 0, spd = 0, face = null;
   if (e.st === 0) {
     const L = e.lead && e.lead !== e.id ? world.en.get(e.lead) : null;
@@ -195,7 +196,7 @@ function hurtEnemy(id, d, by, hd, dx, dz) {
 }
 function killEnemy(e, by, hd) {
   e.hp = 0; e.st = 3; e.deadT = 0; e.crouch = false; const isT = !!(world.act && e.id === world.act.tid);
-  hostEv({ t: 'kl', e: e.id, by, nm: isT ? e.name : e.k === 4 ? 'a lawman' : e.k === 5 ? 'a railroad guard' : e.boss ? 'the gang boss' : 'an outlaw', r: isT || e.k >= 4 ? 0 : e.boss ? 25 : 10, hd: hd ? 1 : 0, kk: e.k, tg: isT ? 1 : 0 });
+  hostEv({ t: 'kl', e: e.id, by, nm: isT ? e.name : e.k === 4 ? 'a lawman' : e.k === 5 ? 'a railroad guard' : e.boss ? 'the gang boss' : 'an outlaw', r: isT || e.k >= 4 ? 0 : e.riv ? 40 : e.boss ? 25 : 10, hd: hd ? 1 : 0, kk: e.k, tg: isT ? 1 : 0 });
   if (isT) world.act.dead = 1;
 }
 
