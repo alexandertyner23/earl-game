@@ -2,19 +2,13 @@
 // ============================================================
 // Bounty Frontier · world
 // Simplex-noise terrain streamed in chunks around the camera, dry riverbeds, dirt roads,
-// the railroad loop, five towns, six gang hideouts, desert scatter, colliders and the map picture.
-// Buildings and props are grounded: level pads under buildings, props set on the lowest ground under them,
-// and a check at the end of world building that fixes anything left more than 0.2 off the ground.
+// the railroad loop, three towns, six gang hideouts, desert scatter, colliders and the map picture.
 // ============================================================
 const WS = 3072, HALF = WS / 2, CELL = 6, HN = WS / CELL, HW = HN + 1, LIMIT = 1440;
 const TOWNS = [
   { n: 'Dry Gulch', x: 0, z: -500, rot: 0 },
   { n: 'Copper Bend', x: -700, z: 450, rot: 1 },
   { n: 'Tumbleweed Flats', x: 760, z: 330, rot: 0 },
-  // a mining boomtown on a shelf in the southern hills, and the railroad junction on the north curve of the line
-  // (flat: half length and half width of the levelled street area, then how far it blends into the hills)
-  { n: 'Silverpick', x: -470, z: -930, rot: 0, ty: 'mine', flat: [96, 30, 70] },
-  { n: 'Iron Junction', x: -40, z: 899, rot: 0, ty: 'rail', flat: [100, 46, 90] },
 ];
 const HIDE = [
   { n: 'Buzzard Canyon', x: -1060, z: -720, ty: 'camp' },
@@ -32,21 +26,16 @@ function nearestTown(x, z) { let b = 0, bd = 1e9; TOWNS.forEach((t, i) => { cons
 function townAt(x, z, r = 110) { for (let i = 0; i < TOWNS.length; i++) if (Math.hypot(x - TOWNS[i].x, z - TOWNS[i].z) < r) return i; return -1; }
 
 // ---------------- height ----------------
-const HILLS = [{ x: -470, z: -1090, r: 260, h: 62 }, { x: -720, z: -960, r: 170, h: 40 }, { x: -230, z: -1020, r: 150, h: 34 }];   // the hills around Silverpick
 function rawH(x, z) {
   const e = Math.max(Math.abs(x), Math.abs(z));
   let h = fbm(x / 430 + 11, z / 430 + 7, 3) * 26 + fbm(x / 140 + 5, z / 140 - 3, 3) * 8 + fbm(x / 38 + 3, z / 38, 2) * 1.5;
   const rg = 1 - Math.abs(simplex(x / 290 + 40, z / 290 - 20)); h += Math.pow(rg, 5) * 16 * smooth(-0.1, 0.5, simplex(x / 800 - 9, z / 800 + 4));
-  for (const b of HILLS) { const dx = x - b.x, dz = z - b.z; h += b.h * Math.exp(-(dx * dx + dz * dz) / (b.r * b.r)); }
   return h + smooth(1250, 1530, e) * 120;
 }
 TOWNS.forEach(t => t.h = rawH(t.x, t.z)); HIDE.forEach(o => o.h = rawH(o.x, o.z));
 function flatH(x, z) {
   let h = rawH(x, z);
-  for (const t of TOWNS) {
-    if (t.flat) { const [lx, lz] = townLocal(t, x, z), [fx, fz, bl] = t.flat, d = Math.hypot(Math.max(0, Math.abs(lx) - fx), Math.max(0, Math.abs(lz) - fz)); if (d < bl) h = lerp(t.h, h, smooth(0, bl, d)); }
-    else { const d = Math.hypot(x - t.x, z - t.z); if (d < 210) h = lerp(t.h, h, smooth(115, 205, d)); }
-  }
+  for (const t of TOWNS) { const d = Math.hypot(x - t.x, z - t.z); if (d < 210) h = lerp(t.h, h, smooth(115, 205, d)); }
   for (const o of HIDE) { const d = Math.hypot(x - o.x, z - o.z); if (d < 125) h = lerp(o.h, h, smooth(o.ty === 'fort' ? 64 : 50, 120, d)); }
   return h;
 }
@@ -76,20 +65,11 @@ const ROADS = [
   [{ x: 92, z: -500 }, { x: 270, z: -430 }, { x: 470, z: -140 }, { x: 600, z: 140 }, { x: 668, z: 330 }],
   [{ x: -700, z: 548 }, { x: -560, z: 700 }, { x: -150, z: 730 }, { x: 300, z: 610 }, { x: 560, z: 420 }, { x: 668, z: 330 }],
 ].map((c, i) => catmull(wiggle(c, 30, 10 + i), 8));
-{ // roads to the new towns join the old ones
-  const tie = (L, x, z) => { let b = L[0], bd = 1e9; for (const p of L) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return { x: b.x, z: b.z }; };
-  const S = TOWNS[3], J = TOWNS[4];
-  [[{ x: S.x + 94, z: S.z }, { x: -300, z: -810 }, { x: -205, z: -650 }, { x: -92, z: -500 }],
-   [{ x: J.x - 94, z: J.z }, { x: -330, z: 830 }, tie(ROADS[2], -520, 705)],
-   [{ x: J.x + 94, z: J.z }, { x: 190, z: 800 }, tie(ROADS[2], 300, 610)]].forEach((c, i) => ROADS.push(catmull(wiggle(c, 25, 20 + i), 8)));
-}
 ROADS.forEach(L => { L.forEach(p => p.y = flatH(p.x, p.z)); smoothY(L, 5, 3, false); });
 // railroad loop
 const TC = { x: 0, z: 150 }, TRX = 1050, TRZ = 760, TN = 900, TP = [];
 for (let i = 0; i < TN; i++) { const a = i / TN * Math.PI * 2, x = TC.x + TRX * Math.cos(a) + 40 * Math.sin(3 * a), z = TC.z + TRZ * Math.sin(a) - 25 * Math.cos(2 * a); TP.push({ x, z, y: flatH(x, z) }); }
 smoothY(TP, 30, 4, true);
-// near a town the line runs level with the street so platforms and depots sit right
-for (const p of TP) for (const t of TOWNS) { const w = 1 - smooth(120, 320, Math.hypot(p.x - t.x, p.z - t.z)); if (w > 0) p.y = lerp(p.y, t.h, w); }
 let TL = 0; TP.forEach((p, i) => { p.s = TL; const q = TP[(i + 1) % TN]; TL += Math.hypot(q.x - p.x, q.z - p.z); });
 TP.push({ x: TP[0].x, z: TP[0].z, y: TP[0].y, s: TL });
 function trackAt(s) {
@@ -123,18 +103,14 @@ for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) {
   if (FT.D[i] < 46) h = lerp(FT.Y[i] - 0.15, h, smooth(5, 42, FT.D[i]));
   H[i] = h;
 }
-// height of the drawn ground: each 6 m square is two flat triangles (split corner to corner the way the terrain mesh is),
-// so people and props stand on exactly what you see instead of a smoothed guess that can hang over a dip
 function hAt(x, z) {
   const gx = clamp((x + HALF) / CELL, 0, HN - 0.0001), gz = clamp((z + HALF) / CELL, 0, HN - 0.0001), ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = iz * HW + ix;
-  const h00 = H[i], h10 = H[i + 1], h01 = H[i + HW], h11 = H[i + HW + 1];
-  return fx + fz <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+  return lerp(lerp(H[i], H[i + 1], fx), lerp(H[i + HW], H[i + HW + 1], fx), fz);
 }
 function inStreet(x, z, pad = 0) { for (const t of TOWNS) { const [lx, lz] = townLocal(t, x, z); if (Math.abs(lz) < 9 + pad && Math.abs(lx) < 92 + pad) return t; } return null; }
 // ground colour per height cell (used by the terrain chunks and the map)
 const GCOL = new Float32Array(HW * HW * 3);
-for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) colorCell(ix, iz);
-function colorCell(ix, iz) {
+for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) {
   const i = iz * HW + ix, x = -HALF + ix * CELL, z = -HALF + iz * CELL, y = H[i];
   const gx = (H[iz * HW + Math.min(HN, ix + 1)] - H[iz * HW + Math.max(0, ix - 1)]) / (2 * CELL), gz = (H[Math.min(HN, iz + 1) * HW + ix] - H[Math.max(0, iz - 1) * HW + ix]) / (2 * CELL);
   const ny = 1 / Math.sqrt(1 + gx * gx + gz * gz), n = fbm(x / 70, z / 70, 2) * 0.5 + 0.5, n2 = simplex(x / 9, z / 9) * 0.5 + 0.5;
@@ -147,51 +123,6 @@ function colorCell(ix, iz) {
   if (FT.D[i] < 4.5) c = [0.55, 0.45, 0.38];
   if (inStreet(x, z)) c = [0.74, 0.55, 0.37];
   const k = 0.93 + n2 * 0.12; GCOL[i * 3] = c[0] * k; GCOL[i * 3 + 1] = c[1] * k; GCOL[i * 3 + 2] = c[2] * k;
-}
-
-// ---------------- grounding ----------------
-// A building gets a level pad: the ground under its footprint (plus one grid square, since the terrain is drawn in 6 m squares)
-// is set to its floor height and blends back into the land around it. Props sit on the lowest ground under them.
-// Everything is recorded in GROUND and checked once the world is built (groundCheck).
-const GROUND = [];
-function padAt(x, z, hw, hd, ang, y, blend = 10) {
-  const c = Math.cos(ang), s = Math.sin(ang), inner = CELL * 1.45, Rr = Math.hypot(hw, hd) + inner + blend;
-  const ix0 = Math.max(0, Math.floor((x - Rr + HALF) / CELL)), ix1 = Math.min(HN, Math.ceil((x + Rr + HALF) / CELL));
-  const iz0 = Math.max(0, Math.floor((z - Rr + HALF) / CELL)), iz1 = Math.min(HN, Math.ceil((z + Rr + HALF) / CELL));
-  for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
-    const dx = -HALF + ix * CELL - x, dz = -HALF + iz * CELL - z, lx = dx * c - dz * s, lz = dx * s + dz * c;
-    const d = Math.hypot(Math.max(0, Math.abs(lx) - hw), Math.max(0, Math.abs(lz) - hd)), i = iz * HW + ix;
-    if (d <= inner) H[i] = y; else if (d < inner + blend) H[i] = lerp(y, H[i], smooth(inner, inner + blend, d));
-  }
-  for (let iz = Math.max(0, iz0 - 1); iz <= Math.min(HN, iz1 + 1); iz++) for (let ix = Math.max(0, ix0 - 1); ix <= Math.min(HN, ix1 + 1); ix++) colorCell(ix, iz);
-}
-// the footprint's corners, edge middles and centre
-function rectPts(x, z, hw, hd, ang) { const c = Math.cos(ang), s = Math.sin(ang), out = []; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const lx = a * hw, lz = b * hd; out.push([x + lx * c + lz * s, z - lx * s + lz * c]); } return out; }
-// average ground height over a footprint (where a building's floor goes)
-function levelY(x, z, hw, hd, ang) { const p = rectPts(x, z, hw, hd, ang); return p.reduce((a, [px, pz]) => a + hAt(px, pz), 0) / p.length; }
-// a level pad for a building, remembered for the check
-function groundPad(n, x, z, hw, hd, ang, y, blend = 10) { padAt(x, z, hw, hd, ang, y, blend); GROUND.push({ k: 'pad', n, x, z, hw, hd, ang, y, blend }); return y; }
-// lowest ground under a round prop of radius r
-function groundY(x, z, r = 0.5) { let m = hAt(x, z); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; m = Math.min(m, hAt(x + Math.cos(a) * r, z + Math.sin(a) * r)); if (r > 2) m = Math.min(m, hAt(x + Math.cos(a) * r * 0.5, z + Math.sin(a) * r * 0.5)); } return m; }
-// put a prop on the ground and remember it; fix(y) moves it if the check finds it floating
-function groundProp(n, x, z, r, sink, fix) { const y = groundY(x, z, r) - sink; GROUND.push({ k: 'prop', n, x, z, r, sink, y, fix }); return y; }
-function groundObj(n, o, r, sink = 0) { const y = groundProp(n, o.position.x, o.position.z, r, sink, v => { o.position.y = v; }); o.position.y = y; return o; }
-// run once the whole world is built: anything more than 0.2 off the ground is logged and fixed
-function groundCheck() {
-  const bad = [];
-  for (const g of GROUND) {
-    if (g.k === 'pad') {
-      let mn = 1e9, mx = -1e9; for (const [px, pz] of rectPts(g.x, g.z, g.hw, g.hd, g.ang)) { const h = hAt(px, pz); mn = Math.min(mn, h); mx = Math.max(mx, h); }
-      const off = Math.max(g.y - mn, mx - g.y); if (off > 0.2) { bad.push(g.n + ' ' + off.toFixed(2)); padAt(g.x, g.z, g.hw, g.hd, g.ang, g.y, g.blend); }
-    } else {
-      const mn = groundY(g.x, g.z, g.r), off = (g.y + g.sink) - mn;
-      if (off > 0.2) { bad.push(g.n + ' ' + off.toFixed(2)); g.y = mn - g.sink; if (g.fix) g.fix(g.y); }
-    }
-  }
-  const msg = `[ground check] ${GROUND.length} buildings and props checked · ${bad.length} were more than 0.2 off the ground` + (bad.length ? ' and were fixed' : '');
-  if (bad.length) console.warn(msg, bad); else console.info(msg);
-  window.GROUND_REPORT = { checked: GROUND.length, fixed: bad };
-  return bad.length;
 }
 
 // ---------------- colliders (circles and boxes on a coarse grid) ----------------
