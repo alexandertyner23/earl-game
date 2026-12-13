@@ -2,13 +2,19 @@
 // ============================================================
 // Bounty Frontier · world
 // Simplex-noise terrain streamed in chunks around the camera, dry riverbeds, dirt roads,
-// the railroad loop, three towns, six gang hideouts, desert scatter, colliders and the map picture.
+// the railroad loop, five towns, six gang hideouts, desert scatter, colliders and the map picture.
+// Buildings and props are grounded: level pads under buildings, props set on the lowest ground under them,
+// and a check at the end of world building that fixes anything left more than 0.2 off the ground.
 // ============================================================
 const WS = 3072, HALF = WS / 2, CELL = 6, HN = WS / CELL, HW = HN + 1, LIMIT = 1440;
 const TOWNS = [
   { n: 'Dry Gulch', x: 0, z: -500, rot: 0 },
   { n: 'Copper Bend', x: -700, z: 450, rot: 1 },
   { n: 'Tumbleweed Flats', x: 760, z: 330, rot: 0 },
+  // a mining boomtown on a shelf in the southern hills, and the railroad junction on the north curve of the line
+  // (flat: half length and half width of the levelled street area, then how far it blends into the hills)
+  { n: 'Silverpick', x: -470, z: -930, rot: 0, ty: 'mine', flat: [96, 30, 70] },
+  { n: 'Iron Junction', x: -40, z: 899, rot: 0, ty: 'rail', flat: [100, 46, 90] },
 ];
 const HIDE = [
   { n: 'Buzzard Canyon', x: -1060, z: -720, ty: 'camp' },
@@ -26,16 +32,21 @@ function nearestTown(x, z) { let b = 0, bd = 1e9; TOWNS.forEach((t, i) => { cons
 function townAt(x, z, r = 110) { for (let i = 0; i < TOWNS.length; i++) if (Math.hypot(x - TOWNS[i].x, z - TOWNS[i].z) < r) return i; return -1; }
 
 // ---------------- height ----------------
+const HILLS = [{ x: -470, z: -1090, r: 260, h: 62 }, { x: -720, z: -960, r: 170, h: 40 }, { x: -230, z: -1020, r: 150, h: 34 }];   // the hills around Silverpick
 function rawH(x, z) {
   const e = Math.max(Math.abs(x), Math.abs(z));
   let h = fbm(x / 430 + 11, z / 430 + 7, 3) * 26 + fbm(x / 140 + 5, z / 140 - 3, 3) * 8 + fbm(x / 38 + 3, z / 38, 2) * 1.5;
   const rg = 1 - Math.abs(simplex(x / 290 + 40, z / 290 - 20)); h += Math.pow(rg, 5) * 16 * smooth(-0.1, 0.5, simplex(x / 800 - 9, z / 800 + 4));
+  for (const b of HILLS) { const dx = x - b.x, dz = z - b.z; h += b.h * Math.exp(-(dx * dx + dz * dz) / (b.r * b.r)); }
   return h + smooth(1250, 1530, e) * 120;
 }
 TOWNS.forEach(t => t.h = rawH(t.x, t.z)); HIDE.forEach(o => o.h = rawH(o.x, o.z));
 function flatH(x, z) {
   let h = rawH(x, z);
-  for (const t of TOWNS) { const d = Math.hypot(x - t.x, z - t.z); if (d < 210) h = lerp(t.h, h, smooth(115, 205, d)); }
+  for (const t of TOWNS) {
+    if (t.flat) { const [lx, lz] = townLocal(t, x, z), [fx, fz, bl] = t.flat, d = Math.hypot(Math.max(0, Math.abs(lx) - fx), Math.max(0, Math.abs(lz) - fz)); if (d < bl) h = lerp(t.h, h, smooth(0, bl, d)); }
+    else { const d = Math.hypot(x - t.x, z - t.z); if (d < 210) h = lerp(t.h, h, smooth(115, 205, d)); }
+  }
   for (const o of HIDE) { const d = Math.hypot(x - o.x, z - o.z); if (d < 125) h = lerp(o.h, h, smooth(o.ty === 'fort' ? 64 : 50, 120, d)); }
   return h;
 }
@@ -65,11 +76,20 @@ const ROADS = [
   [{ x: 92, z: -500 }, { x: 270, z: -430 }, { x: 470, z: -140 }, { x: 600, z: 140 }, { x: 668, z: 330 }],
   [{ x: -700, z: 548 }, { x: -560, z: 700 }, { x: -150, z: 730 }, { x: 300, z: 610 }, { x: 560, z: 420 }, { x: 668, z: 330 }],
 ].map((c, i) => catmull(wiggle(c, 30, 10 + i), 8));
+{ // roads to the new towns join the old ones
+  const tie = (L, x, z) => { let b = L[0], bd = 1e9; for (const p of L) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return { x: b.x, z: b.z }; };
+  const S = TOWNS[3], J = TOWNS[4];
+  [[{ x: S.x + 94, z: S.z }, { x: -300, z: -810 }, { x: -205, z: -650 }, { x: -92, z: -500 }],
+   [{ x: J.x - 94, z: J.z }, { x: -330, z: 830 }, tie(ROADS[2], -520, 705)],
+   [{ x: J.x + 94, z: J.z }, { x: 190, z: 800 }, tie(ROADS[2], 300, 610)]].forEach((c, i) => ROADS.push(catmull(wiggle(c, 25, 20 + i), 8)));
+}
 ROADS.forEach(L => { L.forEach(p => p.y = flatH(p.x, p.z)); smoothY(L, 5, 3, false); });
 // railroad loop
 const TC = { x: 0, z: 150 }, TRX = 1050, TRZ = 760, TN = 900, TP = [];
 for (let i = 0; i < TN; i++) { const a = i / TN * Math.PI * 2, x = TC.x + TRX * Math.cos(a) + 40 * Math.sin(3 * a), z = TC.z + TRZ * Math.sin(a) - 25 * Math.cos(2 * a); TP.push({ x, z, y: flatH(x, z) }); }
 smoothY(TP, 30, 4, true);
+// near a town the line runs level with the street so platforms and depots sit right
+for (const p of TP) for (const t of TOWNS) { const w = 1 - smooth(120, 320, Math.hypot(p.x - t.x, p.z - t.z)); if (w > 0) p.y = lerp(p.y, t.h, w); }
 let TL = 0; TP.forEach((p, i) => { p.s = TL; const q = TP[(i + 1) % TN]; TL += Math.hypot(q.x - p.x, q.z - p.z); });
 TP.push({ x: TP[0].x, z: TP[0].z, y: TP[0].y, s: TL });
 function trackAt(s) {
@@ -103,14 +123,18 @@ for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) {
   if (FT.D[i] < 46) h = lerp(FT.Y[i] - 0.15, h, smooth(5, 42, FT.D[i]));
   H[i] = h;
 }
+// height of the drawn ground: each 6 m square is two flat triangles (split corner to corner the way the terrain mesh is),
+// so people and props stand on exactly what you see instead of a smoothed guess that can hang over a dip
 function hAt(x, z) {
   const gx = clamp((x + HALF) / CELL, 0, HN - 0.0001), gz = clamp((z + HALF) / CELL, 0, HN - 0.0001), ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = iz * HW + ix;
-  return lerp(lerp(H[i], H[i + 1], fx), lerp(H[i + HW], H[i + HW + 1], fx), fz);
+  const h00 = H[i], h10 = H[i + 1], h01 = H[i + HW], h11 = H[i + HW + 1];
+  return fx + fz <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
 }
 function inStreet(x, z, pad = 0) { for (const t of TOWNS) { const [lx, lz] = townLocal(t, x, z); if (Math.abs(lz) < 9 + pad && Math.abs(lx) < 92 + pad) return t; } return null; }
 // ground colour per height cell (used by the terrain chunks and the map)
 const GCOL = new Float32Array(HW * HW * 3);
-for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) {
+for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) colorCell(ix, iz);
+function colorCell(ix, iz) {
   const i = iz * HW + ix, x = -HALF + ix * CELL, z = -HALF + iz * CELL, y = H[i];
   const gx = (H[iz * HW + Math.min(HN, ix + 1)] - H[iz * HW + Math.max(0, ix - 1)]) / (2 * CELL), gz = (H[Math.min(HN, iz + 1) * HW + ix] - H[Math.max(0, iz - 1) * HW + ix]) / (2 * CELL);
   const ny = 1 / Math.sqrt(1 + gx * gx + gz * gz), n = fbm(x / 70, z / 70, 2) * 0.5 + 0.5, n2 = simplex(x / 9, z / 9) * 0.5 + 0.5;
@@ -123,6 +147,57 @@ for (let iz = 0; iz < HW; iz++) for (let ix = 0; ix < HW; ix++) {
   if (FT.D[i] < 4.5) c = [0.55, 0.45, 0.38];
   if (inStreet(x, z)) c = [0.74, 0.55, 0.37];
   const k = 0.93 + n2 * 0.12; GCOL[i * 3] = c[0] * k; GCOL[i * 3 + 1] = c[1] * k; GCOL[i * 3 + 2] = c[2] * k;
+}
+
+// ---------------- grounding ----------------
+// A building gets a level pad: the ground under its footprint (plus one grid square, since the terrain is drawn in 6 m squares)
+// is set to its floor height and blends back into the land around it. Props sit on the lowest ground under them.
+// Everything is recorded in GROUND and checked once the world is built (groundCheck).
+const GROUND = [];
+function padAt(x, z, hw, hd, ang, y, blend = 10) {
+  const c = Math.cos(ang), s = Math.sin(ang), inner = CELL * 1.45, Rr = Math.hypot(hw, hd) + inner + blend;
+  const ix0 = Math.max(0, Math.floor((x - Rr + HALF) / CELL)), ix1 = Math.min(HN, Math.ceil((x + Rr + HALF) / CELL));
+  const iz0 = Math.max(0, Math.floor((z - Rr + HALF) / CELL)), iz1 = Math.min(HN, Math.ceil((z + Rr + HALF) / CELL));
+  for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+    const dx = -HALF + ix * CELL - x, dz = -HALF + iz * CELL - z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const d = Math.hypot(Math.max(0, Math.abs(lx) - hw), Math.max(0, Math.abs(lz) - hd)), i = iz * HW + ix;
+    if (d <= inner) H[i] = y; else if (d < inner + blend) H[i] = lerp(y, H[i], smooth(inner, inner + blend, d));
+  }
+  for (let iz = Math.max(0, iz0 - 1); iz <= Math.min(HN, iz1 + 1); iz++) for (let ix = Math.max(0, ix0 - 1); ix <= Math.min(HN, ix1 + 1); ix++) colorCell(ix, iz);
+}
+// the footprint's corners, edge middles and centre
+function rectPts(x, z, hw, hd, ang) { const c = Math.cos(ang), s = Math.sin(ang), out = []; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const lx = a * hw, lz = b * hd; out.push([x + lx * c + lz * s, z - lx * s + lz * c]); } return out; }
+// average ground height over a footprint (where a building's floor goes)
+function levelY(x, z, hw, hd, ang) { const p = rectPts(x, z, hw, hd, ang); return p.reduce((a, [px, pz]) => a + hAt(px, pz), 0) / p.length; }
+// a level pad for a building, remembered for the check
+// buildings close enough for their pads to overlap share one floor level, so levelling one never tips the other
+function groundPad(n, x, z, hw, hd, ang, y, blend = 10) {
+  const r = Math.hypot(hw, hd) + CELL * 1.45;
+  for (const g of GROUND) if (g.k === 'pad' && Math.hypot(g.x - x, g.z - z) < r + Math.hypot(g.hw, g.hd) + CELL * 1.45 && Math.abs(g.y - y) < 4) { y = g.y; break; }
+  padAt(x, z, hw, hd, ang, y, blend); GROUND.push({ k: 'pad', n, x, z, hw, hd, ang, y, blend }); return y;
+}
+// lowest ground under a round prop of radius r
+function groundY(x, z, r = 0.5) { let m = hAt(x, z); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; m = Math.min(m, hAt(x + Math.cos(a) * r, z + Math.sin(a) * r)); if (r > 2) m = Math.min(m, hAt(x + Math.cos(a) * r * 0.5, z + Math.sin(a) * r * 0.5)); } return m; }
+// put a prop on the ground and remember it; fix(y) moves it if the check finds it floating
+function groundProp(n, x, z, r, sink, fix) { const y = groundY(x, z, r) - sink; GROUND.push({ k: 'prop', n, x, z, r, sink, y, fix }); return y; }
+// lift: how far above its own base the object's origin sits (a barrel's centre is half its height up)
+function groundObj(n, o, r, lift = 0, sink = 0.05) { const y = groundProp(n, o.position.x, o.position.z, r, sink, v => { o.position.y = v + lift; }); o.position.y = y + lift; return y; }
+// run once the whole world is built: anything more than 0.2 off the ground is logged and fixed
+function groundCheck() {
+  const bad = [];
+  for (const g of GROUND) {
+    if (g.k === 'pad') {
+      let mn = 1e9, mx = -1e9; for (const [px, pz] of rectPts(g.x, g.z, g.hw, g.hd, g.ang)) { const h = hAt(px, pz); mn = Math.min(mn, h); mx = Math.max(mx, h); }
+      const off = Math.max(g.y - mn, mx - g.y); if (off > 0.2) { bad.push(g.n + ' ' + off.toFixed(2)); padAt(g.x, g.z, g.hw, g.hd, g.ang, g.y, g.blend); }
+    } else {
+      const mn = groundY(g.x, g.z, g.r), off = (g.y + g.sink) - mn;
+      if (off > 0.2) { bad.push(g.n + ' ' + off.toFixed(2)); g.y = mn - g.sink; if (g.fix) g.fix(g.y); }
+    }
+  }
+  const msg = `[ground check] ${GROUND.length} buildings and props checked · ${bad.length} were more than 0.2 off the ground` + (bad.length ? ' and were fixed' : '');
+  if (bad.length) console.warn(msg, bad); else console.info(msg);
+  window.GROUND_REPORT = { checked: GROUND.length, fixed: bad };
+  return bad.length;
 }
 
 // ---------------- colliders (circles and boxes on a coarse grid) ----------------
@@ -168,7 +243,7 @@ const LAMP_M = new T.MeshBasicMaterial({ color: '#6a5a40' });
 const FIRE_M = [new T.MeshBasicMaterial({ color: '#ff9a2e' }), new T.MeshBasicMaterial({ color: '#ffe17a' })];
 const LODG = [];   // groups hidden when far from the camera
 const FIRES = [], WEEDS = [], MESAS = [];
-let STATION_S = 0, mapImg = null;
+let STATION_S = 0, mapImg = null; const STATIONS = [];
 
 // ---------------- railroad ----------------
 function buildTrack() {
@@ -186,17 +261,30 @@ function buildTrack() {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
     scene.add(new T.Mesh(g, new T.MeshLambertMaterial({ color: '#77736e', side: T.DoubleSide })));
   }
-  // Dry Gulch station
-  const DG = TOWNS[0]; let bi = 0, bd = 1e9; TP.forEach((p, i) => { if (i >= TN) return; const dd = Math.hypot(p.x - DG.x - 30, p.z - DG.z); if (dd < bd) { bd = dd; bi = i; } });
-  const st = trackAt(TP[bi].s); STATION_S = TP[bi].s;
-  let nx = Math.cos(st.yaw), nz = -Math.sin(st.yaw); if (nz * (DG.z - st.z) + nx * (DG.x - st.x) < 0) { nx = -nx; nz = -nz; }
+  // stations: the train stops at Dry Gulch's depot and at Iron Junction's platform
+  const DG = TOWNS[0], sDG = nearestTrackS(DG.x + 30, DG.z); STATION_S = sDG; STATIONS.push({ s: sDG, n: DG.n });
+  const st = trackAt(sDG); let nx = Math.cos(st.yaw), nz = -Math.sin(st.yaw); if (nz * (DG.z - st.z) + nx * (DG.x - st.x) < 0) { nx = -nx; nz = -nz; }
+  groundPad('Dry Gulch platform', st.x + nx * 4.6, st.z + nz * 4.6, 2.2, 14.5, st.yaw, st.y, 6);
   const g = new T.Group(); g.position.set(st.x + nx * 4.6, st.y, st.z + nz * 4.6); g.rotation.y = st.yaw; scene.add(g);
-  bx(4, 1, 28, '#6b4a2e', 0, 0.5, 0, g);
+  bx(4, 1, 28, '#6b4a2e', 0, 0.5, 0, g); bx(4.3, 0.9, 28.3, '#857a6c', 0, -0.3, 0, g);
   const dep = new T.Group(); dep.position.set(st.x + nx * 12, st.y, st.z + nz * 12); dep.rotation.y = Math.atan2(-nx, -nz); scene.add(dep);
+  groundPad('Dry Gulch depot', dep.position.x, dep.position.z, 6.5, 4, dep.rotation.y, st.y, 6);
+  bx(12.6, 1.1, 7.6, '#857a6c', 0, -0.4, 0, dep);
   bx(12, 4.5, 7, '#8a5f3a', 0, 2.25, 0, dep); bx(13.5, 0.4, 9, '#4a2e1c', 0, 4.7, 0.6, dep);
   const sg = signMesh('DRY GULCH', 7, 1.2, { size: 70 }); sg.position.set(0, 3.6, 3.56); dep.add(sg);
   addCol({ t: 'c', x: dep.position.x, z: dep.position.z, r: 5.5, hy: st.y + 5 });
+  // Iron Junction: a long platform behind the station house, between it and the line
+  const J = TOWNS[4], sJ = nearestTrackS(J.x - 8, J.z + 36); STATIONS.push({ s: sJ, n: J.n });
+  const sj = trackAt(sJ); let jx = Math.cos(sj.yaw), jz = -Math.sin(sj.yaw); if (jz * (J.z - sj.z) + jx * (J.x - sj.x) < 0) { jx = -jx; jz = -jz; }
+  const pg = new T.Group(); pg.position.set(sj.x + jx * 4.5, sj.y, sj.z + jz * 4.5); pg.rotation.y = sj.yaw; scene.add(pg);
+  groundPad('Iron Junction platform', pg.position.x, pg.position.z, 2.4, 23, sj.yaw, sj.y, 6);
+  bx(4.4, 1, 46, '#6b4a2e', 0, 0.5, 0, pg); bx(4.7, 0.9, 46.3, '#857a6c', 0, -0.3, 0, pg); bx(0.25, 0.12, 46, '#e8dcc0', -2.1, 1.02, 0, pg);
+  for (const z of [-16, -6, 6, 16]) { bx(0.5, 0.45, 2.2, '#5a3b22', 1.2, 1.25, z, pg); bx(0.12, 0.5, 2.2, '#5a3b22', 1.45, 1.7, z, pg); }
+  for (const z of [-21, -11, 0, 11, 21]) { bx(0.16, 3.4, 0.16, '#3a2a1c', 1.8, 2.7, z, pg); const l = new T.Mesh(bgeo(0.3, 0.4, 0.3), LAMP_M); l.position.set(1.8, 4.5, z); pg.add(l); }
+  for (const z of [-8, 9]) { bx(0.9, 0.7, 1.3, '#7a5030', 0.6, 1.35, z, pg); bx(0.8, 0.5, 0.6, '#5a3a22', 0.6, 1.95, z + 0.2, pg); }
+  const js = signMesh('IRON JUNCTION', 6, 1, { size: 60, double: true }); js.position.set(1.8, 3.9, 0); js.rotation.y = Math.PI / 2; pg.add(js);
 }
+function nearestTrackS(x, z) { let bi = 0, bd = 1e9; for (let i = 0; i < TN; i++) { const d = Math.hypot(TP[i].x - x, TP[i].z - z); if (d < bd) { bd = d; bi = i; } } return TP[bi].s; }
 
 // ---------------- towns ----------------
 const TOWN_LAYOUT = [
@@ -206,45 +294,88 @@ const TOWN_LAYOUT = [
     n: [[-34, 14, 7, '#9a6a3c', 'GENERAL STORE'], [-12, 11, 7, '#7a6a5a', 'DOCTOR'], [10, 15, 11, '#6a4a36', 'HOTEL'], [32, 12, 7, '#5a4a3a', 'GUNSMITH']], houses: [[-50, 45], [-8, 48], [30, 46], [-30, -46], [20, -48]] },
   { s: [[-26, 14, 7, '#a3764a', 'GENERAL STORE'], [-2, 16, 9, '#87522f', 'SALOON'], [22, 11, 6, '#6d5c4b', 'GUNSMITH']],
     n: [[-26, 12, 7, '#76685a', 'SHERIFF'], [-2, 11, 9, '#d9cdb4', 'CHAPEL'], [22, 12, 7, '#7b5a3c', 'STABLES']], houses: [[-50, 44], [40, 46], [-46, -45], [0, -48], [44, -44]] },
+  // Silverpick: a rough boomtown, weathered grey boards, miners' shacks up the slopes, the mine at the west end
+  { s: [[-44, 14, 8, '#6a5a48', 'SALOON'], [-20, 12, 7, '#6f5f50', 'SHERIFF'], [2, 13, 7, '#7a6a52', 'ASSAY OFFICE'], [26, 14, 6, '#4f463e', 'BLACKSMITH'], [50, 11, 6, '#6a5a46', 'UNDERTAKER']],
+    n: [[-44, 14, 7, '#8a6a42', 'GENERAL STORE'], [-20, 12, 7, '#5a4a3a', 'GUNSMITH'], [4, 15, 10, '#6a5038', 'HOTEL'], [30, 13, 6, '#6a5240', 'STABLES']], houses: [],
+    shacks: [[-62, 46], [-36, 52], [-8, 47], [20, 54], [46, 47], [68, 52], [-44, -50], [-14, -54], [16, -49], [44, -53], [70, -47]], ends: [1] },
+  // Iron Junction: built along the railroad, station house on the north side with the platform behind it
+  { s: [[-48, 16, 9, '#7d4a2c', 'SALOON'], [-24, 12, 7, '#6f5a48', 'SHERIFF'], [0, 14, 9, '#a39580', 'BANK'], [24, 14, 7, '#9a6a3c', 'GENERAL STORE'], [48, 12, 7, '#5b4636', 'GUNSMITH']],
+    n: [[-46, 16, 11, '#6a4a36', 'HOTEL'], [-8, 22, 8, '#8a5f3a', 'STATION'], [30, 14, 7, '#7b5a3c', 'STABLES']], houses: [[-58, -48], [-22, -50], [14, -47], [50, -49]] },
 ];
-function townGroup(t, lx, lz, yawOff = 0) { const [x, z] = townPt(t, lx, lz); const g = new T.Group(); g.position.set(x, t.h, z); g.rotation.y = townYaw(t) + yawOff; t.g.add(g); return g; }
+function townGroup(t, lx, lz, yawOff = 0, y = t.h) { const [x, z] = townPt(t, lx, lz); const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = townYaw(t) + yawOff; t.g.add(g); return g; }
 function townBox(t, lx0, lz0, lx1, lz1, hy) { const [ax, az] = townPt(t, lx0, lz0), [bxx, bz] = townPt(t, lx1, lz1); return boxCol(ax, az, bxx, bz, hy); }
+const STONE = '#857a6c';
+const nice = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 function building(t, lx, face, w, h, c, sign, trim = '#4a2e1c') {
-  const d = 14, lz = -face * 21, g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI);
+  const d = 14, lz = -face * 21, ang = townYaw(t) + (face > 0 ? 0 : Math.PI), [cx, cz] = townPt(t, lx, lz + face * 2.4);
+  groundPad(`${nice(sign)} (${t.n})`, cx, cz, w / 2 + 0.6, d / 2 + 2.6, ang, t.h);
+  const g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI);
+  bx(w + 0.5, 1.3, d + 0.5, STONE, 0, -0.5, 0, g);   // stone footing
   bx(w, h, d, c, 0, h / 2, 0, g);
   bx(w + 0.3, 1.8, 0.4, c, 0, h + 0.9, d / 2 - 0.1, g);
   bx(w + 0.6, 0.25, 0.6, trim, 0, h + 1.85, d / 2 - 0.1, g);
   const sm = signMesh(sign, Math.min(w * 0.85, 12), 1.35); sm.position.set(0, h + 0.55, d / 2 + 0.12); g.add(sm);
   bx(w, 0.25, 3.2, '#6b4a2e', 0, 0.12, d / 2 + 1.6, g);
+  bx(2.6, 0.14, 0.7, '#5a3b22', 0, 0.07, d / 2 + 3.55, g);   // porch step
   bx(w + 0.3, 0.18, 3.6, trim, 0, 3.5, d / 2 + 1.7, g);
-  for (const px of [-w / 2 + 0.25, -w / 6, w / 6, w / 2 - 0.25]) bx(0.2, 3.4, 0.2, '#5a3b22', px, 1.75, d / 2 + 3.2, g);
+  for (const px of [-w / 2 + 0.25, -w / 6, w / 6, w / 2 - 0.25]) { bx(0.2, 3.4, 0.2, '#5a3b22', px, 1.75, d / 2 + 3.2, g); bx(0.45, 0.2, 0.45, STONE, px, 0.05, d / 2 + 3.2, g); }
   bx(1.6, 2.6, 0.1, '#2a1a10', 0, 1.3, d / 2 + 0.03, g);
   for (const wx of [-w / 4 - 0.4, w / 4 + 0.4]) { bx(1.4, 1.4, 0.1, WIN_M, wx, 1.7, d / 2 + 0.04, g); if (h > 6.5) bx(1.2, 1.3, 0.1, WIN_M, wx, h - 2, d / 2 + 0.04, g); }
   if (rnd() < 0.7) cy(0.45, 0.45, 1.1, 10, '#7a4a26', w / 2 - 1, 0.8, d / 2 + 2.2, g);
   if (sign !== 'CHAPEL') { bx(3.5, 0.15, 0.15, '#5a3b22', -w / 4, 1.0, d / 2 + 4.8, g); bx(0.15, 1, 0.15, '#5a3b22', -w / 4 - 1.6, 0.5, d / 2 + 4.8, g); bx(0.15, 1, 0.15, '#5a3b22', -w / 4 + 1.6, 0.5, d / 2 + 4.8, g); }
   else { const st = bx(2.4, 6, 2.4, c, 0, h + 3, 0, g); bx(0.25, 1.6, 0.25, '#2a1a10', 0, h + 6.8, 0, g); bx(1, 0.25, 0.25, '#2a1a10', 0, h + 7.1, 0, g); st.castShadow = true; }
+  if (sign === 'BLACKSMITH') { cy(0.5, 0.6, 3, 8, '#4a443e', w / 2 - 1.4, h + 1.5, -2, g); SMOKES.push(townPt(t, lx + (w / 2 - 1.4) * (face > 0 ? 1 : -1), lz).concat(t.h + h + 3.2)); const an = new T.Group(); an.position.set(-w / 4 - 1.6, 0.25, d / 2 + 2.2); g.add(an); bx(0.5, 0.5, 0.4, '#3a3a3e', 0, 0.25, 0, an); bx(0.9, 0.25, 0.35, '#2e2e32', 0, 0.62, 0, an); }
   townBox(t, lx - w / 2, lz - d / 2, lx + w / 2, lz + d / 2, t.h + h + 2);
   const [sx, sz] = townPt(t, lx, lz + face * (d / 2 + 1.8)); return { x: sx, z: sz, lx, face };
 }
 function house(t, lx, lz) {
-  const face = lz > 0 ? -1 : 1, g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI), w = rr(6, 8), d = rr(5.5, 7), h = rr(3, 3.8), c = rpick(['#8a6a4a', '#7a5a3e', '#9c7a52', '#6e5642']);
+  const face = lz > 0 ? -1 : 1, ang = townYaw(t) + (face > 0 ? 0 : Math.PI), w = rr(6, 8), d = rr(5.5, 7), h = rr(3, 3.8), c = rpick(['#8a6a4a', '#7a5a3e', '#9c7a52', '#6e5642']);
+  const [x, z] = townPt(t, lx, lz); let y = levelY(x, z, w / 2, d / 2, ang); if (Math.abs(y - t.h) < 0.8) y = t.h;
+  groundPad(`House (${t.n})`, x, z, w / 2 + 0.5, d / 2 + 0.9, ang, y, 8);
+  const g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI, y);
+  bx(w + 0.4, 1.4, d + 0.4, STONE, 0, -0.55, 0, g);
   bx(w, h, d, c, 0, h / 2, 0, g);
   for (const s of [-1, 1]) { const r = bx(w + 0.6, 0.22, d * 0.62, '#4a3020', 0, h + d * 0.2, s * d * 0.25, g); r.rotation.x = s * 0.62; }
   const gv = [], P3 = (x, y, z) => gv.push(x, y, z), hh = d * 0.36;
   P3(-w / 2, h, -d / 2); P3(-w / 2, h, d / 2); P3(-w / 2, h + hh, 0); P3(w / 2, h, d / 2); P3(w / 2, h, -d / 2); P3(w / 2, h + hh, 0);
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gv, 3)); gg.computeVertexNormals(); g.add(new T.Mesh(gg, mat(c, { side: T.DoubleSide })));
   bx(1.2, 2.2, 0.1, '#2a1a10', -w / 4, 1.1, d / 2 + 0.03, g); bx(1.1, 1.1, 0.1, WIN_M, w / 4, 1.7, d / 2 + 0.04, g);
+  bx(1.8, 0.2, 0.7, STONE, -w / 4, 0.1, d / 2 + 0.4, g);   // door step
   bx(0.7, 2.2, 0.7, '#7d5e48', w / 2 - 0.8, h + 1.2, -d / 4, g);
-  townBox(t, lx - w / 2 - 0.3, lz - d / 2, lx + w / 2 + 0.3, lz + d / 2, t.h + h + 3);
+  townBox(t, lx - w / 2 - 0.3, lz - d / 2, lx + w / 2 + 0.3, lz + d / 2, y + h + 3);
 }
-function wagon(x, z, rot, y = hAt(x, z), p = scene) {
-  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = rot; p.add(g);
+// a miner's shack: weathered boards on stone piers, a lean-to roof and a stovepipe
+function shack(t, lx, lz) {
+  const face = lz > 0 ? -1 : 1, ang = townYaw(t) + (face > 0 ? 0 : Math.PI), w = rr(4.6, 6), d = rr(4, 5), h = rr(2.5, 3), c = rpick(['#7a7064', '#6e6252', '#857868', '#5f574c']);
+  const [x, z] = townPt(t, lx, lz), y = groundPad(`Miner's shack (${t.n})`, x, z, w / 2 + 0.4, d / 2 + 0.9, ang, levelY(x, z, w / 2, d / 2, ang), 8);
+  const g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI, y);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) bx(0.45, 0.7, 0.45, '#5f5850', a * (w / 2 - 0.25), 0.15, b * (d / 2 - 0.25), g);
+  bx(w, 0.18, d, '#5a4632', 0, 0.45, 0, g);
+  bx(w, h, d, c, 0, 0.5 + h / 2, 0, g);
+  for (let i = 0; i < 4; i++) bx(0.12, h, 0.06, '#4e463c', -w / 2 + 0.6 + i * (w - 1.2) / 3, 0.5 + h / 2, d / 2 + 0.04, g);
+  const r = bx(w + 0.9, 0.16, d + 1.1, rpick(['#4a4036', '#5a4a3a', '#6a6a6e']), 0, 0.5 + h + 0.35, 0.15, g); r.rotation.x = 0.2;
+  bx(1, 1.9, 0.08, '#2a1a10', -w / 4, 1.45, d / 2 + 0.05, g); bx(0.8, 0.7, 0.08, WIN_M, w / 4, 2, d / 2 + 0.05, g);
+  bx(1.3, 0.25, 0.6, '#5a4632', -w / 4, 0.2, d / 2 + 0.35, g);
+  cy(0.12, 0.12, 1.4, 6, '#3a3a3a', w / 2 - 0.8, 0.5 + h + 0.8, -d / 4, g);
+  if (rnd() < 0.5) cy(0.4, 0.4, 0.9, 8, '#6e4224', w / 2 + 0.5, 0.45, d / 2 - 0.6, g);
+  townBox(t, lx - w / 2, lz - d / 2, lx + w / 2, lz + d / 2, y + h + 1.5);
+}
+function wagon(x, z, rot, y, p = scene, broken = false) {
+  const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; p.add(g); const gy = groundObj('Wagon', g, 2.2, 0);
   bx(2, 0.7, 4, '#7a5030', 0, 1.2, 0, g); bx(2.2, 0.1, 4.2, '#4a2e1c', 0, 0.85, 0, g);
-  for (const [a, b] of [[-1.1, -1.3], [1.1, -1.3], [-1.1, 1.3], [1.1, 1.3]]) { const w = new T.Mesh(new T.TorusGeometry(0.55, 0.08, 4, 10), mat('#3a2416')); w.position.set(a, 0.6, b); w.rotation.y = Math.PI / 2; g.add(w); }
+  for (const [a, b] of [[-1.1, -1.3], [1.1, -1.3], [-1.1, 1.3], [1.1, 1.3]]) {
+    const w = new T.Mesh(new T.TorusGeometry(0.55, 0.08, 4, 10), mat('#3a2416'));
+    if (broken && a > 0 && b > 0) { w.position.set(a + 1, 0.1, b + 0.6); w.rotation.x = Math.PI / 2; g.add(w); continue; }   // the wheel lies in the dirt
+    w.position.set(a, 0.6, b); w.rotation.y = Math.PI / 2; g.add(w);
+  }
+  if (broken) { g.rotation.z = -0.12; g.children.forEach(m => { if (m.position.y > 0.5) m.position.y -= 0.12; }); }
   const cov = new T.Mesh(new T.CylinderGeometry(1.15, 1.15, 3.6, 10, 1, true, 0, Math.PI), mat('#ece0c8', { side: T.DoubleSide })); cov.rotation.order = 'ZYX'; cov.rotation.set(Math.PI / 2, 0, Math.PI / 2); cov.position.y = 1.55; g.add(cov);
-  addCol({ t: 'c', x, z, r: 1.9, cov: true, hy: y + 2.6 });
+  addCol({ t: 'c', x, z, r: 1.9, cov: true, hy: gy + 2.6 });
+  return g;
 }
-function lamp(t, lx, lz) { const g = townGroup(t, lx, lz); bx(0.18, 3.6, 0.18, '#3a2a1c', 0, 1.8, 0, g); bx(0.9, 0.12, 0.12, '#3a2a1c', 0.35, 3.5, 0, g); const l = new T.Mesh(bgeo(0.32, 0.42, 0.32), LAMP_M); l.position.set(0.7, 3.2, 0); g.add(l); }
+function lamp(t, lx, lz) { const g = townGroup(t, lx, lz); groundObj(`Lamp post (${t.n})`, g, 0.3); bx(0.18, 3.6, 0.18, '#3a2a1c', 0, 1.8, 0, g); bx(0.9, 0.12, 0.12, '#3a2a1c', 0.35, 3.5, 0, g); const l = new T.Mesh(bgeo(0.32, 0.42, 0.32), LAMP_M); l.position.set(0.7, 3.2, 0); g.add(l); }
+function waterTower(t, lx, lz) { const wt = townGroup(t, lx, lz); groundObj(`Water tower (${t.n})`, wt, 2, 0); for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { bx(0.3, 8, 0.3, '#4a2e1c', a, 4, b, wt); bx(0.6, 0.4, 0.6, STONE, a, 0.1, b, wt); } cy(2.6, 2.6, 4, 12, '#7a5030', 0, 10, 0, wt); const cn = new T.Mesh(new T.ConeGeometry(2.9, 1.6, 12), mat('#4a2e1c')); cn.position.y = 12.8; cn.castShadow = true; wt.add(cn); addCol({ t: 'c', x: wt.position.x, z: wt.position.z, r: 2.6 }); }
+const SMOKES = [];   // chimneys that smoke: [x, z, y]
 function buildTowns() {
   TOWNS.forEach((t, ti) => {
     t.g = new T.Group(); scene.add(t.g); LODG.push({ g: t.g, x: t.x, z: t.z, r: 1150 });
@@ -254,9 +385,10 @@ function buildTowns() {
     for (const b of L.s) mark(b, building(t, b[0], 1, b[1], b[2], b[3], b[4]));
     for (const b of L.n) mark(b, building(t, b[0], -1, b[1], b[2], b[3], b[4], '#3d2a1c'));
     for (const [hx, hz] of L.houses) house(t, hx + rr(-3, 3), hz + rr(-2, 2));
+    for (const [hx, hz] of L.shacks || []) shack(t, hx + rr(-3, 3), hz + rr(-3, 3));
     // bounty board beside the sheriff's office
     const s = t.sheriff, blx = s.lx + 10, blz = -8 * s.face, [bxw, bzw] = townPt(t, blx, blz); t.board = { x: bxw, z: bzw };
-    const g = townGroup(t, blx, blz, s.face > 0 ? 0 : Math.PI);
+    const g = townGroup(t, blx, blz, s.face > 0 ? 0 : Math.PI); groundObj(`Bounty board (${t.n})`, g, 1.8);
     bx(0.25, 3, 0.25, '#4a2e1c', -1.6, 1.5, 0, g); bx(0.25, 3, 0.25, '#4a2e1c', 1.6, 1.5, 0, g); bx(3.6, 2, 0.15, '#6b4a2e', 0, 2, 0, g); bx(4, 0.2, 0.6, '#3d2a1c', 0, 3.1, 0, g);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 280; const x = cv.getContext('2d');
     x.fillStyle = '#6b4a2e'; x.fillRect(0, 0, 512, 280);
@@ -264,21 +396,78 @@ function buildTowns() {
     for (const side of [1, -1]) { const bm = new T.Mesh(new T.PlaneGeometry(3.4, 1.86), new T.MeshLambertMaterial({ map: tex(cv) })); bm.position.set(0, 2, 0.09 * side); if (side < 0) bm.rotation.y = Math.PI; g.add(bm); }
     const tg = tagSprite('BOUNTIES', '#ffd27a'); tg.position.set(0, 4, 0); tg.scale.set(3.6, 0.7, 1); g.add(tg);
     const [b0x, b0z] = townPt(t, blx - 1.8, blz - 0.3), [b1x, b1z] = townPt(t, blx + 1.8, blz + 0.3); boxCol(b0x, b0z, b1x, b1z, t.h + 3.2);
-    // welcome signs, lamps, wagons, barrels, trough
-    for (const end of [-1, 1]) { const g2 = townGroup(t, end * 96, 8, end > 0 ? Math.PI / 2 : -Math.PI / 2); bx(0.25, 3.2, 0.25, '#4a2e1c', -2.2, 1.6, 0, g2); bx(0.25, 3.2, 0.25, '#4a2e1c', 2.2, 1.6, 0, g2); const sm = signMesh(t.n.toUpperCase(), 4.8, 1.1, { size: 54, double: true }); sm.position.set(0, 2.6, 0); g2.add(sm); }
+    // welcome signs at the entrances, lamps, wagons, barrels, trough
+    for (const end of L.ends || [-1, 1]) { const g2 = townGroup(t, end * 96, 8, end > 0 ? Math.PI / 2 : -Math.PI / 2); groundObj(`Town sign (${t.n})`, g2, 2.4); bx(0.25, 3.2, 0.25, '#4a2e1c', -2.2, 1.6, 0, g2); bx(0.25, 3.2, 0.25, '#4a2e1c', 2.2, 1.6, 0, g2); const sm = signMesh(t.n.toUpperCase(), 4.8, 1.1, { size: 54, double: true }); sm.position.set(0, 2.6, 0); g2.add(sm); }
     for (let i = -3; i <= 3; i++) if (i) lamp(t, i * 24, (i % 2 ? 1 : -1) * 10.6);
     { const [wx, wz] = townPt(t, 62, 6); wagon(wx, wz, townYaw(t) + 0.4, t.h, t.g); }
-    { const [wx, wz] = townPt(t, -66, -5); wagon(wx, wz, townYaw(t) + 1.7, t.h, t.g); }
-    { const g3 = townGroup(t, -8, 9.8); bx(3, 0.8, 0.9, '#6a4a2e', 0, 0.4, 0, g3); bx(2.8, 0.1, 0.7, '#4a7a8a', 0, 0.76, 0, g3); const [tx, tz] = townPt(t, -8, 9.8); addCol({ t: 'c', x: tx, z: tz, r: 1.2, cov: true, hy: t.h + 0.9 }); }
-    for (let i = 0; i < 8; i++) { const lx = rr(-75, 70), lz = (rnd() < 0.5 ? -1 : 1) * rr(8.6, 9.6), [x2, z2] = townPt(t, lx, lz); cy(0.45, 0.45, 1.1, 10, '#6e4224', x2, t.h + 0.55, z2, t.g); addCol({ t: 'c', x: x2, z: z2, r: 0.5, cov: true, hy: t.h + 1.1 }); }
-    if (ti === 0) { const wt = new T.Group(); const [wx, wz] = townPt(t, -68, 28); wt.position.set(wx, t.h, wz); t.g.add(wt); for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) bx(0.3, 8, 0.3, '#4a2e1c', a, 4, b, wt); cy(2.6, 2.6, 4, 12, '#7a5030', 0, 10, 0, wt); const cn = new T.Mesh(new T.ConeGeometry(2.9, 1.6, 12), mat('#4a2e1c')); cn.position.y = 12.8; cn.castShadow = true; wt.add(cn); addCol({ t: 'c', x: wx, z: wz, r: 2.6 }); }
+    if (t.ty !== 'mine') { const [wx, wz] = townPt(t, -66, -5); wagon(wx, wz, townYaw(t) + 1.7, t.h, t.g); }
+    { const g3 = townGroup(t, -8, 9.8); groundObj(`Trough (${t.n})`, g3, 1.5); bx(3, 0.8, 0.9, '#6a4a2e', 0, 0.4, 0, g3); bx(2.8, 0.1, 0.7, '#4a7a8a', 0, 0.76, 0, g3); const [tx, tz] = townPt(t, -8, 9.8); addCol({ t: 'c', x: tx, z: tz, r: 1.2, cov: true, hy: t.h + 0.9 }); }
+    for (let i = 0; i < 8; i++) { const lx = rr(-75, 70), lz = (rnd() < 0.5 ? -1 : 1) * rr(8.6, 9.6), [x2, z2] = townPt(t, lx, lz); const m = cy(0.45, 0.45, 1.1, 10, '#6e4224', x2, t.h + 0.55, z2, t.g); groundObj(`Barrel (${t.n})`, m, 0.45, 0.55); addCol({ t: 'c', x: x2, z: z2, r: 0.5, cov: true, hy: t.h + 1.1 }); }
+    if (ti === 0) waterTower(t, -68, 28);
+    if (t.ty === 'mine') mineTown(t);
+    if (t.ty === 'rail') { waterTower(t, 66, 29); for (const [lx, lz] of [[-14, 12], [-11, 12.4], [6, 12.2]]) { const c = townGroup(t, lx, lz); groundObj(`Luggage (${t.n})`, c, 0.8); bx(1, 0.7, 0.6, rpick(['#6a3a22', '#4a3a2a', '#7a5a3a']), 0, 0.35, 0, c); bx(0.8, 0.5, 0.5, '#5a3a22', 0.1, 0.95, 0, c); } }
   });
 }
+// Silverpick's mine: a rock face at the west end of the street, its mouth looking down the street,
+// a rail spur with ore carts running out to the ore piles
+function mineTown(t) {
+  const [mx, mz] = townPt(t, -134, -6); mesa(mx, mz, 30, 48);
+  const fr = townGroup(t, -105.5, -6, Math.PI / 2); groundObj('Silverpick mine mouth', fr, 2.6, 0, 0.3);
+  bx(4.8, 4.6, 2.4, '#0e0c0b', 0, 2.3, -0.9, fr);
+  for (const sx of [-2.5, 2.5]) bx(0.55, 5, 0.55, '#5a3b22', sx, 2.5, 0.5, fr);
+  bx(6, 0.6, 0.6, '#5a3b22', 0, 5.1, 0.5, fr); bx(5.2, 0.35, 0.35, '#4a2e1c', 0, 4.5, 0.3, fr);
+  const sg = signMesh('SILVERPICK MINE', 5, 0.9, { size: 50 }); sg.position.set(0, 6, 0.85); fr.add(sg);
+  const ln = new T.Mesh(bgeo(0.3, 0.4, 0.3), LAMP_M); ln.position.set(2, 3.6, 0.9); fr.add(ln);
+  // rail spur: ties and two rails from the mouth down the street
+  const parts = [], TIE = bgeo(0.3, 0.12, 2), RAIL = bgeo(0.1, 0.12, 1.25);
+  for (let lx = -104; lx <= -56; lx += 1.2) { const [x, z] = townPt(t, lx, -6), y = hAt(x, z); parts.push([TIE, '#5a3d28', M4(x, y + 0.05, z, townYaw(t))]); for (const s of [-0.55, 0.55]) { const [rx, rz] = townPt(t, lx, -6 + s); parts.push([RAIL, '#77736e', M4(rx, hAt(rx, rz) + 0.16, rz, townYaw(t) + Math.PI / 2)]); } }
+  const rm = new T.Mesh(mergeGeos(parts), VCOL); rm.receiveShadow = true; t.g.add(rm);
+  for (const [lx, tip] of [[-92, 0], [-80, 0], [-62, 1]]) {
+    const c = townGroup(t, lx, tip ? -9 : -6, tip ? 0.5 : Math.PI / 2); groundObj('Ore cart', c, 1.1, 0);
+    const body = new T.Group(); body.position.y = tip ? 0.2 : 0; body.rotation.z = tip ? 1.2 : 0; c.add(body);
+    bx(1.4, 0.9, 1.8, '#4a4038', 0, 0.75, 0, body); bx(1.2, 0.3, 1.6, '#6a6058', 0, 1.25, 0, body);
+    for (const a of [-0.6, 0.6]) for (const b of [-0.6, 0.6]) cy(0.22, 0.22, 0.12, 8, '#2a2a2a', a, 0.25, b, body).rotation.z = Math.PI / 2;
+    addCol({ t: 'c', x: c.position.x, z: c.position.z, r: 1.1, cov: true, hy: c.position.y + 1.3 });
+  }
+  for (const [lx, lz, r] of [[-70, -16, 3.2], [-57, -14, 2.4], [-84, 13, 3]]) {
+    const [x, z] = townPt(t, lx, lz), pile = new T.Mesh(new T.ConeGeometry(r, r * 0.75, 7), mat('#6a625a')); pile.position.set(x, 0, z); pile.rotation.y = rnd() * 6; pile.castShadow = pile.receiveShadow = true; t.g.add(pile); groundObj('Ore pile', pile, r * 0.9, r * 0.33, 0.25);
+    for (let k = 0; k < 6; k++) { const a = rnd() * 6.28, d = r * rr(0.8, 1.3), ch = new T.Mesh(ROCK_G, mat(rpick(['#7a7068', '#5e5650', '#8a8278']))); ch.scale.setScalar(rr(0.2, 0.45)); ch.position.set(x + Math.cos(a) * d, 0, z + Math.sin(a) * d); t.g.add(ch); groundObj('Ore chunk', ch, 0.3, 0.05); }
+    addCol({ t: 'c', x, z, r: r * 0.8, cov: true, hy: t.h + r * 0.7 });
+  }
+}
+
+// ---------------- telegraph line along every road ----------------
+function buildTelegraph() {
+  const G = mergeGeos([[cgeo(0.12, 0.16, 7.6, 6), '#5a4632', M4(0, 3.6, 0)], [bgeo(2.2, 0.16, 0.16), '#4a3a28', M4(0, 7, 0)], [cgeo(0.06, 0.06, 0.22, 5), '#3c6a7a', M4(-0.9, 7.17, 0)], [cgeo(0.06, 0.06, 0.22, 5), '#3c6a7a', M4(0.9, 7.17, 0)], [cgeo(0.06, 0.06, 0.22, 5), '#3c6a7a', M4(0, 7.17, 0)]]);
+  const poles = [], wire = [];
+  for (const L of ROADS) {
+    let acc = 0, prev = null;
+    for (let i = 1; i < L.length; i++) {
+      const a = L[i - 1], b = L[i], seg = Math.hypot(b.x - a.x, b.z - a.z); acc += seg; if (acc < 42 && i < L.length - 1) continue; acc = 0;
+      const yaw = Math.atan2(b.x - a.x, b.z - a.z), x = b.x + Math.cos(yaw) * 7.5, z = b.z - Math.sin(yaw) * 7.5;
+      if (TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < 105) || fAt(FT, x, z) < 6 || blocked(x, z, 0.6)) { prev = null; continue; }
+      const p = { x, z, yaw, y: 0 }; p.y = groundProp('Telegraph pole', x, z, 0.2, 0.3, v => { p.y = v; }); poles.push(p);
+      if (prev) for (const off of [-0.9, 0, 0.9]) {
+        const A = [prev.x + Math.cos(prev.yaw) * off, prev.y + 7.25, prev.z - Math.sin(prev.yaw) * off], B = [x + Math.cos(yaw) * off, p.y + 7.25, z - Math.sin(yaw) * off];
+        let q = A; for (let k = 1; k <= 4; k++) { const u = k / 4, n = [lerp(A[0], B[0], u), lerp(A[1], B[1], u) - Math.sin(u * Math.PI) * 0.5, lerp(A[2], B[2], u)]; wire.push(...q, ...n); q = n; }
+      }
+      prev = p;
+    }
+  }
+  const m = new T.InstancedMesh(G, VCOL, poles.length), d = new T.Object3D();
+  poles.forEach((p, i) => { d.position.set(p.x, p.y, p.z); d.rotation.set(0, p.yaw, 0); d.updateMatrix(); m.setMatrixAt(i, d.matrix); addCol({ t: 'c', x: p.x, z: p.z, r: 0.25, hy: p.y + 7.5 }); });
+  m.castShadow = true; m.frustumCulled = false; scene.add(m); TELE.mesh = m; TELE.poles = poles;
+  const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wire, 3)); scene.add(new T.LineSegments(wg, new T.LineBasicMaterial({ color: '#2a2420' })));
+}
+const TELE = {};
+// once the ground check has moved any pole, write the new heights into the instanced poles
+function refreshTelegraph() { if (!TELE.mesh) return; const d = new T.Object3D(); TELE.poles.forEach((p, i) => { d.position.set(p.x, p.y, p.z); d.rotation.set(0, p.yaw, 0); d.updateMatrix(); TELE.mesh.setMatrixAt(i, d.matrix); }); TELE.mesh.instanceMatrix.needsUpdate = true; }
 
 // ---------------- hideouts ----------------
-function tent(x, z, rot, y, p) { const m = new T.Mesh(new T.ConeGeometry(3, 3.2, 4), mat(rpick(['#d8c8a8', '#c9b48a', '#b9a27a']))); m.position.set(x, y + 1.5, z); m.rotation.y = rot + Math.PI / 4; m.castShadow = true; p.add(m); addCol({ t: 'c', x, z, r: 2.1, cov: true, hy: y + 2.4 }); }
-function crates(x, z, y, p) { bx(1.2, 1.2, 1.2, '#a87b45', x, y + 0.6, z, p); const two = rnd() < 0.6; if (two) bx(1.1, 1.1, 1.1, '#9a6d3a', x + 0.3, y + 1.75, z - 0.1, p); addCol({ t: 'c', x, z, r: 0.95, cov: true, hy: y + (two ? 2.3 : 1.2) }); }
-function campfire(x, z, y, p) {
+function tent(x, z, rot, y0, p) { const m = new T.Mesh(new T.ConeGeometry(3, 3.2, 4), mat(rpick(['#d8c8a8', '#c9b48a', '#b9a27a']))); m.position.set(x, 0, z); m.rotation.y = rot + Math.PI / 4; m.castShadow = true; p.add(m); const y = groundObj('Tent', m, 2.2, 1.5, 0.1); addCol({ t: 'c', x, z, r: 2.1, cov: true, hy: y + 2.4 }); }
+function crates(x, z, y0, p) { const g = new T.Group(); g.position.set(x, 0, z); p.add(g); const y = groundObj('Crates', g, 0.85); bx(1.2, 1.2, 1.2, '#a87b45', 0, 0.6, 0, g); const two = rnd() < 0.6; if (two) bx(1.1, 1.1, 1.1, '#9a6d3a', 0.3, 1.75, -0.1, g); addCol({ t: 'c', x, z, r: 0.95, cov: true, hy: y + (two ? 2.3 : 1.2) }); }
+function campfire(x, z, y0, p) {
+  const y = groundProp('Campfire', x, z, 1.3, 0.05);
   for (let i = 0; i < 3; i++) { const l = bx(0.25, 0.25, 1.6, '#3a2416', x, y + 0.15, z, p); l.rotation.y = i * 1.05; }
   const f = new T.Mesh(new T.ConeGeometry(0.55, 1.4, 6), FIRE_M[0]); f.position.set(x, y + 0.75, z); p.add(f);
   const f2 = new T.Mesh(new T.ConeGeometry(0.3, 0.9, 5), FIRE_M[1]); f2.position.set(x, y + 0.6, z); p.add(f2);
@@ -286,7 +475,7 @@ function campfire(x, z, y, p) {
 }
 const MESA_PARTS = [];
 function mesa(x, z, r, h) {
-  const y = hAt(x, z) - 4, cols = ['#b4532c', '#c8693a', '#a6462a', '#d07c48'], ry = rnd() * 6; let yy = 0;
+  const y = groundY(x, z, r * 0.95) - 1.5, cols = ['#b4532c', '#c8693a', '#a6462a', '#d07c48'], ry = rnd() * 6; let yy = 0;
   [[1, 0.46], [0.9, 0.3], [0.8, 0.24]].forEach(([s, f], i) => { const hh = h * f; MESA_PARTS.push([cgeo(r * (s - 0.05), r * s, hh, 9), cols[(i + (rnd() * 4 | 0)) % 4], M4(x, y + yy + hh / 2, z, ry)]); yy += hh; });
   addCol({ t: 'c', x, z, r: r * 0.98, hy: y + yy }); MESAS.push({ x, z, r });
 }
@@ -304,12 +493,13 @@ function buildHideouts() {
       wagon(o.x - 8, o.z - 9, rr(0, 6), y, g); ring(12, 6, 26);
     } else if (o.ty === 'mine') {
       const a0 = rr(0, 6.28), mr = 44, mx = o.x + Math.cos(a0) * 62, mz = o.z + Math.sin(a0) * 62; mesa(mx, mz, mr, 60);
-      const ex = mx - Math.cos(a0) * (mr - 1.5), ez = mz - Math.sin(a0) * (mr - 1.5), fr = new T.Group(); fr.position.set(ex, hAt(ex, ez), ez); fr.rotation.y = Math.atan2(-Math.cos(a0), -Math.sin(a0)); g.add(fr);
+      const ex = mx - Math.cos(a0) * (mr - 1.5), ez = mz - Math.sin(a0) * (mr - 1.5), fr = new T.Group(); fr.position.set(ex, 0, ez); fr.rotation.y = Math.atan2(-Math.cos(a0), -Math.sin(a0)); g.add(fr); groundObj(o.n + ' mouth', fr, 2.6, 0, 0.3);
       bx(4.6, 4.4, 1, '#121010', 0, 2.2, 0, fr); bx(0.5, 4.8, 0.5, '#5a3b22', -2.4, 2.4, 0.5, fr); bx(0.5, 4.8, 0.5, '#5a3b22', 2.4, 2.4, 0.5, fr); bx(5.6, 0.6, 0.6, '#5a3b22', 0, 4.9, 0.5, fr);
       const s = signMesh(o.n.toUpperCase(), 4.6, 0.8, { size: 48 }); s.position.set(0, 5.8, 0.85); fr.add(s);
       // ore carts on a short rail spur from the entrance
-      for (let k = 0; k < 3; k++) { const t2 = 4 + k * 5, cx = ex - Math.cos(a0) * t2, cz = ez - Math.sin(a0) * t2; const c = new T.Group(); c.position.set(cx, hAt(cx, cz), cz); c.rotation.y = fr.rotation.y; g.add(c); bx(1.4, 0.9, 1.8, '#4a4038', 0, 0.75, 0, c); bx(1.2, 0.3, 1.6, '#6a6058', 0, 1.25, 0, c); addCol({ t: 'c', x: cx, z: cz, r: 1.1, cov: true, hy: c.position.y + 1.3 }); }
-      const sh = new T.Group(); sh.position.set(o.x + Math.cos(a0 + 1.9) * 16, y, o.z + Math.sin(a0 + 1.9) * 16); sh.rotation.y = a0; g.add(sh);
+      for (let k = 0; k < 3; k++) { const t2 = 4 + k * 5, cx = ex - Math.cos(a0) * t2, cz = ez - Math.sin(a0) * t2; const c = new T.Group(); c.position.set(cx, 0, cz); c.rotation.y = fr.rotation.y; g.add(c); groundObj('Ore cart', c, 1.1); bx(1.4, 0.9, 1.8, '#4a4038', 0, 0.75, 0, c); bx(1.2, 0.3, 1.6, '#6a6058', 0, 1.25, 0, c); addCol({ t: 'c', x: cx, z: cz, r: 1.1, cov: true, hy: c.position.y + 1.3 }); }
+      const sx0 = o.x + Math.cos(a0 + 1.9) * 16, sz0 = o.z + Math.sin(a0 + 1.9) * 16, shy = groundPad(o.n + ' shack', sx0, sz0, 3.8, 2.8, a0, levelY(sx0, sz0, 3.5, 2.5, a0), 6);
+      const sh = new T.Group(); sh.position.set(sx0, shy, sz0); sh.rotation.y = a0; g.add(sh); bx(7.4, 1.2, 5.4, STONE, 0, -0.45, 0, sh);
       bx(7, 3.4, 5, '#6e5240', 0, 1.7, 0, sh); bx(7.6, 0.3, 5.8, '#3d2a1c', 0, 3.5, 0, sh); addCol({ t: 'c', x: sh.position.x, z: sh.position.z, r: 3.6, hy: y + 3.6 });
       campfire(o.x, o.z, y, g); for (let k = 0; k < 7; k++) { const a = rr(0, 6.28), d = rr(7, 22); crates(o.x + Math.cos(a) * d, o.z + Math.sin(a) * d, y, g); }
       tent(o.x + Math.cos(a0 - 1.8) * 14, o.z + Math.sin(a0 - 1.8) * 14, rr(0, 6), y, g); ring(12, 6, 24);
@@ -320,7 +510,7 @@ function buildHideouts() {
       wall(o.x - S, o.z - S, o.x + S, o.z - S); wall(o.x - S, o.z - S, o.x - S, o.z + S); wall(o.x + S, o.z - S, o.x + S, o.z + S);
       wall(o.x - S, o.z + S, o.x - 5, o.z + S); wall(o.x + 5, o.z + S, o.x + S, o.z + S);
       logs.count = n; logs.castShadow = logs.receiveShadow = true; g.add(logs);
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const tw = new T.Group(); tw.position.set(o.x + sx * (S - 2), y, o.z + sz * (S - 2)); g.add(tw); for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) bx(0.3, 7, 0.3, '#4a2e1c', a, 3.5, b, tw); bx(3.6, 0.3, 3.6, '#5a3b22', 0, 6.4, 0, tw); bx(3.6, 1, 0.2, '#5a3b22', 0, 7, 1.7, tw); bx(3.6, 1, 0.2, '#5a3b22', 0, 7, -1.7, tw); const rf = new T.Mesh(new T.ConeGeometry(2.8, 1.6, 4), mat('#3d2a1c')); rf.position.y = 9; rf.rotation.y = Math.PI / 4; tw.add(rf); addCol({ t: 'c', x: tw.position.x, z: tw.position.z, r: 1.8 }); }
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const tw = new T.Group(); tw.position.set(o.x + sx * (S - 2), 0, o.z + sz * (S - 2)); g.add(tw); groundObj(o.n + ' tower', tw, 2); for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) bx(0.3, 7, 0.3, '#4a2e1c', a, 3.5, b, tw); bx(3.6, 0.3, 3.6, '#5a3b22', 0, 6.4, 0, tw); bx(3.6, 1, 0.2, '#5a3b22', 0, 7, 1.7, tw); bx(3.6, 1, 0.2, '#5a3b22', 0, 7, -1.7, tw); const rf = new T.Mesh(new T.ConeGeometry(2.8, 1.6, 4), mat('#3d2a1c')); rf.position.y = 9; rf.rotation.y = Math.PI / 4; tw.add(rf); addCol({ t: 'c', x: tw.position.x, z: tw.position.z, r: 1.8 }); }
       const gs = signMesh(o.n.toUpperCase(), 6, 1, { size: 50, double: true }); gs.position.set(o.x, y + 5.6, o.z + S + 0.6); g.add(gs);
       for (let k = 0; k < 4; k++) tent(o.x + rr(-18, 18), o.z + rr(-18, 4), rr(0, 6), y, g);
       campfire(o.x, o.z + 6, y, g); for (let k = 0; k < 8; k++) crates(o.x + rr(-24, 24), o.z + rr(-24, 22), y, g);
@@ -359,16 +549,19 @@ function buildNature() {
   }
   const mm = new T.Mesh(mergeGeos(MESA_PARTS), VCOL); mm.castShadow = mm.receiveShadow = true; mm.frustumCulled = false; scene.add(mm);
   makeScatterGeos();
-  for (let i = 0, n = 0; i < 9000 && n < 1150; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 100)) continue; if (fAt(FR, x, z) < 14) continue; const h = rr(2.4, 5.6), s = rr(0.85, 1.15); SCAT[scatCell(x, z)][rnd() < 0.55 ? 'c0' : 'c1'].push({ x, y: hAt(x, z) - 0.2, z, ry: rr(0, 6.28), sx: s, sy: h, sz: s }); addCol({ t: 'c', x, z, r: 0.45, hy: hAt(x, z) + h }); n++; }
+  for (let i = 0, n = 0; i < 9000 && n < 1150; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 100)) continue; if (fAt(FR, x, z) < 14) continue; const h = rr(2.4, 5.6), s = rr(0.85, 1.15), o = { x, y: 0, z, ry: rr(0, 6.28), sx: s, sy: h, sz: s }; o.y = groundProp('Cactus', x, z, 0.4 * s, 0.15, v => { o.y = v; }); SCAT[scatCell(x, z)][rnd() < 0.55 ? 'c0' : 'c1'].push(o); addCol({ t: 'c', x, z, r: 0.45, hy: hAt(x, z) + h }); n++; }
   for (let i = 0, n = 0; i < 12000 && n < 1650; i++) {
-    const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z)) continue; const s = rnd() < 0.15 ? rr(2, 4.6) : rr(0.4, 1.6), y = hAt(x, z) - s * 0.25;
-    SCAT[scatCell(x, z)].rock.push({ x, y, z, rx: rr(0, 3), ry: rr(0, 6), rz: rr(0, 3), sx: s * rr(0.8, 1.4), sy: s * rr(0.6, 1), sz: s * rr(0.8, 1.4), c: rpick(['#a5684a', '#8f5a40', '#b98563', '#7d5845']) });
+    const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z)) continue; const s = rnd() < 0.15 ? rr(2, 4.6) : rr(0.4, 1.6), sx = s * rr(0.8, 1.4), sy = s * rr(0.6, 1), sz = s * rr(0.8, 1.4);
+    // a rock's middle sits low enough that its underside reaches the lowest ground beneath it
+    const gm = groundY(x, z, Math.min(sx, sz) * 0.8), y = Math.min(hAt(x, z) - s * 0.25, gm + sy * 0.75), ro = { x, y, z, rx: rr(0, 3), ry: rr(0, 6), rz: rr(0, 3), sx, sy, sz, c: rpick(['#a5684a', '#8f5a40', '#b98563', '#7d5845']) };
+    GROUND.push({ k: 'prop', n: 'Rock', x, z, r: Math.min(sx, sz) * 0.8, sink: 0.1, y: y - sy * 0.85, fix: v => { ro.y = v + sy * 0.85; } });
+    SCAT[scatCell(x, z)].rock.push(ro);
     if (s > 1.3) addCol({ t: 'c', x, z, r: s * 0.9, cov: true, hy: y + s * 0.85 }); else if (s > 0.6) addCol({ t: 'c', x, z, r: s * 0.75, hy: y + s * 0.8, nw: true }); n++;
   }
   for (let li = 0; li < RIVERS.length; li++) { const L = RIVERS[li]; for (let k = 0; k < 520; k++) { const p = L[rnd() * L.length | 0]; if (p.y < 0.3) continue; const x = p.x + rr(-12, 12), z = p.z + rr(-12, 12); if (!okScatter(x, z)) continue; const s = rr(0.25, 0.7); SCAT[scatCell(x, z)].rock.push({ x, y: hAt(x, z) - s * 0.2, z, rx: rr(0, 3), ry: rr(0, 6), rz: 0, sx: s * 1.3, sy: s * 0.6, sz: s, c: rpick(['#c9b9a0', '#b0a08a', '#d8c8ae']) }); } }
-  for (let i = 0, n = 0; i < 14000 && n < 2700; i++) { const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z, 60)) continue; const s = rr(0.35, 0.95); SCAT[scatCell(x, z)].scrub.push({ x, y: hAt(x, z) + s * 0.2, z, ry: rr(0, 6), sx: s * 1.3, sy: s * 0.8, sz: s * 1.3, c: rpick(['#8a8a4a', '#7a7a42', '#9a8e55', '#6f6f3c']) }); n++; }
+  for (let i = 0, n = 0; i < 14000 && n < 2700; i++) { const x = rr(-1500, 1500), z = rr(-1500, 1500); if (!okScatter(x, z, 60)) continue; const s = rr(0.35, 0.95); SCAT[scatCell(x, z)].scrub.push({ x, y: Math.min(hAt(x, z) + s * 0.2, groundY(x, z, s * 1.1) + s * 0.5), z, ry: rr(0, 6), sx: s * 1.3, sy: s * 0.8, sz: s * 1.3, c: rpick(['#8a8a4a', '#7a7a42', '#9a8e55', '#6f6f3c']) }); n++; }
   // dead trees gather along the dry riverbeds and in low ground
-  for (let i = 0, n = 0; i < 9000 && n < 360; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 110)) continue; const nearRiver = fAt(FR, x, z) < 60; if (!nearRiver && rnd() < 0.75) continue; const s = rr(0.8, 1.4); SCAT[scatCell(x, z)].tree.push({ x, y: hAt(x, z) - 0.1, z, ry: rr(0, 6.28), rx: rr(-0.08, 0.08), sx: s, sy: s * rr(0.9, 1.2), sz: s }); addCol({ t: 'c', x, z, r: 0.35, hy: hAt(x, z) + 3.2 * s }); n++; }
+  for (let i = 0, n = 0; i < 9000 && n < 360; i++) { const x = rr(-1440, 1440), z = rr(-1440, 1440); if (!okScatter(x, z, 110)) continue; const nearRiver = fAt(FR, x, z) < 60; if (!nearRiver && rnd() < 0.75) continue; const s = rr(0.8, 1.4), o = { x, y: 0, z, ry: rr(0, 6.28), rx: rr(-0.08, 0.08), sx: s, sy: s * rr(0.9, 1.2), sz: s }; o.y = groundProp('Dead tree', x, z, 0.3 * s, 0.1, v => { o.y = v; }); SCAT[scatCell(x, z)].tree.push(o); addCol({ t: 'c', x, z, r: 0.35, hy: hAt(x, z) + 3.2 * s }); n++; }
   for (let i = 0; i < 18; i++) { const m = new T.Mesh(new T.IcosahedronGeometry(0.6, 1), new T.MeshLambertMaterial({ color: '#a8874f', wireframe: true })); scene.add(m); WEEDS.push({ m, x: rr(-500, 500), z: rr(-500, 500), v: rr(3, 6) }); }
 }
 const TREE_M = mat('#ffffff');

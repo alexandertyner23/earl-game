@@ -185,7 +185,7 @@ setInterval(() => {
 // ---------------- start-up ----------------
 async function boot() {
   try { await Promise.race([document.fonts.load('64px Rye'), sleep(2500)]); await Promise.race([document.fonts.load('bold 52px "Alegreya Sans"'), sleep(1000)]); } catch (e) {}
-  buildTrack(); buildTowns(); buildHideouts(); buildNature(); buildEdge(); buildTrain(); buildMapImage(); buildFolk(); initHideouts();
+  buildTrack(); buildTowns(); buildTelegraph(); buildHideouts(); buildNature(); groundCheck(); refreshTelegraph(); buildEdge(); buildTrain(); buildMapImage(); buildFolk(); initHideouts();
   rebuildHorse(); rebuildMan();
   placeTrain(world.ts); placeTrain(world.ts);
   updCamera(0); updWorldStream(true); updSky();

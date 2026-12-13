@@ -5,7 +5,7 @@
 // The files in js/ are plain scripts loaded in order by index.html, so no build step is needed
 // and the folder can be served as-is by GitHub Pages.
 // ============================================================
-const GAME_VERSION = '1.10';
+const GAME_VERSION = '1.11';
 const T = THREE, $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, R = (a, b) => a + Math.random() * (b - a);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -132,7 +132,7 @@ const P = {
 };
 const HZ = { x: 0, y: 0, z: 0, yaw: Math.PI / 2, spd: 0, turn: 0, call: false, stam: 100, pitch: 0, roll: 0 };
 const world = {
-  en: new Map(), ts: 300, tv: 14, tw: 0, tod: 0.6, boards: [[null, null, null], [null, null, null], [null, null, null]], refill: [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+  en: new Map(), ts: 300, tv: 14, tw: 0, tod: 0.6, boards: [0, 1, 2, 3, 4].map(() => [null, null, null]), refill: [0, 1, 2, 3, 4].map(() => [0, 0, 0]),
   act: null, eid: 0, pid: 0, hide: [], loot: new Map(), lid: 0, pay: 0, patrolT: 40, lawT: {}, pg: 0,
 };
 const Net = { mode: 'solo', me: 'me', peers: new Map(), seq: 0, ev: [], j: Date.now(), code: '', kind: '', send: null, lastSend: 0, hostId: 'me', wasHost: true };

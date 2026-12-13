@@ -16,8 +16,8 @@ function poster(tw) {
   const diff = HIDE[hid].ty === 'fort' ? pick([2, 3, 3]) : pick([1, 1, 2, 2, 3]);
   return { id: ++world.pid, nm: pick(FN) + ' ' + pick(LN), cr: pick(CRIMES), r: [0, 180, 320, 520][diff] + Math.round(R(0, 8)) * 10, diff, hid };
 }
-function fillBoards() { for (let t = 0; t < 3; t++) for (let i = 0; i < 3; i++) if (!world.boards[t][i]) world.boards[t][i] = poster(t); }
-function simBoards(dt) { for (let t = 0; t < 3; t++) for (let i = 0; i < 3; i++) if (!world.boards[t][i]) { world.refill[t][i] -= dt; if (world.refill[t][i] <= 0) world.boards[t][i] = poster(t); } }
+function fillBoards() { for (let t = 0; t < TOWNS.length; t++) for (let i = 0; i < 3; i++) if (!world.boards[t][i]) world.boards[t][i] = poster(t); }
+function simBoards(dt) { for (let t = 0; t < TOWNS.length; t++) for (let i = 0; i < 3; i++) if (!world.boards[t][i]) { world.refill[t][i] -= dt; if (world.refill[t][i] <= 0) world.boards[t][i] = poster(t); } }
 function acceptBounty(tw, i, by) {
   if (world.act) return; const b = world.boards[tw] && world.boards[tw][i]; if (!b) return;
   world.boards[tw][i] = null; world.refill[tw][i] = 10;

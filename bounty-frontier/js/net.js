@@ -190,7 +190,7 @@ function applyWorld(w) {
   if (!w || !Array.isArray(w.e)) return;
   recvTS = +w.ts; world.tv = +w.tv || 0; world.eid = +w.id || world.eid; world.pid = +w.pid || world.pid; world.pay = +w.pay || 0;
   if (Number.isFinite(+w.tod)) world.tod = +w.tod;
-  if (Array.isArray(w.b)) world.boards = [0, 1, 2].map(i => [0, 1, 2].map(j => unpackPoster(w.b[i] && w.b[i][j])));
+  if (Array.isArray(w.b)) world.boards = TOWNS.map((t, i) => [0, 1, 2].map(j => unpackPoster(w.b[i] && w.b[i][j])));
   if (Array.isArray(w.a)) { world.act = unpackPoster(w.a); world.act.tid = +w.a[6] || 0; } else world.act = null;
   if (Array.isArray(w.hs)) w.hs.forEach((s, i) => { if (world.hide[i]) world.hide[i].st = +s; });
   const now = performance.now();

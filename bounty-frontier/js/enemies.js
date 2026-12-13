@@ -36,10 +36,12 @@ function simWorld(dt) {
   for (const e of [...world.en.values()]) simEnemy(e, dt, tg);
   simBoards(dt); simHideouts(dt); simPatrols(dt, tg); simLaw(dt, tg);
 }
+// the train pulls in to every station on the line (Dry Gulch, Iron Junction) and waits there a little while
+function nextStation() { let b = 0, bd = 1e9; STATIONS.forEach((st, i) => { const d = ((st.s + 30 - world.ts) % TL + TL) % TL; if (d < bd) { bd = d; b = i; } }); return [bd, b]; }
 function simTrain(dt) {
-  const ds = ((STATION_S + 30 - world.ts) % TL + TL) % TL;
+  const [ds, si] = nextStation();
   if (world.tw > 0) { world.tw -= dt; world.tv = 0; if (world.tw <= 0) { world.ts += 0.5; departTrain(); hostEv({ t: 'wh' }); } }
-  else { const target = ds < 220 ? lerp(1.2, 22, ds / 220) : 22; world.tv = lerp(world.tv, target, ease(1.5, dt)); if (ds < 1.2) { world.tw = 10; arriveTrain(); } }
+  else { const target = ds < 220 ? lerp(1.2, 22, ds / 220) : 22; world.tv = lerp(world.tv, target, ease(1.5, dt)); if (ds < 1.2) { world.tw = 12; world.stn = si; arriveTrain(); } }
   world.ts = (world.ts + world.tv * dt) % TL;
 }
 function arriveTrain() { for (const [id, e] of world.en) if (e.k === 5) world.en.delete(id); world.pay = 0; }
@@ -47,7 +49,7 @@ function departTrain() {
   if (Math.random() > 0.45) return;
   world.pay = 1; const spots = [[2, 0.7, -3.6], [2, -0.7, 3.8], [3, 0, -3], [3, 0.5, 3], [4, -0.4, 0], [5, 0, -1.5], [5, 0, 2], [4, 0.5, 3.5]], n = 6 + (Math.random() * 3 | 0);
   for (let i = 0; i < n; i++) { const [c, lx, lz] = spots[i]; const e = spawn(5, CT[c].x, CT[c].z, { car: c, lx, lz }); placeOnCar(e); }
-  hostEv({ t: 'ms', m: 'Payroll train', s: 'The Frontier Line leaves Dry Gulch with a guarded safe aboard' });
+  hostEv({ t: 'ms', m: 'Payroll train', s: `The Frontier Line leaves ${(STATIONS[world.stn] || STATIONS[0]).n} with a guarded safe aboard` });
 }
 function placeOnCar(e) { const t = CT[e.car]; if (!t) return; const [x, z] = toWorld(t, e.lx, e.lz); e.x = x; e.z = z; e.y = t.y + CARS[e.car].deck; }
 function alertGroup(e) {
