@@ -71,7 +71,7 @@ function bjTable(tb) {
   const h = Net.peers.get(Net.hostId); const list = h && h.s && Array.isArray(h.s.bj) ? h.s.bj : [];
   return list.find(t => Array.isArray(t) && +t[0] === tb) || null;
 }
-function packTable(T) { return [T.tb, T.r, T.ph, T.turn, T.d.map((c, i) => T.ph === 'play' && i === 1 ? -1 : enc(c)), T.seats.map(s => [s.id, s.nm, s.bet, s.h.map(enc), s.st, s.pay])]; }
+function packTable(T) { return [T.tb, T.r, T.ph, T.turn, T.d.map((c, i) => T.ph === 'play' && i === 1 ? -1 : enc(c)), T.seats.map(s => [s.id, s.nm, s.bet, s.hands.map(H => [H.c.map(enc), H.b]), s.st, s.pay, s.hi])]; }
 function coopPres(s) {
   if (isHost() && BJT.size) { const out = []; for (const T of BJT.values()) if (T.seats.length) out.push(packTable(T)); if (out.length) s.bj = out; }
   if (BR && BR.st !== 'gone') s.br = [r2(BR.x), r2(BR.y), r2(BR.z), r2(BR.yaw), BR.st === 'down' ? 2 : BR.wind > 0 ? 1 : 0];
@@ -83,31 +83,36 @@ function bjHost(from, ev) {
   let T = BJT.get(tb);
   if (!T) { T = { tb, r: 1, ph: 'bet', turn: '', d: [], seats: [], deck: newDeck(4), t: 0 }; BJT.set(tb, T); }
   let s = T.seats.find(q => q.id === from);
-  if (ev.a === 'sit') { if (!s && T.seats.length < 4) T.seats.push({ id: from, nm: from === Net.me ? (save.name || 'Leader') : peerName(from), bet: 0, h: [], st: T.ph === 'bet' ? 'bet' : 'out', pay: 0, seen: TIME }); else if (s) s.seen = TIME; return; }
+  if (ev.a === 'sit') { if (!s && T.seats.length < 4) T.seats.push({ id: from, nm: from === Net.me ? (save.name || 'Leader') : peerName(from), bet: 0, hands: [], hi: 0, st: T.ph === 'bet' ? 'bet' : 'out', pay: 0, seen: TIME }); else if (s) s.seen = TIME; return; }
   if (!s) return; s.seen = TIME;
   if (ev.a === 'leave') { T.seats = T.seats.filter(q => q !== s); if (T.turn === from) bjNext(T); return; }
   if (ev.a === 'bet' && T.ph === 'bet' && s.bet === 0) { const v = +ev.v; if ([5, 10, 25, 50, 100].includes(v)) { s.bet = v; s.st = 'bet'; if (!T.t) T.t = 15; } return; }
   if (T.ph !== 'play' || T.turn !== from || s.st !== 'play') return;
   const card = () => { if (T.deck.length < 20) T.deck = newDeck(4); return T.deck.pop(); };
-  if (ev.a === 'hit') { s.h.push(card()); if (bjVal(s.h) >= 21) { s.st = 'done'; bjNext(T); } }
-  else if (ev.a === 'stand') { s.st = 'done'; bjNext(T); }
-  else if (ev.a === 'dbl' && s.h.length === 2) { s.bet *= 2; s.h.push(card()); s.st = 'done'; bjNext(T); }
+  const H = s.hands[s.hi]; if (!H) return;
+  if (ev.a === 'hit') { H.c.push(card()); if (bjVal(H.c) >= 21) bjSeatNext(T, s); }
+  else if (ev.a === 'stand') bjSeatNext(T, s);
+  else if (ev.a === 'dbl' && H.c.length === 2) { s.bet += H.b; H.b *= 2; H.c.push(card()); bjSeatNext(T, s); }
+  else if (ev.a === 'split' && s.hands.length === 1 && canSplit(H.c)) {
+    s.bet += H.b; const aces = H.c[0].r === 14; s.hands.push({ c: [H.c.pop(), card()], b: H.b }); H.c.push(card());
+    if (aces) { s.hi = 1; bjSeatNext(T, s); } else if (bjVal(H.c) === 21) bjSeatNext(T, s);
+  }
   T.tt = 0;
 }
+// on to this seat's next hand, or the next seat
+function bjSeatNext(T, s) { s.hi++; while (s.hi < s.hands.length && bjVal(s.hands[s.hi].c) >= 21) s.hi++; if (s.hi >= s.hands.length) { s.hi = s.hands.length - 1; s.st = 'done'; bjNext(T); } }
 function bjNext(T) { const n = T.seats.find(q => q.st === 'play'); T.turn = n ? n.id : ''; T.tt = 0; if (!n) { T.ph = 'dealer'; T.t = 0.8; } }
 function bjDeal(T) {
   const card = () => { if (T.deck.length < 20) T.deck = newDeck(4); return T.deck.pop(); };
   T.d = [card(), card()];
-  for (const s of T.seats) { if (s.bet > 0) { s.h = [card(), card()]; s.st = bjBJ(s.h) ? 'done' : 'play'; } else { s.h = []; s.st = 'out'; } }
+  for (const s of T.seats) { s.hi = 0; if (s.bet > 0) { s.hands = [{ c: [card(), card()], b: s.bet }]; s.st = bjBJ(s.hands[0].c) ? 'done' : 'play'; } else { s.hands = []; s.st = 'out'; } }
   if (bjBJ(T.d)) for (const s of T.seats) if (s.st === 'play') s.st = 'done';
   T.ph = 'play'; bjNext(T); if (T.ph === 'dealer' && bjBJ(T.d)) T.t = 0.3;
 }
 function bjSettle(T) {
-  const d = bjVal(T.d), dbj = bjBJ(T.d);
   for (const s of T.seats) {
-    if (!s.bet || !s.h.length) { s.pay = 0; continue; }
-    const p = bjVal(s.h), pbj = bjBJ(s.h);
-    s.pay = pbj && !dbj ? Math.round(s.bet * 2.5) : dbj && !pbj ? 0 : pbj && dbj ? s.bet : p > 21 ? 0 : d > 21 || p > d ? s.bet * 2 : p === d ? s.bet : 0;
+    if (!s.bet || !s.hands.length) { s.pay = 0; continue; }
+    const split = s.hands.length > 1; s.pay = s.hands.reduce((a, H) => a + bjPay(H.c, H.b, T.d, split), 0);
     s.st = 'paid';
   }
   T.ph = 'done'; T.t = 6;
@@ -119,8 +124,8 @@ function bjTick(dt) {
     if (!T.seats.length) { BJT.delete(tb); continue; }
     if (T.ph === 'bet') { const betting = T.seats.filter(s => s.bet > 0); if (betting.length && (betting.length === T.seats.length || (T.t -= dt) <= 0)) bjDeal(T); }
     else if (T.ph === 'play') { T.tt = (T.tt || 0) + dt; const s = T.seats.find(q => q.id === T.turn); if (!s) bjNext(T); else if (T.tt > 30) { s.st = 'done'; bjNext(T); } }
-    else if (T.ph === 'dealer') { if ((T.t -= dt) <= 0) { const live = T.seats.some(s => s.h.length && bjVal(s.h) <= 21 && !bjBJ(s.h)); if (live && bjVal(T.d) < 17) { if (T.deck.length < 20) T.deck = newDeck(4); T.d.push(T.deck.pop()); T.t = 0.7; } else bjSettle(T); } }
-    else if (T.ph === 'done') { if ((T.t -= dt) <= 0) { T.r++; T.ph = 'bet'; T.d = []; T.t = 0; for (const s of T.seats) { s.bet = 0; s.h = []; s.st = 'bet'; s.pay = 0; } } }
+    else if (T.ph === 'dealer') { if ((T.t -= dt) <= 0) { const live = T.seats.some(s => s.hands.some(H => bjVal(H.c) <= 21 && !(s.hands.length === 1 && bjBJ(H.c)))); if (live && bjVal(T.d) < 17) { if (T.deck.length < 20) T.deck = newDeck(4); T.d.push(T.deck.pop()); T.t = 0.7; } else bjSettle(T); } }
+    else if (T.ph === 'done') { if ((T.t -= dt) <= 0) { T.r++; T.ph = 'bet'; T.d = []; T.t = 0; for (const s of T.seats) { s.bet = 0; s.hands = []; s.hi = 0; s.st = 'bet'; s.pay = 0; } } }
   }
 }
 // rider: the table on screen
@@ -147,8 +152,12 @@ function bjsTick(dt) {
   const d = dcards.map(n => n < 0 ? null : dec(n));
   f.appendChild(row('Dealer', d.map(c => c || { r: 2, s: 0 }), d.findIndex(c => !c), d.length ? (d.some(c => !c) ? '?' : String(bjVal(d))) : ''));
   for (const s of seats) {
-    const h = s[3].map(dec), lab = (s[0] === me ? 'You' : clean2(s[1], 16)) + (s[2] ? ` · $${s[2]}` : '') + (ph === 'play' && turn === s[0] ? ' ◀' : '');
-    const el = row(lab, h, -1, h.length ? String(bjVal(h)) : s[2] ? 'bet in' : '…'); if (s[0] === me) el.classList.add('me'); f.appendChild(el);
+    const who = s[0] === me ? 'You' : clean2(s[1], 16), hands = Array.isArray(s[3]) ? s[3] : [];
+    if (!hands.length) { const el = row(who + (s[2] ? ` · $${s[2]}` : ''), [], -1, s[2] ? 'bet in' : '…'); if (s[0] === me) el.classList.add('me'); f.appendChild(el); continue; }
+    hands.forEach((H, i) => {
+      const h = (H[0] || []).map(dec), lab = who + (hands.length > 1 ? ` (hand ${i + 1})` : '') + ` · $${H[1]}` + (ph === 'play' && turn === s[0] && (hands.length === 1 || +s[6] === i) ? ' ◀' : '');
+      const el = row(lab, h, -1, String(bjVal(h))); if (s[0] === me) el.classList.add('me'); f.appendChild(el);
+    });
   }
   $('#cgbtns').innerHTML = '';
   if (ph === 'bet') {
@@ -156,9 +165,12 @@ function bjsTick(dt) {
     else cgMsg(`Waiting for ${seats.filter(s => !s[2]).map(s => clean2(s[1], 16)).join(', ') || 'the dealer'}…`);
   } else if (ph === 'play') {
     if (turn === me && mine[4] === 'play') {
-      cgMsg('Your turn — hit or stand?');
+      const hands = mine[3] || [], hi = clamp(+mine[6] || 0, 0, Math.max(0, hands.length - 1)), H = hands[hi] || [[], 0], hc = (H[0] || []).map(dec), hb = +H[1] || 0;
+      cgMsg(hands.length > 1 ? `Your hand ${hi + 1} — hit or stand?` : 'Your turn — hit or stand?');
       cgBtn('Hit', () => bjSend('hit')); cgBtn('Stand', () => bjSend('stand'));
-      if (mine[3].length === 2) cgBtn(`Double down (+$${mine[2]})`, () => { if (save.money < mine[2]) return; save.money -= mine[2]; persist(); bjMine.bet += mine[2]; cgPurse(); bjSend('dbl'); }, { dis: save.money < mine[2] });
+      const pay = (what) => () => { if (save.money < hb) return; save.money -= hb; persist(); bjMine.bet += hb; cgPurse(); bjSend(what); };
+      if (hc.length === 2) cgBtn(`Double down (+$${hb})`, pay('dbl'), { dis: save.money < hb });
+      if (hands.length === 1 && canSplit(hc)) cgBtn(`Split (+$${hb})`, pay('split'), { dis: save.money < hb });
     } else cgMsg(mine[4] === 'out' ? 'Sitting this hand out — bet next round.' : `${clean2((seats.find(s => s[0] === turn) || [0, 'Someone'])[1], 16)} is playing…`);
   } else if (ph === 'dealer') cgMsg('The dealer turns his cards…');
   else if (ph === 'done') { const pay = +mine[5] || 0, bet = +mine[2] || 0; cgMsg(!bet ? 'Next round coming up.' : pay > bet ? `You win $${pay - bet}!` : pay === bet ? 'Push — your bet comes back.' : `You lose $${bet}.`, !bet ? '' : pay > bet ? 'win' : pay === bet ? '' : 'lose'); }

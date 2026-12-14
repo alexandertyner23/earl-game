@@ -61,9 +61,9 @@ const SHOP_NAME = {
 const SHOPS = {
   gun: [
     { sec: 'Guns', items: [
-      { id: 'dual', n: 'Double Revolvers', d: 'Twelve ivory-handled shots, fast as you can click', p: 300, own: () => save.guns.includes('dual'), buy: () => save.guns.push('dual') },
-      { id: 'rifle', n: 'Lever Rifle', d: 'Long range, hits hard, zooms when aiming', p: 250, own: () => save.guns.includes('rifle'), buy: () => save.guns.push('rifle') },
-      { id: 'shotgun', n: 'Coach Shotgun', d: 'Two barrels of close-range trouble', p: 200, own: () => save.guns.includes('shotgun'), buy: () => save.guns.push('shotgun') } ] },
+      { id: 'dual', n: 'Double Revolvers', d: 'Twelve ivory-handled shots, fast as you can click · buy once, yours for good', p: 900, own: () => save.guns.includes('dual'), buy: () => save.guns.push('dual') },
+      { id: 'rifle', n: 'Lever Rifle', d: 'Long range, hits hard, zooms when aiming · buy once, yours for good', p: 700, own: () => save.guns.includes('rifle'), buy: () => save.guns.push('rifle') },
+      { id: 'shotgun', n: 'Coach Shotgun', d: 'Two barrels of close-range trouble · buy once, yours for good', p: 550, own: () => save.guns.includes('shotgun'), buy: () => save.guns.push('shotgun') } ] },
     { sec: 'Ammo', items: [
       { n: 'Pistol cartridges ×24', d: () => `For the double revolvers · you have ${save.ammo.p}`, p: 15, buy: () => save.ammo.p += 24 },
       { n: 'Rifle cartridges ×16', d: () => `You have ${save.ammo.r}`, p: 20, buy: () => save.ammo.r += 16 },
@@ -236,7 +236,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: play your posse at pool and blackjack, duel each other in the street, and watch out for drunks looking for a fist fight`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: split pairs at blackjack · guns cost more, but you only buy each one once`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 

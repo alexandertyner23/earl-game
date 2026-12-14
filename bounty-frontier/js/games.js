@@ -39,49 +39,74 @@ function row(label, cards, hideIdx = -1, extra = '') {
 // ---------------- blackjack ----------------
 function bjVal(h) { let v = 0, a = 0; for (const c of h) { if (c.r === 14) { v += 11; a++; } else v += Math.min(10, c.r); } while (v > 21 && a) { v -= 10; a--; } return v; }
 const bjBJ = h => h.length === 2 && bjVal(h) === 21;
+const canSplit = h => h.length === 2 && h[0].r === h[1].r;
+// the player's hands: one, or two after a split; hi is the hand being played
 let BJ = null;
 function openBlackjack() {
-  cgShow('Blackjack', 'Beat the dealer without going over 21. Dealer stands on 17. Blackjack pays 3 to 2.');
-  CGM.game = 'bj'; BJ = { ph: 'bet', p: [], d: [], deck: newDeck(4) }; cgPurse(); bjDraw(); betRow([5, 10, 25, 50, 100], bjStart);
+  cgShow('Blackjack', 'Beat the dealer without going over 21. Dealer stands on 17. Blackjack pays 3 to 2. Split a pair into two hands.');
+  CGM.game = 'bj'; BJ = { ph: 'bet', hands: [], hi: 0, d: [], deck: newDeck(4) }; cgPurse(); bjDraw(); betRow([5, 10, 25, 50, 100], bjStart);
   cgMsg('Place your bet, partner.');
 }
 function bjDraw() {
   const f = $('#cgfelt'); f.innerHTML = '';
   const hide = BJ.ph === 'play' ? 1 : -1;
   f.appendChild(row('Dealer', BJ.d, hide, BJ.d.length ? (hide === 1 ? '?' : String(bjVal(BJ.d))) : ''));
-  f.appendChild(row('You' + (BJ.ph !== 'bet' ? ` · $${CGM.bet}` : ''), BJ.p, -1, BJ.p.length ? String(bjVal(BJ.p)) : ''));
+  if (!BJ.hands.length) { f.appendChild(row('You', [], -1, '')); return; }
+  BJ.hands.forEach((H, i) => {
+    const lab = (BJ.hands.length > 1 ? `Hand ${i + 1}` : 'You') + ` · $${H.b}` + (BJ.ph === 'play' && BJ.hands.length > 1 && i === BJ.hi ? ' ◀' : '');
+    const el = row(lab, H.c, -1, String(bjVal(H.c))); el.classList.add('me'); f.appendChild(el);
+  });
 }
 function bjCard() { if (BJ.deck.length < 15) BJ.deck = newDeck(4); return BJ.deck.pop(); }
 function bjStart(b) {
   if (!takeBet(b)) return;
-  BJ.ph = 'play'; BJ.p = [bjCard(), bjCard()]; BJ.d = [bjCard(), bjCard()]; sfx.card && sfx.card();
-  if (bjBJ(BJ.p) || bjBJ(BJ.d)) { bjEnd(); return; }
-  bjDraw(); bjActions(); cgMsg('Hit or stand?');
+  BJ.ph = 'play'; BJ.hands = [{ c: [bjCard(), bjCard()], b }]; BJ.hi = 0; BJ.d = [bjCard(), bjCard()]; sfx.card && sfx.card();
+  if (bjBJ(BJ.hands[0].c) || bjBJ(BJ.d)) { bjEnd(); return; }
+  bjDraw(); bjActions();
 }
+const bjHand = () => BJ.hands[BJ.hi];
 function bjActions() {
-  $('#cgbtns').innerHTML = '';
-  cgBtn('Hit', () => { BJ.p.push(bjCard()); sfx.card && sfx.card(); bjDraw(); if (bjVal(BJ.p) > 21) bjEnd(); else if (bjVal(BJ.p) === 21) bjStand(); else bjActions(); });
-  cgBtn('Stand', bjStand);
-  if (BJ.p.length === 2) cgBtn(`Double down (+$${CGM.bet})`, () => { if (save.money < CGM.bet) return; save.money -= CGM.bet; persist(); CGM.bet *= 2; cgPurse(); BJ.p.push(bjCard()); sfx.card && sfx.card(); bjDraw(); if (bjVal(BJ.p) > 21) bjEnd(); else bjStand(); }, { dis: save.money < CGM.bet });
+  $('#cgbtns').innerHTML = ''; const H = bjHand();
+  cgMsg(BJ.hands.length > 1 ? `Hand ${BJ.hi + 1} — hit or stand?` : 'Hit or stand?');
+  cgBtn('Hit', () => { H.c.push(bjCard()); sfx.card && sfx.card(); bjDraw(); if (bjVal(H.c) >= 21) bjNextHand(); else bjActions(); });
+  cgBtn('Stand', bjNextHand);
+  if (H.c.length === 2) cgBtn(`Double down (+$${H.b})`, () => { if (save.money < H.b) return; save.money -= H.b; persist(); H.b *= 2; cgPurse(); H.c.push(bjCard()); sfx.card && sfx.card(); bjDraw(); bjNextHand(); }, { dis: save.money < H.b });
+  if (BJ.hands.length === 1 && canSplit(H.c)) cgBtn(`Split (+$${H.b})`, () => {
+    if (save.money < H.b) return; save.money -= H.b; persist(); cgPurse();
+    const aces = H.c[0].r === 14, two = { c: [H.c.pop(), bjCard()], b: H.b }; H.c.push(bjCard()); BJ.hands.push(two); sfx.card && sfx.card(); bjDraw();
+    if (aces) { BJ.hi = 1; bjNextHand(); cgMsg('Split aces get one card each.'); return; }   // split aces: one card each, no more
+    if (bjVal(H.c) === 21) bjNextHand(); else bjActions();
+  }, { dis: save.money < H.b });
+}
+function bjNextHand() {
+  if (BJ.hi < BJ.hands.length - 1) { BJ.hi++; const H = bjHand(); bjDraw(); if (bjVal(H.c) === 21) bjNextHand(); else bjActions(); return; }
+  if (BJ.hands.every(H => bjVal(H.c) > 21)) { bjEnd(); return; }   // all bust: the dealer needn't draw
+  bjStand();
 }
 function bjStand() {
   BJ.ph = 'dealer'; $('#cgbtns').innerHTML = ''; bjDraw(); CGM.busy = true; cgMsg('The dealer turns his card…');
   const step = () => { if (bjVal(BJ.d) < 17) { BJ.d.push(bjCard()); sfx.card && sfx.card(); bjDraw(); cgLater(650, step); } else { CGM.busy = false; bjEnd(); } };
   cgLater(650, step);
 }
+// what one hand pays back (stake included); a natural only counts on an unsplit hand
+function bjPay(c, b, d, split) {
+  const p = bjVal(c), dv = bjVal(d), pbj = !split && bjBJ(c), dbj = bjBJ(d);
+  if (pbj && !dbj) return Math.round(b * 2.5); if (dbj && !pbj) return 0; if (pbj && dbj) return b;
+  if (p > 21) return 0; if (dv > 21 || p > dv) return b * 2; return p === dv ? b : 0;
+}
 function bjEnd() {
   BJ.ph = 'done'; bjDraw();
-  const p = bjVal(BJ.p), d = bjVal(BJ.d), b = CGM.bet; let msg, kind = 'lose';
-  if (bjBJ(BJ.p) && !bjBJ(BJ.d)) { payOut(Math.round(b * 2.5)); msg = `Blackjack! You win $${Math.round(b * 1.5)}.`; kind = 'win'; }
-  else if (bjBJ(BJ.d) && !bjBJ(BJ.p)) msg = `Dealer has blackjack. You lose $${b}.`;
-  else if (bjBJ(BJ.p) && bjBJ(BJ.d)) { payOut(b); msg = 'Both blackjack — a push. Your bet comes back.'; kind = ''; }
-  else if (p > 21) msg = `Bust with ${p}. You lose $${b}.`;
-  else if (d > 21) { payOut(b * 2); msg = `Dealer busts with ${d}. You win $${b}!`; kind = 'win'; }
-  else if (p > d) { payOut(b * 2); msg = `${p} beats ${d}. You win $${b}!`; kind = 'win'; }
-  else if (p === d) { payOut(b); msg = `${p} and ${d} — a push. Your bet comes back.`; kind = ''; }
-  else msg = `${d} beats ${p}. You lose $${b}.`;
-  if (kind === 'win') sfx.coin();
-  cgMsg(msg, kind); BJ.p.length && betRow([5, 10, 25, 50, 100], bjStart);
+  const split = BJ.hands.length > 1, d = bjVal(BJ.d); let pay = 0, staked = 0; const parts = [];
+  BJ.hands.forEach((H, i) => {
+    const v = bjVal(H.c), back = bjPay(H.c, H.b, BJ.d, split); pay += back; staked += H.b;
+    const res = back > H.b ? (!split && bjBJ(H.c) ? 'blackjack!' : `wins $${back - H.b}`) : back === H.b ? 'push' : v > 21 ? `busts with ${v}` : `loses $${H.b}`;
+    parts.push((split ? `Hand ${i + 1} ` : '') + res);
+  });
+  payOut(pay); const net = pay - staked, kind = net > 0 ? 'win' : net < 0 ? 'lose' : '';
+  const head = bjBJ(BJ.d) ? 'Dealer has blackjack. ' : d > 21 ? `Dealer busts with ${d}. ` : `Dealer has ${d}. `;
+  if (net > 0) sfx.coin();
+  cgMsg(head + parts.join(' · ') + (split ? ` — ${net > 0 ? `up $${net}` : net < 0 ? `down $${-net}` : 'even'}.` : '.'), kind);
+  betRow([5, 10, 25, 50, 100], bjStart);
 }
 
 // ---------------- five-card draw ----------------
