@@ -165,14 +165,37 @@ const FURNISH = {
     F.person(bx_ - 1.1, -2.6, Math.PI / 2, 'drink', KITS.patron());
     F.person(bx_ - 1.1, -0.2, Math.PI / 2, 'drink', KITS.patron());
     F.act(bx_ - 1.1, -1.4, 2.4, 'E — Buy a whiskey · $3', () => { if (save.money < 3) { toast('Not enough money', 'A whiskey costs $3'); return; } save.money -= 3; P.hp = Math.min(100, P.hp + 35); persist(); sfx.drink(); toast('Whiskey', 'It burns going down · +35 health'); });
-    // poker tables with cards and chips; the players
-    for (const [tx, tz, n] of [[-1.4, 2.2, 3], [0.6, -2.1, 2]]) {
+    // the poker table, with an empty chair for you
+    for (const [tx, tz, n] of [[-1.4, 2.2, 3]]) {
       F.round(tx, tz, 0.95, '#2a5a3a');
       for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + 0.4, cx = tx + Math.sin(a) * 1.35, cz = tz + Math.cos(a) * 1.35; F.chair(cx, cz, a + Math.PI); if (i < n) F.person(tx + Math.sin(a) * 1.2, tz + Math.cos(a) * 1.2, a + Math.PI, 'cards', KITS.patron()); }
       for (let i = 0; i < 9; i++) { const a = rr(0, 6.28), r = rr(0.1, 0.6); F.box(0.12, 0.005, 0.17, '#f4f0e8', tx + Math.sin(a) * r, 0.83, tz + Math.cos(a) * r, rr(0, 3)); }
       for (let i = 0; i < 14; i++) { const a = rr(0, 6.28), r = rr(0.25, 0.7); F.cyl(0.045, 0.045, 0.02 + (i % 3) * 0.02, 8, rpick(['#c82a2a', '#2a4ac8', '#f4f0e8', '#1a1a1a']), tx + Math.sin(a) * r, 0.84, tz + Math.cos(a) * r); }
       F.lantern(tx, 2.7, tz);
     }
+    F.act(-2.55, 2.75, 1.5, 'E — Sit in on five-card draw', () => openPoker());
+    // the blackjack table: the dealer behind it, two players on stools, a shoe and chips
+    { const tx = 1.8, tz = -1.6;
+      F.table(tx, tz, 2.2, 1.0, '#4a2e1c', 0.86); F.box(2.0, 0.02, 0.82, '#2a6a3e', tx, 0.87, tz); F.box(2.06, 0.05, 0.06, '#c9a040', tx, 0.88, tz + 0.46);
+      F.box(0.22, 0.14, 0.32, '#3a2414', tx + 0.7, 0.95, tz - 0.25); F.box(0.03, 0.12, 0.3, '#f4f0e8', tx + 0.6, 0.95, tz - 0.25);
+      for (let i = 0; i < 4; i++) for (let k = 0; k < 3 + i; k++) F.cyl(0.045, 0.045, 0.02, 8, ['#c82a2a', '#2a4ac8', '#f4f0e8', '#1a1a1a'][i], tx - 0.6 + i * 0.14, 0.89 + k * 0.02, tz - 0.3);
+      for (const [x, z] of [[tx - 0.5, tz + 0.15], [tx + 0.1, tz + 0.2], [tx - 0.15, tz - 0.15]]) F.box(0.12, 0.005, 0.17, '#f4f0e8', x, 0.885, z, rr(-0.4, 0.4));
+      F.person(tx, tz - 0.85, 0, 'bar', KITS.bar, true);
+      for (const x of [tx - 0.85, tx + 0.85]) { F.stool(x, tz + 0.75); F.person(x, tz + 0.75, Math.PI, 'cards', KITS.patron()); }
+      F.lantern(tx, 2.7, tz);
+      F.act(tx, tz + 1.0, 1.4, 'E — Play blackjack', () => openBlackjack()); }
+    // the pool table along the left side, cues and a rack of balls
+    { const tx = -4.4, tz = 0.6;
+      F.box(1.5, 0.16, 2.7, '#4a2a14', tx, 0.78, tz); F.box(1.24, 0.03, 2.44, '#1f7a4d', tx, 0.87, tz); F.box(1.3, 0.6, 2.5, '#3a2010', tx, 0.4, tz);
+      for (const a of [-1, 1]) for (const b of [-1, 0, 1]) F.cyl(0.07, 0.07, 0.02, 8, '#0b0805', tx + a * 0.64, 0.875, tz + b * 1.24);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(0.16, 0.1, 0.16, '#2a1608', tx + a * 0.6, 0.05, tz + b * 1.2);
+      const bc = ['#f4f0e4', '#e8b72f', '#2a4ac8', '#c82a2a', '#111', '#6a2a9a', '#e8782a', '#2a8a4a'];
+      bc.forEach((c, i) => F.cyl(0.03, 0.03, 0.06, 6, c, tx + (i ? (i % 3 - 1) * 0.07 : 0), 0.92, tz + (i ? -0.6 - Math.floor(i / 3) * 0.06 : 0.6)));
+      F.box(0.025, 0.025, 1.45, '#d9b98a', tx + 0.25, 0.93, tz + 0.1, 0.25); F.box(0.03, 1.45, 0.03, '#d9b98a', tx - 0.85, 0.72, tz + 1.5, 0, 0, 0.12);
+      F.solid(tx, tz, 0.75, 1.35, 0.95);
+      F.lantern(tx, 2.6, tz - 0.6); F.lantern(tx, 2.6, tz + 0.6);
+      F.person(tx + 1.05, tz + 1.75, -2.4, 'drink', KITS.patron());
+      F.act(tx + 0.9, tz, 1.7, 'E — Shoot pool for money', () => openPool()); }
     // the piano under the balcony, and someone playing it
     const px = -iw + 3.2, pz = -id + 0.55; F.box(1.7, 1.3, 0.6, '#2a1a12', px, 0.65, pz); F.box(1.5, 0.05, 0.25, '#f4f0e8', px, 0.95, pz + 0.4); for (let i = 0; i < 9; i++) F.box(0.05, 0.03, 0.14, '#111', px - 0.6 + i * 0.15, 0.98, pz + 0.36); F.box(1.7, 0.05, 0.25, '#2a1a12', px, 0.92, pz + 0.3); F.solid(px, pz + 0.1, 0.85, 0.42, 1.3);
     F.box(0.8, 0.5, 0.35, '#3a2616', px, 0.25, pz + 1.0); F.person(px, pz + 1.0, Math.PI, 'piano', KITS.patron());

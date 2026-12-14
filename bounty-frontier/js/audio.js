@@ -51,6 +51,9 @@ const sfx = {
   deadEye(on) { if (on) { osc('sine', 600, 90, 0.6, 0.3); nz(0.6, 3000, 200, 0.2); } else { osc('sine', 90, 500, 0.4, 0.2); } },
   heart() { osc('sine', 70, 40, 0.18, 0.5); osc('sine', 70, 40, 0.16, 0.35, 0.22); },
   tag() { osc('triangle', 1600, 1100, 0.06, 0.15); },
+  card() { nz(0.06, 6000, 2500, 0.18, 'highpass', 1); nz(0.05, 5000, 2000, 0.12, 'highpass', 1, 0.09); },
+  clack(v = 1) { osc('sine', 2400, 1800, 0.04, 0.18 * v); nz(0.03, 6000, 3000, 0.2 * v, 'highpass'); },
+  pocket() { nz(0.18, 500, 120, 0.35); osc('sine', 160, 90, 0.15, 0.2, 0.05); },
   drink() { nz(0.4, 600, 300, 0.2, 'bandpass', 4); osc('sine', 300, 500, 0.3, 0.08, 0.1); },
 };
 function wind() { const s = AC.createBufferSource(); s.buffer = NB; s.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6; const g = AC.createGain(); g.gain.value = 0.05; s.connect(f); f.connect(g); g.connect(master); s.start(); }

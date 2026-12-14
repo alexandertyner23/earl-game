@@ -189,7 +189,7 @@ async function boot() {
   rebuildHorse(); rebuildMan();
   placeTrain(world.ts); placeTrain(world.ts);
   updCamera(0); updWorldStream(true); updSky();
-  setupMenu();
+  setupMenu(); initGames();
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.BF = { P, HZ, world, Net, CT, camera, enemyHit, terrainHit, emitEv, get duel() { return duel; }, get chal() { return chal; }, DE, spawn, fire, hAt, TOWNS, HIDE, acceptBounty, save, FOLK, updChallenge, setChalT: v => { chalT = v; }, isNight };

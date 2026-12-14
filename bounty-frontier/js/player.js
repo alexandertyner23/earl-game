@@ -73,7 +73,7 @@ function updatePlayer(dt) {
     if (Math.abs(HZ.spd) > 13 && Math.random() < dt * 20) dust(HZ.x - Math.sin(HZ.yaw) * 1.2, HZ.y + 0.2, HZ.z - Math.cos(HZ.yaw) * 1.2, 1);
   } else {
     let mx = fx * iz + rx * ix, mz = fz * iz + rz * ix; const ml = Math.hypot(mx, mz); if (ml > 0) { mx /= ml; mz /= ml; }
-    const spd = carrying ? (P.aim ? 2.6 : 3.6) : P.aim ? 3.2 : sprint ? 8.6 : 5;
+    const spd = carrying ? (P.aim ? 2.6 : 3.6) : P.aim ? 3.2 : sprint ? 10.5 : 5;
     P.vx = lerp(P.vx, mx * spd, ease(12, dt)); P.vz = lerp(P.vz, mz * spd, ease(12, dt));
     P.x += P.vx * dt; P.z += P.vz * dt; P.spd = Math.hypot(P.vx, P.vz);
     if (P.aim || TIME - P.lastFire < 0.8 || duel || DE.on || fpOn()) P.yaw = angLerp(P.yaw, P.cy, ease(20, dt)); else if (ml > 0) P.yaw = angLerp(P.yaw, Math.atan2(mx, mz), ease(10, dt));

@@ -130,6 +130,18 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 #deov{position:fixed;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 180px rgba(60,20,0,.7)}
 .poster .d{font-weight:800;color:#8a2a1a;margin:4px 0}
 .poster .mapbox{margin:0 auto 12px}.poster .mapbox canvas{display:block;margin:0 auto;width:100%;max-width:220px;border-radius:2px}
+#cg .wrap{width:min(860px,100%)}#cg .card{max-width:none}#cg .card h2{margin-bottom:2px}#cgsub{margin:0 0 12px;color:#5a4020}
+#cgfelt{background:radial-gradient(ellipse at 50% 30%,#2f8a56,#1a5a36);border:6px solid #5a3418;border-radius:14px;padding:14px 16px;display:grid;gap:14px}
+.cgrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}.cglab{font-weight:800;color:#f2dfb4;text-align:left;max-width:110px}.cgval{font:800 18px 'Alegreya Sans';color:#f8e4b6;background:rgba(0,0,0,.3);border-radius:6px;padding:4px 10px;white-space:nowrap}
+.cghand{display:flex;gap:6px;min-height:92px;--cw:clamp(40px,(100% - 24px)/5,64px)}
+.pc{position:relative;flex:0 0 auto;width:var(--cw,64px);height:calc(var(--cw,64px)*1.4);border-radius:7px;background:#fffaf0;color:#1a1a1a;border:1px solid #2a1a0f;box-shadow:2px 3px 0 rgba(0,0,0,.35);display:grid;place-items:center;font-family:Georgia,serif}
+.pc b{position:absolute;left:6px;top:4px;font-size:17px;line-height:1}.pc b.r{left:auto;top:auto;right:6px;bottom:4px;transform:rotate(180deg)}.pc i{font-style:normal;font-size:30px}
+.pc.red{color:#b8201a}.pc.back{background:repeating-linear-gradient(45deg,#8a2418 0 6px,#a83a26 6px 12px);border:3px solid #fffaf0}
+.pc.pick{cursor:pointer;transition:transform .12s}.pc.pick:hover{transform:translateY(-4px)}.pc.sel{transform:translateY(-14px);opacity:.55;outline:3px solid #e0ac48}
+#cgpool{display:block;width:100%;height:auto;border-radius:10px;cursor:crosshair;touch-action:none}#cgpool.hide{display:none}
+#cgmsg{min-height:24px;margin:12px 0 2px;font:800 19px 'Alegreya Sans'}#cgmsg.win{color:#2a7a3a}#cgmsg.lose{color:var(--red)}#cgpurse{margin:0;color:#5a4020;font-weight:700}
+#cg .bfoot{margin-top:12px}#cg button.ghost{color:var(--ink);border-color:var(--ink)}#cg button:disabled{opacity:.4;cursor:default}
+@media(max-width:600px){.cgrow{grid-template-columns:1fr}.pc i{font-size:22px}}
 #shop .wrap{width:min(760px,100%)}
 #shop .card{max-width:none;text-align:left}
 #shop section{margin:10px 0 4px}#shop h3{margin:0 0 6px;color:var(--red);font-size:22px}
@@ -219,6 +231,13 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
   <div class="bfoot"><button id="shopclose">Leave the store</button></div>
 </div></div></div>
 
+<div id="cg" class="ov hide"><div class="wrap"><div class="card">
+  <h2 id="cgtitle">Blackjack</h2><p id="cgsub"></p>
+  <div id="cgfelt"></div><canvas id="cgpool" class="hide" width="788" height="440"></canvas>
+  <p id="cgmsg"></p><p id="cgpurse"></p>
+  <div id="cgbtns" class="bfoot"></div>
+</div></div></div>
+
 <div id="map" class="ov hide"><div><canvas id="mapc" width="1400" height="1400"></canvas><div class="cap">Click the map to set a waypoint (click it again to remove) · Tab to close · red marks your bounty · triangles are gang hideouts · blue dots are lawmen · the long block is the train (gold car = payroll safe)</div></div></div>
 <div id="duelui" class="hide"><div id="dtext"></div></div>
 <div id="downui" class="hide"><div><h2>You're down</h2><p id="downt"></p></div></div>
@@ -227,8 +246,8 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 <script>
 // every release loads its own copy of each file, so a browser never mixes old and new files after an update
 // (bump BUILD together with GAME_VERSION in js/core.js)
-const BUILD = '1.13';
-for (const f of ['js/core.js', 'js/world.js', 'js/interiors.js', 'js/train.js', 'js/characters.js', 'js/fx.js', 'js/audio.js', 'js/relay.js', 'js/net.js', 'js/enemies.js', 'js/bounties.js', 'js/player.js', 'js/duel.js', 'js/camera.js', 'js/ui.js', 'js/life.js', 'js/main.js']) document.write('<script src="' + f + (/github\.io$|localhost$/.test(location.hostname) ? '?v=' + BUILD : '') + '"><\/script>');
+const BUILD = '1.14';
+for (const f of ['js/core.js', 'js/world.js', 'js/interiors.js', 'js/train.js', 'js/characters.js', 'js/fx.js', 'js/audio.js', 'js/relay.js', 'js/net.js', 'js/enemies.js', 'js/bounties.js', 'js/player.js', 'js/duel.js', 'js/camera.js', 'js/ui.js', 'js/games.js', 'js/life.js', 'js/main.js']) document.write('<script src="' + f + (/github\.io$|localhost$/.test(location.hostname) ? '?v=' + BUILD : '') + '"><\/script>');
 </script>
 </body>
 </html>

@@ -61,7 +61,7 @@ function updCamera(dt) {
   }
   const aim = P.aim && !P.downed, rifle = aim && save.cur === 'rifle';
   if (fpOn()) {
-    camDist = 0; const wf = rifle ? 28 : aim ? 50 : 72; camFov = lerp(camFov, wf, ease(8, dt)); if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
+    camDist = 0; const wf = rifle ? 28 : aim ? 50 : !P.mounted && P.spd > 8 ? 78 : 72; camFov = lerp(camFov, wf, ease(8, dt)); if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
     const bob = P.mounted ? Math.sin(TIME * 9) * Math.min(1, Math.abs(HZ.spd) / 20) * 0.06 : Math.sin(TIME * 10) * Math.min(1, P.spd / 8) * 0.04;
     // on horseback the eye sits high in the saddle, so the horse's head and ears stay below the middle of the view
     const ey = P.y + (P.mounted ? 3.2 : 1.68) + bob, fo = P.mounted ? -0.05 : 0.18, fx = (P.mounted ? Math.sin(HZ.yaw) : Math.sin(P.cy)) * fo, fz = (P.mounted ? Math.cos(HZ.yaw) : Math.cos(P.cy)) * fo;
@@ -71,7 +71,7 @@ function updCamera(dt) {
   }
   VM.g.visible = false; $('#xh').style.opacity = 1;
   const wantD = P.downed ? 7 : aim ? 2.6 : P.mounted ? 7.8 : 5.2; camDist = lerp(camDist, wantD, ease(10, dt));
-  const wantF = rifle ? 30 : aim ? 50 : (P.mounted && Math.abs(HZ.spd) > 15 ? 74 : 66); camFov = lerp(camFov, wantF, ease(8, dt));
+  const wantF = rifle ? 30 : aim ? 50 : (P.mounted && Math.abs(HZ.spd) > 15 ? 74 : !P.mounted && P.spd > 8 ? 72 : 66); camFov = lerp(camFov, wantF, ease(8, dt));
   if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
   const [swY, swP] = carrySway(), cyS = P.cy + swY, cpS = P.cp + swP, dx = Math.sin(cyS) * Math.cos(cpS), dy = Math.sin(cpS), dz = Math.cos(cyS) * Math.cos(cpS);
   camSh = lerp(camSh, aim ? 0.75 : P.mounted ? 0 : 0.55, ease(6, dt)); const rx = -Math.cos(P.cy), rz = Math.sin(P.cy), sh = camSh;   // centred behind you on horseback

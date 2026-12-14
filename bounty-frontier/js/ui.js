@@ -4,12 +4,12 @@
 // HUD (health, Dead Eye, money, honor, wanted stars, compass, minimap, ammo, FPS), the bounty board,
 // the general store, the map, the pause menu, the title menu, and keyboard / mouse / trackpad input.
 // ============================================================
-const uiOpen = () => ['#board', '#map', '#shop'].some(s => !$(s).classList.contains('hide'));
+const uiOpen = () => ['#board', '#map', '#shop', '#cg'].some(s => !$(s).classList.contains('hide'));
 let toastT = 0; function toast(a, b = '') { const t = $('#toast'); t.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; t.appendChild(s); } t.classList.add('on'); toastT = 3.4; }
 let bannerT = 0; function banner(a, b = '') { const t = $('#banner'); t.textContent = ''; const h = document.createElement('b'); h.textContent = a; t.appendChild(h); if (b) { const s = document.createElement('small'); s.textContent = b; t.appendChild(s); } t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); bannerT = 4.2; }
 function feed(txt) { const f = $('#feed'), d = document.createElement('div'); d.textContent = txt; f.prepend(d); while (f.children.length > 5) f.lastChild.remove(); setTimeout(() => d.remove(), 6000); }
 function openOverlay(sel) { if (document.pointerLockElement) document.exitPointerLock(); $(sel).classList.remove('hide'); }
-function closeOverlays() { ['#board', '#map', '#shop'].forEach(s => $(s).classList.add('hide')); if (state === 'play') relook(); }
+function closeOverlays() { if (typeof cgStop === 'function') cgStop(); ['#board', '#map', '#shop', '#cg'].forEach(s => $(s).classList.add('hide')); if (state === 'play') relook(); }
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 // ---------------- bounty board ----------------
@@ -236,7 +236,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: co-op checked and working inside buildings · picking up an outlaw swaps straight to your revolver`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: gamble in the saloon — blackjack, five-card draw and a pool table you can play for money · Shift sprints faster on foot`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
