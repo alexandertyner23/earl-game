@@ -168,7 +168,7 @@ const lastShotAt = {};
 function losClear(e, t) {
   const o = { x: e.x, y: e.y + (e.crouch ? 1.1 : 1.55) + (MOUNTED(e.k) ? 0.95 : 0), z: e.z }, dx = t.x - o.x, dy = (t.y + 1.3) - o.y, dz = t.z - o.z, L = Math.hypot(dx, dy, dz) || 1;
   const d = { x: dx / L, y: dy / L, z: dz / L }, o2 = { x: o.x + d.x * 1.8, y: o.y + d.y * 1.8, z: o.z + d.z * 1.8 };
-  return terrainHit(o2, d, L - 3) >= L - 3.1;
+  return terrainHit(o2, d, L - 0.7) >= L - 0.75;   // check right up to the target, so a wall next to them counts
 }
 function tryShoot(e, near, nd, dt) {
   if (!e.ready) { e.ready = 1; e.cd = R(1.2, 2.6); }

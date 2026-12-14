@@ -165,7 +165,8 @@ function trainBlocks(x, y, z) {
 }
 function terrainHit(o, d, max) {
   const near = Math.hypot(o.x - CT[2].x, o.z - CT[2].z) < max + 50;
-  for (let t = 0.4; t < max; t += 0.45) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < hAt(x, z) || blockedRay(x, y, z) || (near && trainBlocks(x, y, z))) return t; }
+  for (let t = 0.4; t < max; t += 0.18) {   // walls are 0.28 m thick: steps must be smaller than that
+     const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < hAt(x, z) || blockedRay(x, y, z) || (near && trainBlocks(x, y, z))) return t; }
   return max;
 }
 function knockHat(e, dx, dz) { const v = EV.get(e.id); if (!v || !v.m.userData.hat.visible) return; const u = v.m.userData; u.hat.visible = false; const p = u.hat.getWorldPosition(new T.Vector3()), l = Math.hypot(dx, dz) || 1; flyHat(p.x, p.y, p.z, dx / l, dz / l, u.hatCol); }

@@ -236,7 +236,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: split pairs at blackjack · guns cost more, but you only buy each one once`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: lawmen and outlaws can no longer shoot you through walls`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 

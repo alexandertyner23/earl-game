@@ -246,7 +246,7 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 <script>
 // every release loads its own copy of each file, so a browser never mixes old and new files after an update
 // (bump BUILD together with GAME_VERSION in js/core.js)
-const BUILD = '1.16';
+const BUILD = '1.17';
 for (const f of ['js/core.js', 'js/world.js', 'js/interiors.js', 'js/train.js', 'js/characters.js', 'js/fx.js', 'js/audio.js', 'js/relay.js', 'js/net.js', 'js/enemies.js', 'js/bounties.js', 'js/player.js', 'js/duel.js', 'js/camera.js', 'js/ui.js', 'js/games.js', 'js/coop.js', 'js/life.js', 'js/main.js']) document.write('<script src="' + f + (/github\.io$|localhost$/.test(location.hostname) ? '?v=' + BUILD : '') + '"><\/script>');
 </script>
 </body>
