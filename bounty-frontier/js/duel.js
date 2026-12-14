@@ -7,6 +7,7 @@
 const SLINGERS = ['Johnny Two-Guns', 'Ace Delgado', 'The Durango Kid', 'Doc Holloway', 'Snake-Eye Sam', 'Gentleman Jim', 'Lefty Calhoun', 'Black Bart Varga', 'Quickdraw Quinn', 'Ol\' Lazarus'];
 let chal = null, chalT = R(70, 130), duel = null;
 function updChallenge(dt) {
+  if (pvpChalTick()) return;
   const tw = townAt(P.x, P.z, 95);
   if (!chal) {
     if (state !== 'play' || duel || P.downed || P.mounted || P.wanted || myCarry() || tw < 0 || DE.on) return;
@@ -46,12 +47,15 @@ function updDuel(rdt) {
 function chalShoot() { const c = chal; c.m.updateMatrixWorld(true); const a = muzzleOf(c.m); tracer(a, { x: P.x, y: P.y + 1.3, z: P.z }); flash(a.x, a.y, a.z); sfx.shot(0.9); }
 function duelClick() {
   if (!duel) return;
+  if (duel.ph === 0 && duel.pvp) { if (!duel.mine) { sfx.shot(1); pvpEarly(); } return; }
+  if (duel.ph === 1 && duel.pvp && duel.mine) return;
   if (duel.ph === 0) { save.honor = clamp(save.honor - 10, 0, 100); persist(); sfx.shot(1); const c = chal; endDuel('Drew early — no honor in that', `Honor −10 · ${c.nm} walks away disgusted`); c.st = 'leave'; c.t = 0; return; }
   const w = WEAP[save.cur], d = new T.Vector3(); camera.getWorldDirection(d); const o = camera.position.clone().addScaledVector(d, camDist * 0.9), m = muzzleOf(man);
   const res = shootRay(o, d, w); tracer(m, res.end); flash(m.x, m.y, m.z); sfx.shot(1, w.sound); P.lastFire = TIME; P.kick = 0.35; shake = Math.min(1, shake + 0.25);
   emitEv({ t: 'sh', a: [m.x, m.y, m.z, res.end.x, res.end.y, res.end.z].map(r1), g: w.sound });
 }
 function duelHitChal() {
+  if (chal && chal.pvp) { pvpHit(); return; }
   const c = chal; if (!c || c.st !== 'duel') return; const pay = Math.round(R(4, 12)) * 10;
   c.st = 'dead'; c.t = 0; c.m.rotation.x = -Math.PI / 2; c.m.position.y = c.y + 0.25; const l = dist2(c, P) || 1; if (c.m.userData.hat.visible) { c.m.userData.hat.visible = false; flyHat(c.x, c.y + 2, c.z, (c.x - P.x) / l, (c.z - P.z) / l, '#111'); }
   slowT = 1.4; addMoney(pay); save.honor = clamp(save.honor + 5, 0, 100); persist(); sfx.coin();

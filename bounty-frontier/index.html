@@ -132,7 +132,7 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 .poster .mapbox{margin:0 auto 12px}.poster .mapbox canvas{display:block;margin:0 auto;width:100%;max-width:220px;border-radius:2px}
 #cg .wrap{width:min(860px,100%)}#cg .card{max-width:none}#cg .card h2{margin-bottom:2px}#cgsub{margin:0 0 12px;color:#5a4020}
 #cgfelt{background:radial-gradient(ellipse at 50% 30%,#2f8a56,#1a5a36);border:6px solid #5a3418;border-radius:14px;padding:14px 16px;display:grid;gap:14px}
-.cgrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}.cglab{font-weight:800;color:#f2dfb4;text-align:left;max-width:110px}.cgval{font:800 18px 'Alegreya Sans';color:#f8e4b6;background:rgba(0,0,0,.3);border-radius:6px;padding:4px 10px;white-space:nowrap}
+.cgrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}.cgrow.me .cglab{color:#ffe27a}.cglab{font-weight:800;color:#f2dfb4;text-align:left;max-width:110px}.cgval{font:800 18px 'Alegreya Sans';color:#f8e4b6;background:rgba(0,0,0,.3);border-radius:6px;padding:4px 10px;white-space:nowrap}
 .cghand{display:flex;gap:6px;min-height:92px;--cw:clamp(40px,(100% - 24px)/5,64px)}
 .pc{position:relative;flex:0 0 auto;width:var(--cw,64px);height:calc(var(--cw,64px)*1.4);border-radius:7px;background:#fffaf0;color:#1a1a1a;border:1px solid #2a1a0f;box-shadow:2px 3px 0 rgba(0,0,0,.35);display:grid;place-items:center;font-family:Georgia,serif}
 .pc b{position:absolute;left:6px;top:4px;font-size:17px;line-height:1}.pc b.r{left:auto;top:auto;right:6px;bottom:4px;transform:rotate(180deg)}.pc i{font-style:normal;font-size:30px}
@@ -246,8 +246,8 @@ kbd{font:800 13px 'Alegreya Sans',sans-serif;background:var(--paper);color:var(-
 <script>
 // every release loads its own copy of each file, so a browser never mixes old and new files after an update
 // (bump BUILD together with GAME_VERSION in js/core.js)
-const BUILD = '1.14';
-for (const f of ['js/core.js', 'js/world.js', 'js/interiors.js', 'js/train.js', 'js/characters.js', 'js/fx.js', 'js/audio.js', 'js/relay.js', 'js/net.js', 'js/enemies.js', 'js/bounties.js', 'js/player.js', 'js/duel.js', 'js/camera.js', 'js/ui.js', 'js/games.js', 'js/life.js', 'js/main.js']) document.write('<script src="' + f + (/github\.io$|localhost$/.test(location.hostname) ? '?v=' + BUILD : '') + '"><\/script>');
+const BUILD = '1.15';
+for (const f of ['js/core.js', 'js/world.js', 'js/interiors.js', 'js/train.js', 'js/characters.js', 'js/fx.js', 'js/audio.js', 'js/relay.js', 'js/net.js', 'js/enemies.js', 'js/bounties.js', 'js/player.js', 'js/duel.js', 'js/camera.js', 'js/ui.js', 'js/games.js', 'js/coop.js', 'js/life.js', 'js/main.js']) document.write('<script src="' + f + (/github\.io$|localhost$/.test(location.hostname) ? '?v=' + BUILD : '') + '"><\/script>');
 </script>
 </body>
 </html>

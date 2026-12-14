@@ -198,6 +198,7 @@ function fire() {
   if (state !== 'play' || P.downed || uiOpen()) return;
   if (DE.on) { deTag(); return; }
   if (duel) { duelClick(); return; }
+  if (brawlActive()) { punch(); return; }
   if (myCarry() && !oneHand()) return;
   const w = WEAP[save.cur];
   if (P.reload > 0 || P.fireCd > 0) return;
@@ -285,7 +286,7 @@ function computePrompt() {
     for (const sh of t.shops) if (Math.hypot(P.x - sh.x, P.z - sh.z) < 4) { promptAct = () => openShop(i, sh.k); return 'E — ' + SHOP_NAME[sh.k].verb; }
     if (P.wanted && Math.hypot(P.x - t.sheriff.x, P.z - t.sheriff.z) < 6) { if (i === P.crimeTown) return `The sheriff of ${t.n} wants you — pay off your bounty in another town`; promptAct = () => payOff(i); return `E — Pay off your bounty · $${WANT_COST[P.wanted]}`; }
   }
-  { const lp = travelerPrompt() || encPrompt() || intPrompt(); if (lp) return lp; }
+  { const lp = coopPrompt() || travelerPrompt() || encPrompt() || intPrompt(); if (lp) return lp; }
   if (P.onCar < 0 && nearTrain(P.x, P.z, P.mounted ? 4 : 3) >= 0) { promptAct = boardTrain; return P.mounted ? 'E — Leap onto the train' : 'E — Climb aboard the train'; }
   if (P.mounted) { promptAct = dismount; return Math.abs(HZ.spd) < 2 ? 'E — Dismount' : ''; }
   if (Math.hypot(P.x - HZ.x, P.z - HZ.z) < 3.2) { promptAct = mount; return 'E — Mount your horse'; }

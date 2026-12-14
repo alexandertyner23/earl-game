@@ -119,6 +119,7 @@ function updRemote(dt) {
     if (Math.abs(+hz[4]) > 6 && Math.floor(ph / Math.PI) !== Math.floor((ph - dt * 9) / Math.PI)) sfx.hoof(volAt(v.hx, v.hy, v.hz) * 0.6);
     let carrying = false; for (const e of world.en.values()) if (e.carrier === id) carrying = true;
     animMan(v.m, dt, { spd: a[0] ? 0 : +a[2] || 0, mounted: !!a[0], aim: !!a[1], pitch: +a[4] || 0, carry: carrying && !a[0] });   // a[1] is also set right after a shot
+    brawlPose(v.m, +a[7] || 0);
     v.tag.material.color.set(a[3] ? '#ff8a6a' : '#ffffff');
   }
 }
@@ -142,6 +143,7 @@ function updLocalVis(dt) {
   man.visible = horse.visible = state !== 'menu' && state !== 'loading'; if (fpOn() && !(duel && duel.ph === 0)) man.visible = false;
   const carrying = !!myCarry();
   animMan(man, dt, { spd: P.mounted ? 0 : P.spd, mounted: P.mounted, aim: P.aim || TIME - P.lastFire < 0.6 || !!(duel && duel.ph === 1) || DE.on, pitch: P.cp, kick: P.kick, kickL: P.dualSide ? 0 : P.kick, carry: carrying && !P.mounted });
+  brawlPose(man, brawlFlag());
   horse.position.set(HZ.x, HZ.y, HZ.z); horse.rotation.set(HZ.pitch, HZ.yaw, HZ.roll);
   const ph = animHorse(horse, dt, HZ.spd);
   if (P.mounted) seatRider(man, horse, P.yaw);
@@ -167,7 +169,7 @@ function frame(now) {
   if (isHost()) simWorld(wdt); else clientWorld(wdt);
   placeTrain(world.ts);
   if (state === 'play' || state === 'pause') { updatePlayer(dt); updDuel(rdt); updDeadEye(rdt); updChallenge(dt); updWanted(rdt); }
-  updLocalVis(dt); updEnemies(dt); updRemote(dt); updFolk(dt); updLife(dt); updInteriors(dt); updLoot(); updFx(dt); updDynamite(dt); updCamera(rdt); updSky();
+  updLocalVis(dt); updEnemies(dt); updRemote(dt); updFolk(dt); updLife(dt); updInteriors(dt); updCoop(dt); updLoot(); updFx(dt); updDynamite(dt); updCamera(rdt); updSky();
   streamT -= rdt; if (streamT <= 0) { streamT = 0.1; updWorldStream(false); }
   sky.position.copy(camera.position);
   if (state === 'play' || state === 'pause') updHud(rdt);
@@ -177,8 +179,10 @@ function frame(now) {
 // keeps the shared world alive while this tab is hidden (browsers pause animation frames)
 setInterval(() => {
   const now = performance.now(); if (now - last < 300 || state === 'menu' || state === 'loading') return;
-  let el = Math.min(2, (now - last) / 1000); last = now;
+  let el = Math.min(2, (now - last) / 1000); last = now; const all = el;
   while (el > 0) { const dt = Math.min(0.05, el); el -= dt; TIME += dt; if (isHost()) simWorld(dt); else clientWorld(dt); placeTrain(world.ts); updatePlayer(dt); }
+  bjTick(all); bjsTick(all);   // card tables keep dealing while the tab is in the background
+  if (PO && PO.moving) for (let t = all; t > 0; t -= 0.05) poolStep(Math.min(0.05, t));   // and a pool shot still rolls to a stop
   if (Net.mode === 'posse') { electHost(); if (Net.send && Net.me !== '?') Net.send(myPres()); }
 }, 250);
 

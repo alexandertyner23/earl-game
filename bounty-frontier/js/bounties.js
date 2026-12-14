@@ -113,7 +113,7 @@ function handleEv(from, ev, mine) {
     case 'law': if (fromHost && toMe) toast('The law is coming', 'Beat every lawman they send, or outgallop them and stay out of sight'); break;
     case 'dyn': if (Array.isArray(ev.p) && Array.isArray(ev.v)) spawnDyn(ev.p.map(Number), ev.v.map(Number), mine); break;
     case 'tk': if (!mine) { const f = FOLK.find(q => q.t === +ev.tw && q.i === +ev.i); if (f && !f.dead) killFolk(f, +ev.dx || 0, +ev.dz || 0); } break;
-    default: lifeEv(from, ev, mine, fromHost, toMe); break;
+    default: if (!coopEv(from, ev, mine, toMe)) lifeEv(from, ev, mine, fromHost, toMe); break;
     case 'dl': if (!mine) feed(`${nameOf(from)} won a duel in ${TOWNS[+ev.tw] ? TOWNS[+ev.tw].n : 'town'}`); break;
   }
 }

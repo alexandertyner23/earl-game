@@ -183,17 +183,20 @@ function openPool() {
   CGM.shark = rpick(SHARKS); cgMsg(`${CGM.shark} chalks a cue. "Fancy a game for money?"`);
 }
 function poolPockets() { const { W, H, M } = PL; return [[M, M], [M + W / 2, M - 4], [M + W, M], [M, M + H], [M + W / 2, M + H + 4], [M + W, M + H]]; }
-function poolStart(b) {
-  if (!takeBet(b)) return;
+function poolOrder() { const o = [1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15].sort(() => Math.random() - 0.5); o.splice(4, 0, 8); return o; }
+function poolStart(b) { if (!takeBet(b)) return; poolSetup(poolOrder(), 'you', null); }
+// pvp: { id, nm } of the posse member across the table, or null for the stranger
+function poolSetup(order, turn, pvp) {
   const { W, H, M, r } = PL, balls = [{ n: 0, x: M + W * 0.25, y: M + H / 2, vx: 0, vy: 0, in: false }];
-  const order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15].filter(n => n !== 8).sort(() => Math.random() - 0.5); order.splice(4, 0, 8);
   let k = 0; const ax = M + W * 0.72, ay = M + H / 2, dx = r * 1.75, dy = r * 1.01;
   for (let c = 0; c < 5; c++) for (let i = 0; i <= c; i++) balls.push({ n: order[k++], x: ax + c * dx, y: ay + (i - c / 2) * 2 * dy, vx: 0, vy: 0, in: false });
-  PO = { balls, turn: 'you', grp: { you: null, them: null }, who: CGM.shark || 'The stranger', aim: { x: ax, y: ay }, charging: false, pow: 0, moving: false, shot: null, over: false, lastMsg: '', placing: false };
-  $('#cgbtns').innerHTML = ''; cgBtn('Give up (lose the bet)', () => poolEnd(false, 'You hand over the money.'), { ghost: true });
-  cgMsg('Your break. Move the mouse to aim; hold the mouse button to build power, let go to shoot.');
+  PO = { balls, turn, pvp, grp: { you: null, them: null }, who: pvp ? pvp.nm : CGM.shark || 'The stranger', aim: { x: ax, y: ay }, charging: false, pow: 0, moving: false, shot: null, over: false };
+  $('#cgbtns').innerHTML = ''; cgBtn('Give up (lose the bet)', () => { if (PO.pvp) emitEv({ t: 'ppq', to: PO.pvp.id }); poolEnd(false, 'You hand over the money.'); }, { ghost: true });
+  cgMsg(turn === 'you' ? 'Your break. Move the mouse to aim; hold the mouse button to build power, let go to shoot.' : `${PO.who} breaks…`);
   poolLoop();
 }
+const poolSnap = () => PO.balls.map(b => [r2(b.x), r2(b.y), b.in ? 1 : 0]);
+function poolApply(sn) { if (!Array.isArray(sn)) return; PO.balls.forEach((b, i) => { const a = sn[i]; if (!Array.isArray(a)) return; b.x = +a[0]; b.y = +a[1]; b.in = !!a[2]; b.vx = b.vy = 0; }); }
 const grpOf = n => n === 0 || n === 8 ? null : n < 8 ? 'solids' : 'stripes';
 const left = g => PO.balls.filter(b => !b.in && grpOf(b.n) === g).length;
 function poolStop() { if (poolRAF) cancelAnimationFrame(poolRAF); poolRAF = 0; }
@@ -229,33 +232,40 @@ function poolStep(dt) {
   }
   if (PO.balls.every(b => b.in || Math.hypot(b.vx, b.vy) < 4)) { for (const b of PO.balls) b.vx = b.vy = 0; PO.moving = false; poolResolve(); }
 }
-function poolShoot(ang, speed) {
-  const c = PO.balls[0]; c.vx = Math.cos(ang) * speed; c.vy = Math.sin(ang) * speed; PO.moving = true; PO.shot = { pot: [], first: null, by: PO.turn }; sfx.clack && sfx.clack(Math.min(1, speed / 1200));
+function poolShoot(ang, speed, remote) {
+  if (PO.pvp && !remote) emitEv({ t: 'psh', to: PO.pvp.id, a: Math.round(ang * 1e5) / 1e5, s: Math.round(speed), b: poolSnap() });
+  const c = PO.balls[0]; c.vx = Math.cos(ang) * speed; c.vy = Math.sin(ang) * speed; PO.moving = true; PO.shot = { pot: [], first: null, by: PO.turn, remote: !!remote }; sfx.clack && sfx.clack(Math.min(1, speed / 1200));
 }
 function poolResolve() {
   const s = PO.shot, me = s.by, other = me === 'you' ? 'them' : 'you', cue = PO.balls[0];
+  if (s.remote) { cgMsg(`${PO.who} is chalking up…`); return; }   // the shooter's game decides; its verdict arrives as 'prs'
+  // every line is written twice: for this player, and for the posse member watching
+  const I_ = me === 'you', nm = PO.who, me3 = save.name || 'Your partner';
+  const who = (mine, theirs) => I_ ? [mine, theirs] : [theirs, mine];
   const scratch = s.pot.includes(0) || s.first == null;
   let wrong = false; const g = PO.grp[me];
   if (g && s.first != null) { const target = left(g) === 0 ? 'eight' : g; wrong = target === 'eight' ? s.first !== 8 : grpOf(s.first) !== g; }
   if (s.pot.includes(8)) {
-    const cleared = g && left(g) === 0;
-    const win = cleared && !scratch && !wrong;
-    poolEnd(me === 'you' ? win : !win, win ? `${me === 'you' ? 'You sink' : PO.who + ' sinks'} the 8-ball.` : `${me === 'you' ? 'You' : PO.who} sank the 8-ball too early${scratch ? ' and scratched' : ''}.`);
+    const win = g && left(g) === 0 && !scratch && !wrong, iWin = me === 'you' ? win : !win;
+    const why = win ? (I_ ? ['You sink the 8-ball.', `${me3} sinks the 8-ball.`] : [`${nm} sinks the 8-ball.`, 'You sink the 8-ball.'])
+      : (I_ ? [`You sank the 8-ball too early${scratch ? ' and scratched' : ''}.`, `${me3} sank the 8-ball too early.`] : [`${nm} sank the 8-ball too early.`, 'You sank the 8-ball too early.']);
+    if (PO.pvp) emitEv({ t: 'prs', to: PO.pvp.id, b: poolSnap(), over: iWin ? 2 : 1, m: why[1] });
+    poolEnd(iWin, why[0]);
     return;
   }
-  // first ball sunk decides the groups
   if (!g) { const f = s.pot.find(n => grpOf(n)); if (f && !scratch) { PO.grp[me] = grpOf(f); PO.grp[other] = grpOf(f) === 'solids' ? 'stripes' : 'solids'; } }
   const mine = PO.grp[me], potOwn = mine && s.pot.some(n => grpOf(n) === mine);
-  let msg = '';
+  let m = ['', ''];
   if (scratch || wrong) {
     if (s.pot.includes(0)) { cue.in = false; cue.x = PL.M + PL.W * 0.25; cue.y = PL.M + PL.H / 2; for (let t = 0; t < 40 && PO.balls.some(b => b !== cue && !b.in && Math.hypot(b.x - cue.x, b.y - cue.y) < 2 * PL.r + 1); t++) cue.y += (t % 2 ? -1 : 1) * t * 3; }
-    msg = scratch ? (s.pot.includes(0) ? 'Scratch! ' : 'Missed everything — foul. ') : 'Foul — hit the wrong ball first. ';
+    const f = scratch ? (s.pot.includes(0) ? 'Scratch! ' : 'Missed everything — foul. ') : 'Foul — wrong ball first. '; m = [f, f];
     PO.turn = other;
-  } else if (potOwn) { msg = `${me === 'you' ? 'You sink' : PO.who + ' sinks'} ${s.pot.filter(n => n).length > 1 ? 'some' : 'one'} — ${me === 'you' ? 'shoot again' : 'they go again'}. `; }
+  } else if (potOwn) m = who('You sink one — shoot again. ', `${me3} sinks one and shoots again. `);
   else PO.turn = other;
-  const gtxt = PO.grp.you ? `You have ${PO.grp.you} (${left(PO.grp.you)} left${left(PO.grp.you) === 0 ? ' — now the 8' : ''}). ` : '';
-  cgMsg(msg + gtxt + (PO.turn === 'you' ? 'Your shot.' : `${PO.who} is shooting…`));
-  if (PO.turn === 'them') cgLater(1100, poolAI);
+  const grpTxt = side => PO.grp[side] ? `You have ${PO.grp[side]} (${left(PO.grp[side])} left${left(PO.grp[side]) === 0 ? ' — now the 8' : ''}). ` : '';
+  cgMsg(m[0] + grpTxt('you') + (PO.turn === 'you' ? 'Your shot.' : `${nm} is shooting…`));
+  if (PO.pvp) emitEv({ t: 'prs', to: PO.pvp.id, b: poolSnap(), turn: PO.turn === 'you' ? 'them' : 'you', g: [PO.grp.them || '', PO.grp.you || ''], m: m[1] + grpTxt('them') + (PO.turn === 'them' ? 'Your shot.' : `${me3} is shooting…`) });
+  else if (PO.turn === 'them') cgLater(1100, poolAI);
 }
 function poolClear(x0, y0, x1, y1, skip) {
   const r2 = 2 * PL.r - 1, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
@@ -281,8 +291,8 @@ function poolAI() {
 }
 function poolEnd(win, why) {
   PO.over = true; PO.moving = false;
-  if (win) { payOut(CGM.bet * 2); sfx.coin(); cgMsg(`${why} You win $${CGM.bet}!`, 'win'); } else cgMsg(`${why} ${PO.who} pockets your $${CGM.bet}.`, 'lose');
-  betRow([10, 25, 50, 100], poolStart);
+  if (win) { payOut(CGM.bet * 2); sfx.coin(); cgMsg(`${why} You win $${CGM.bet}!`, 'win'); } else cgMsg(`${why} ${PO.who} ${PO.pvp ? 'takes' : 'pockets'} your $${CGM.bet}.`, 'lose');
+  if (PO.pvp) { $('#cgbtns').innerHTML = ''; cgBtn('Leave the table', closeOverlays, { ghost: true }); } else betRow([10, 25, 50, 100], poolStart);
 }
 function poolDrawIdle() { PO = null; const cv = $('#cgpool'), x = cv.getContext('2d'); poolTable(x); }
 function poolTable(x) {

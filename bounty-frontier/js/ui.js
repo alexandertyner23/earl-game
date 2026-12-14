@@ -9,7 +9,7 @@ let toastT = 0; function toast(a, b = '') { const t = $('#toast'); t.textContent
 let bannerT = 0; function banner(a, b = '') { const t = $('#banner'); t.textContent = ''; const h = document.createElement('b'); h.textContent = a; t.appendChild(h); if (b) { const s = document.createElement('small'); s.textContent = b; t.appendChild(s); } t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); bannerT = 4.2; }
 function feed(txt) { const f = $('#feed'), d = document.createElement('div'); d.textContent = txt; f.prepend(d); while (f.children.length > 5) f.lastChild.remove(); setTimeout(() => d.remove(), 6000); }
 function openOverlay(sel) { if (document.pointerLockElement) document.exitPointerLock(); $(sel).classList.remove('hide'); }
-function closeOverlays() { if (typeof cgStop === 'function') cgStop(); ['#board', '#map', '#shop', '#cg'].forEach(s => $(s).classList.add('hide')); if (state === 'play') relook(); }
+function closeOverlays() { if (typeof cgLeave === 'function') cgLeave(); if (typeof cgStop === 'function') cgStop(); ['#board', '#map', '#shop', '#cg'].forEach(s => $(s).classList.add('hide')); if (state === 'play') relook(); }
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 // ---------------- bounty board ----------------
@@ -236,7 +236,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: gamble in the saloon — blackjack, five-card draw and a pool table you can play for money · Shift sprints faster on foot`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: play your posse at pool and blackjack, duel each other in the street, and watch out for drunks looking for a fist fight`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 

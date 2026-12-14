@@ -169,6 +169,7 @@ function myPres() {
     a: [P.mounted ? 1 : 0, P.aim ? 1 : 0, r1(P.mounted ? HZ.spd : P.spd), P.downed ? 1 : 0, r2(P.cp), GUNS.indexOf(save.cur), save.fast ? 1 : 0],
     hz: [r2(HZ.x), r2(HZ.y), r2(HZ.z), r2(HZ.yaw), r1(HZ.spd)], hp: Math.round(P.hp), $: save.money, wl: P.wanted, ev: Net.ev,
   };
+  coopPres(s);
   let lim = Net.small ? 30 : 60;
   if (isHost()) s.w = packWorld(lim);
   if (Net.small) { let txt = JSON.stringify(s); while (txt.length > 3900 && lim > 8) { lim -= 6; s.w = packWorld(lim); txt = JSON.stringify(s); } while (txt.length > 3900 && s.ev.length) { s.ev = s.ev.slice(1); txt = JSON.stringify(s); } }

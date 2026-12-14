@@ -183,7 +183,7 @@ const FURNISH = {
       F.person(tx, tz - 0.85, 0, 'bar', KITS.bar, true);
       for (const x of [tx - 0.85, tx + 0.85]) { F.stool(x, tz + 0.75); F.person(x, tz + 0.75, Math.PI, 'cards', KITS.patron()); }
       F.lantern(tx, 2.7, tz);
-      F.act(tx, tz + 1.0, 1.4, 'E — Play blackjack', () => openBlackjack()); }
+      F.act(tx, tz + 1.0, 1.4, 'E — Play blackjack', () => openBlackjack(INT.indexOf(I))); }
     // the pool table along the left side, cues and a rack of balls
     { const tx = -4.4, tz = 0.6;
       F.box(1.5, 0.16, 2.7, '#4a2a14', tx, 0.78, tz); F.box(1.24, 0.03, 2.44, '#1f7a4d', tx, 0.87, tz); F.box(1.3, 0.6, 2.5, '#3a2010', tx, 0.4, tz);
