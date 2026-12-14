@@ -54,6 +54,7 @@ function updatePlayer(dt) {
   if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) finishReload(); }
   if (TIME - P.lastHurt > 7 && TIME - P.combatT > 5 && P.hp < 100) P.hp = Math.min(100, P.hp + 5 * dt);
   const fx = Math.sin(P.cy), fz = Math.cos(P.cy), rx = -fz, rz = fx, carrying = !!myCarry();
+  if (carrying && save.cur !== 'revolver' && !P.downed) oneHand();   // one hand holds the prisoner: swap to the revolver right away
   if (!carrying && P.carryGun) { if (save.guns.includes(P.carryGun)) { save.cur = P.carryGun; setGun(man, save.cur); } P.carryGun = null; }
   let ix = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), iz = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0);
   if (duel || uiOpen()) ix = iz = 0;

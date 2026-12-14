@@ -236,7 +236,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: walk into every building — saloons with a balcony, jail cells, shops, a bank, hotel rooms, a forge, homes and more · the full map (Tab) shows the train moving · shoot your revolver while carrying an outlaw`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: co-op checked and working inside buildings · picking up an outlaw swaps straight to your revolver`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
