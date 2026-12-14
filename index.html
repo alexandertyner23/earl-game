@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pick your game</title>
+<meta name="description" content="Free browser games: Earl: Galactic Conquest, Bounty Frontier and Pool Boy: The First Shot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Rye&family=Press+Start+2P&family=Alegreya+Sans:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: an arcade cabinet with two cartridges — pick one and go
+IDEA: the screen is split down the middle into the two worlds, each wearing its own game's colours and lettering
+PICTURE: a starfield with a ringed planet on one side, a sunset desert of mesas on the other, both edge to edge
+COLOUR and TYPE: Earl = deep space navy + neon green, Fredoka; Bounty Frontier = sunset dust + saddle brown, Rye
+LAYOUT: two full-height halves side by side; stacked top and bottom on phones; hovered half widens
+*/
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:#05060f;color:#fff6ea;font:16px/1.5 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip}
+.pick{display:flex;min-height:100vh;min-height:100dvh}
+.game{position:relative;flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(24px,5vw,64px);text-decoration:none;color:inherit;overflow:hidden;transition:flex-grow .45s ease}
+.game:hover,.game:focus-visible{flex-grow:1.35}
+.game:focus-visible{outline:4px solid #fff;outline-offset:-8px}
+.game svg.scene{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.game .txt{position:relative;z-index:1;max-width:460px}
+.game h2{margin:0 0 8px;line-height:.95;text-wrap:balance}
+.game p{margin:0 0 18px;font-size:18px;max-width:38ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;padding:0;list-style:none}
+.chips li{font-size:14px;font-weight:800;padding:4px 10px;border-radius:999px}
+.play{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;font-size:19px;font-weight:800;border-radius:12px;transition:transform .2s}
+.game:hover .play{transform:translateX(6px)}
+/* Earl */
+.earl{background:radial-gradient(circle at 70% 30%,#1b2a66 0%,#0a1030 45%,#05060f 80%);font-family:Fredoka,ui-rounded,system-ui,sans-serif}
+.earl h2{font-family:Fredoka,ui-rounded,sans-serif;font-weight:700;font-size:clamp(48px,6.4vw,104px);letter-spacing:.04em;color:#8cff4a;text-shadow:0 0 24px rgba(140,255,74,.45)}
+.earl h2 small{display:block;font-size:.3em;letter-spacing:.12em;color:#fff6ea;text-shadow:none;margin-top:6px}
+.earl p{font-family:Fredoka,ui-rounded,sans-serif;font-weight:500;color:#d8e2ff}
+.earl .chips li{background:rgba(140,255,74,.14);color:#c8ffa8;border:1px solid rgba(140,255,74,.4);font-family:Fredoka,sans-serif;font-weight:500}
+.earl .play{background:#8cff4a;color:#08200a;font-family:Fredoka,sans-serif;font-weight:700}
+/* Bounty */
+.bounty{background:linear-gradient(#4a78b8 0%,#e9a873 52%,#d98b55 100%)}
+.bounty h2{font-family:Rye,Georgia,serif;font-weight:400;font-size:clamp(34px,4.6vw,80px);color:#f8e4b6;text-shadow:3px 3px 0 #8a2d18,6px 6px 0 rgba(0,0,0,.3)}
+.bounty p{color:#fff3da;text-shadow:0 1px 2px rgba(60,20,5,.6)}
+.bounty .chips li{background:rgba(42,26,15,.55);color:#f2dfb4;border:1px solid rgba(242,223,180,.45)}
+.bounty .play{background:#e0ac48;color:#2a1a0f;border:2px solid #1a0f08;box-shadow:0 3px 0 #1a0f08}
+.bounty .shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(42,20,8,.72));z-index:0}
+.earl .shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(3,4,12,.8));z-index:0}
+header{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;justify-content:center;padding:18px 16px;pointer-events:none}
+header h1{margin:0;font:800 15px/1 'Alegreya Sans',sans-serif;letter-spacing:.02em;background:rgba(5,6,15,.6);color:#fff6ea;padding:9px 16px;border-radius:999px;backdrop-filter:blur(4px)}
+footer{position:absolute;bottom:10px;left:0;right:0;z-index:5;text-align:center;font-size:13px;color:rgba(255,246,234,.75);pointer-events:none}
+.tw{animation:tw 3s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.25}to{opacity:1}}
+.pool{background:linear-gradient(#0d1b2a 0%,#142a40 55%,#1f7a4d 100%)}
+.pool h2{font-family:'Press Start 2P',monospace;font-weight:400;font-size:clamp(26px,3.4vw,44px);line-height:1.25;color:#e8b72f;text-shadow:3px 3px 0 #000}
+.pool p{color:#f4efdf}
+.pool .chips li{background:rgba(232,183,47,.15);color:#f4e2a8;border:1px solid rgba(232,183,47,.5)}
+.pool .play{background:#e8b72f;color:#0d1b2a;font-family:'Press Start 2P',monospace;font-size:12px;box-shadow:0 3px 0 #000}
+.pool .shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(5,12,20,.8));z-index:0}
+@media(max-width:760px){.pick{flex-direction:column}.game{flex:1 0 auto;min-height:34vh;min-height:34dvh;padding-top:70px}.game:hover,.game:focus-visible{flex-grow:1}footer{position:static;background:#05060f;padding:10px}}
+@media(prefers-reduced-motion:reduce){.game,.play{transition:none}.tw{animation:none}}
+</style>
+</head>
+<body>
+<header><h1>Pick your game</h1></header>
+<main class="pick">
+  <a class="game earl" href="earl/" aria-label="Play Earl: Galactic Conquest">
+    <svg class="scene" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g fill="#fff" id="stars"></g>
+      <defs>
+        <radialGradient id="pl" cx="35%" cy="35%" r="70%"><stop offset="0" stop-color="#7ee0ff"/><stop offset=".55" stop-color="#2f5fc9"/><stop offset="1" stop-color="#101a4a"/></radialGradient>
+        <radialGradient id="mo" cx="35%" cy="35%" r="70%"><stop offset="0" stop-color="#ffe0a0"/><stop offset="1" stop-color="#a0602a"/></radialGradient>
+        <radialGradient id="glow" r=".5"><stop offset="0" stop-color="#8cff4a" stop-opacity=".35"/><stop offset="1" stop-color="#8cff4a" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g transform="translate(430 190) scale(.78)">
+        <circle r="230" fill="url(#glow)"/>
+        <circle r="138" fill="url(#pl)"/>
+        <path d="M-132 -30 A138 138 0 0 1 132 -40" fill="none" stroke="#bff3ff" stroke-opacity=".35" stroke-width="16"/>
+        <ellipse rx="235" ry="44" fill="none" stroke="#8cff4a" stroke-opacity=".7" stroke-width="9" transform="rotate(-16)"/>
+      </g>
+      <circle cx="140" cy="130" r="34" fill="url(#mo)"/>
+      <g transform="translate(470 470) rotate(-28)"><path d="M0 -22 L9 10 L0 5 L-9 10 Z" fill="#fff6ea"/><path d="M-4 10 L0 26 L4 10 Z" fill="#ff9a3a"/></g>
+    </svg>
+    <div class="shade"></div>
+    <div class="txt">
+      <h2>EARL<small>GALACTIC CONQUEST</small></h2>
+      <p>Warp between planets, build outposts and take down giant bosses — with a friend at your side.</p>
+      <ul class="chips"><li>Space adventure</li><li>2-player co-op</li></ul>
+      <span class="play">Play Earl →</span>
+    </div>
+  </a>
+  <a class="game bounty" href="bounty-frontier/" aria-label="Play Bounty Frontier">
+    <svg class="scene" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><radialGradient id="sun" r=".5"><stop offset="0" stop-color="#fff4cf"/><stop offset=".35" stop-color="#ffd98a" stop-opacity=".9"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="420" cy="300" r="190" fill="url(#sun)"/>
+      <circle cx="420" cy="300" r="46" fill="#fff6dc"/>
+      <path d="M0 430 L40 430 L48 370 L150 370 L160 430 L330 430 L338 400 L400 400 L408 430 L600 430 L600 800 L0 800 Z" fill="#b86a45" opacity=".55"/>
+      <path d="M-10 500 L60 500 L72 380 L92 372 L210 372 L226 384 L240 500 L470 500 L482 420 L600 420 L600 800 L-10 800 Z" fill="#9e4b2c"/>
+      <path d="M72 380 L240 380 L238 396 L74 396 Z" fill="#c8693a"/>
+      <path d="M0 560 Q150 530 300 556 T600 548 L600 800 L0 800 Z" fill="#c9824f"/>
+      <path d="M0 640 Q200 610 360 640 T600 630 L600 800 L0 800 Z" fill="#b5703f"/>
+      <g fill="#4f6a32"><path d="M500 640 v-74 a9 9 0 0 1 18 0 v74 z"/><path d="M500 606 h-14 v-22 a7 7 0 0 1 14 0 z"/><path d="M518 596 h14 v-26 a7 7 0 0 1 14 0 v40 h-28 z"/></g>
+      <g fill="#2a1a0f"><path d="M150 620 l14 -24 l40 -6 l14 -18 l10 4 l-8 20 l12 26 l-8 2 l-12 -20 l-34 4 l-6 22 l-8 0 l4 -22 l-14 16 z"/><circle cx="196" cy="556" r="7"/><path d="M186 548 h20 l-3 -8 h-14 z"/><path d="M180 549 h32 v3 h-32 z"/><path d="M190 562 h12 l2 26 h-16 z"/></g>
+    </svg>
+    <div class="shade"></div>
+    <div class="txt">
+      <h2>Bounty Frontier</h2>
+      <p>Ride the Wild West, take wanted posters, raid hideouts, rob-proof the train and win high-noon duels.</p>
+      <ul class="chips"><li>3D western</li><li>Online posse co-op</li></ul>
+      <span class="play">Saddle up →</span>
+    </div>
+  </a>
+  <a class="game pool" href="pool-boy/" aria-label="Play Pool Boy: The First Shot">
+    <svg class="scene" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect x="70" y="430" width="460" height="260" rx="26" fill="#5a3418"/>
+      <rect x="96" y="456" width="408" height="208" rx="10" fill="#1f7a4d"/>
+      <g fill="#0b1016"><circle cx="100" cy="460" r="14"/><circle cx="300" cy="452" r="13"/><circle cx="500" cy="460" r="14"/><circle cx="100" cy="660" r="14"/><circle cx="300" cy="668" r="13"/><circle cx="500" cy="660" r="14"/></g>
+      <circle cx="210" cy="580" r="15" fill="#f4efdf"/>
+      <g><circle cx="380" cy="560" r="15" fill="#e8b72f"/><circle cx="406" cy="545" r="15" fill="#d9463b"/><circle cx="406" cy="575" r="15" fill="#2a5bd7"/><circle cx="432" cy="560" r="15" fill="#111"/><circle cx="432" cy="530" r="15" fill="#7a2fb0"/><circle cx="432" cy="590" r="15" fill="#e07a1f"/></g>
+      <path d="M40 640 L196 586" stroke="#d9b98a" stroke-width="9" stroke-linecap="round"/>
+      <g fill="#e8b72f" opacity=".7"><rect x="120" y="180" width="8" height="8"/><rect x="460" y="140" width="8" height="8"/><rect x="300" y="250" width="6" height="6"/><rect x="520" y="300" width="6" height="6"/></g>
+    </svg>
+    <div class="shade"></div>
+    <div class="txt">
+      <h2>Pool Boy: The First Shot</h2>
+      <p>A pixel-art adventure around a college town: explore, fight, and play pool and basketball.</p>
+      <ul class="chips"><li>Pixel RPG</li><li>Top-down action</li></ul>
+      <span class="play">Rack 'em →</span>
+    </div>
+  </a>
+</main>
+<footer>Free to play in your browser · your saves stay on your own computer</footer>
+<script>
+{
+  const g = document.getElementById('stars'); let s = 7, out = '';
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 140; i++) { const x = r() * 600, y = r() * 800, rad = r() < .9 ? r() * 1.4 + .4 : 2.4; out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(2)}"${r() < .3 ? ` class="tw" style="animation-delay:${(r() * 3).toFixed(2)}s"` : ''} opacity="${(.4 + r() * .6).toFixed(2)}"/>`; }
+  g.innerHTML = out;
+}
+</script>
+</body>
+</html>
