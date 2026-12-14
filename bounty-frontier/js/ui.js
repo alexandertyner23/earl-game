@@ -101,6 +101,7 @@ $('#shopclose').onclick = closeOverlays;
 
 // ---------------- map ----------------
 function toggleMap() { if ($('#map').classList.contains('hide')) { openOverlay('#map'); drawBigMap(); } else closeOverlays(); }
+let bigMapT = 0;   // the open map redraws a few times a second so the train and riders move on it
 $('#map').onclick = e => {
   const c = $('#mapc'); if (e.target !== c) { toggleMap(); return; }
   const r = c.getBoundingClientRect(), wx = (e.clientX - r.left) / r.width * WS - HALF, wz = (e.clientY - r.top) / r.height * WS - HALF;
@@ -112,15 +113,20 @@ $('#map').onclick = e => {
 const WP_GOLD = '#ffd24a';
 function wpTick() { if (save.wp && state === 'play' && Math.hypot(save.wp[0] - P.x, save.wp[1] - P.z) < 12) { save.wp = null; persist(); toast('You made it', 'Waypoint reached'); sfx.tag(); } }
 function drawBigMap() {
-  const c = $('#mapc'), x = c.getContext('2d'), S = c.width, m = v => (v + HALF) / WS * S; x.drawImage(mapImg, 0, 0, S, S);
-  x.textAlign = 'center'; x.font = 'bold 15px Alegreya Sans, sans-serif';
+  const c = $('#mapc'), x = c.getContext('2d'), S = 1024, m = v => (v + HALF) / WS * S; x.setTransform(c.width / S, 0, 0, c.width / S, 0, 0); x.drawImage(mapImg, 0, 0, S, S);
+  if (lightLevel < 1) { x.fillStyle = `rgba(10,16,40,${(1 - lightLevel) * 0.3})`; x.fillRect(0, 0, S, S); }
+  x.textAlign = 'center'; x.font = 'bold 20px Alegreya Sans, sans-serif';
   HIDE.forEach((o, i) => { const st = world.hide[i] ? world.hide[i].st : 0; x.fillStyle = st === 2 ? '#5a6a3a' : '#8a1a10'; x.beginPath(); x.moveTo(m(o.x), m(o.z) - 8); x.lineTo(m(o.x) + 8, m(o.z) + 6); x.lineTo(m(o.x) - 8, m(o.z) + 6); x.fill(); x.fillStyle = '#2a1a0f'; x.fillText(o.n + (st === 2 ? ' (cleared)' : ''), m(o.x), m(o.z) + 22); });
-  x.font = 'bold 18px Rye, serif'; TOWNS.forEach(t => { x.fillStyle = '#fff3d2'; x.strokeStyle = '#2a1a0f'; x.lineWidth = 4; x.strokeText(t.n, m(t.x), m(t.z) - 16); x.fillText(t.n, m(t.x), m(t.z) - 16); });
+  x.font = 'bold 28px Rye, serif'; TOWNS.forEach(t => { x.fillStyle = '#fff3d2'; x.strokeStyle = '#2a1a0f'; x.lineWidth = 4; x.strokeText(t.n, m(t.x), m(t.z) - 16); x.fillText(t.n, m(t.x), m(t.z) - 16); });
   // ranches, farms, the ghost town and other landmarks
-  x.font = 'italic bold 13px Alegreya Sans, sans-serif'; const seenLm = new Set();
+  x.font = 'italic bold 17px Alegreya Sans, sans-serif'; const seenLm = new Set();
   for (const L of LANDMARKS) { if (L.k === 'wagon' || (L.k === 'mill' && seenLm.has('Windmill'))) continue; seenLm.add(L.n); const lx = m(L.x), ly = m(L.z); x.fillStyle = L.k === 'ghost' || L.k === 'grave' ? '#5a5048' : '#7a4a22'; x.fillRect(lx - 4, ly - 4, 8, 8); x.strokeStyle = '#2a1a0f'; x.lineWidth = 3; x.fillStyle = '#f4e4c0'; x.strokeText(L.n, lx, ly - 9); x.fillText(L.n, lx, ly - 9); }
   // travelers on the roads
   for (const tr of TRAVELERS) if (tr.s) { x.fillStyle = tr.ty === 'merchant' ? '#d8a030' : '#e8dcc0'; x.strokeStyle = '#2a1a0f'; x.lineWidth = 1.5; x.beginPath(); x.arc(m(tr.x), m(tr.z), 3.5, 0, 7); x.fill(); x.stroke(); }
+  { // the train, drawn bigger than life so you can spot it: cars spaced out along the track from the engine
+    const k = 2.6, [hx, hz] = [m(CT[0].x), m(CT[0].z)];
+    drawTrainIcon(x, (a, b) => { const px = m(a), py = m(b); return [hx + (px - hx) * (k * WS / S), hz + (py - hz) * (k * WS / S)]; }, k, world.tv > 1);
+    x.font = 'bold 16px Alegreya Sans, sans-serif'; x.fillStyle = '#1a1410'; x.fillText(world.tv > 1 ? 'TRAIN' : 'TRAIN (stopped)', hx, hz - 22); }
   for (const l of world.loot.values()) { x.fillStyle = '#ffd24a'; x.beginPath(); x.arc(m(l.x), m(l.z), 4, 0, 7); x.fill(); }
   if (save.wp) { const wx = m(save.wp[0]), wy = m(save.wp[1]); x.fillStyle = WP_GOLD; x.strokeStyle = '#1a0f08'; x.lineWidth = 3; x.beginPath(); x.moveTo(wx, wy); x.lineTo(wx - 9, wy - 16); x.arc(wx, wy - 18, 9, Math.PI * 0.85, Math.PI * 2.15); x.closePath(); x.stroke(); x.fill(); x.fillStyle = '#1a0f08'; x.beginPath(); x.arc(wx, wy - 18, 3.5, 0, 7); x.fill(); }
   const tp = targetPos(); if (tp) { x.fillStyle = '#ff3a1a'; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(m(tp.x), m(tp.z), 9, 0, 7); x.fill(); x.stroke(); }
@@ -230,7 +236,7 @@ function setupMenu() {
   };
   $('#solo').onclick = () => go('solo'); $('#host').onclick = () => go('host'); $('#join').onclick = () => go('join');
   $('#codein').addEventListener('keydown', e => { if (e.key === 'Enter') go('join'); });
-  $('#ver').textContent = `Version ${GAME_VERSION} · New: two new towns (Silverpick and Iron Junction), no more floating buildings, wildlife, stagecoaches and wagons on the roads, ranches, a ghost town, and trouble on the trail`;
+  $('#ver').textContent = `Version ${GAME_VERSION} · New: walk into every building — saloons with a balcony, jail cells, shops, a bank, hotel rooms, a forge, homes and more · the full map (Tab) shows the train moving · shoot your revolver while carrying an outlaw`;
   $('#loading').classList.add('hide'); $('#menu').classList.remove('hide'); state = 'menu';
 }
 
@@ -264,6 +270,7 @@ function updHud(dt) {
     cmx.font = 'bold 12px Alegreya Sans, sans-serif'; cmx.fillStyle = '#ffe9a8'; cmx.fillText(dm >= 1000 ? (dm / 1000).toFixed(1) + ' km' : dm + ' m', clamp(px, 22, W - 22), 29); }
   cmx.fillStyle = '#ffe39c'; cmx.fillRect(W / 2 - 1, 4, 2, 30);
   drawMini(tp);
+  if (!$('#map').classList.contains('hide') && (bigMapT -= 1) <= 0) { bigMapT = 6; drawBigMap(); }
   // revolver cylinder / magazine
   const w = WEAP[save.cur], c = cyx; c.clearRect(0, 0, 72, 72); c.save(); c.translate(36, 36); const n = w.mag > 8 ? 6 : w.mag, clip = P.clip[save.cur];
   c.rotate(P.reload > 0 ? P.reload * 6 : (n - Math.min(n, clip)) * Math.PI * 2 / n);
@@ -295,12 +302,22 @@ function updHud(dt) {
   }
 }
 function clockText() { const h = (world.tod * 24 + 24) % 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10; return `${(hh % 12) || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`; }
+function drawTrainIcon(x, toPx, k, moving) {
+  CT.forEach((t, i) => {
+    const [px, py] = toPx(t.x, t.z), len = CARS[i].len * k, wd = 3.6 * k;
+    x.save(); x.translate(px, py); x.rotate(-t.yaw); x.fillStyle = i === 0 ? '#1a1410' : i === SAFE_CAR && world.pay === 1 ? '#c9a13a' : i === 1 ? '#2a2420' : '#6a3a24';
+    x.strokeStyle = '#f4e4c0'; x.lineWidth = Math.max(1, k * 0.8); x.fillRect(-wd / 2, -len / 2 + k * 0.6, wd, len - k * 1.2); x.strokeRect(-wd / 2, -len / 2 + k * 0.6, wd, len - k * 1.2);
+    if (i === 0) { x.fillStyle = '#e8c547'; x.beginPath(); x.arc(0, len / 2 - k, Math.max(1.5, k * 1.2), 0, 7); x.fill(); }
+    x.restore();
+  });
+  if (moving) { const [px, py] = toPx(CT[0].x, CT[0].z); x.fillStyle = 'rgba(240,235,225,.75)'; for (let i = 0; i < 3; i++) { const a = TIME * 2 + i * 2.1; x.beginPath(); x.arc(px + Math.sin(a) * 3 * k - i * 2, py - 4 * k - i * 3 * k, (1.2 + i * 0.6) * k, 0, 7); x.fill(); } }
+}
 function drawMini(tp) {
   const S = 180, Rm = 260, sc = S / (2 * Rm), ms = MAPS / WS; mx.save(); mx.clearRect(0, 0, S, S); mx.beginPath(); mx.arc(S / 2, S / 2, S / 2, 0, 7); mx.clip();
   if (mapImg) mx.drawImage(mapImg, (P.x - Rm + HALF) * ms, (P.z - Rm + HALF) * ms, 2 * Rm * ms, 2 * Rm * ms, 0, 0, S, S);
   if (lightLevel < 1) { mx.fillStyle = `rgba(10,16,40,${(1 - lightLevel) * 0.45})`; mx.fillRect(0, 0, S, S); }
   const w2m = (x, z) => [(x - P.x) * sc + S / 2, (z - P.z) * sc + S / 2];
-  mx.fillStyle = '#2a1a0f'; CT.forEach(t => { const [x, y] = w2m(t.x, t.z); mx.fillRect(x - 2, y - 2, 4, 4); });
+  drawTrainIcon(mx, w2m, sc * 1.1, world.tv > 1);
   mx.font = 'bold 11px Alegreya Sans, sans-serif'; mx.textAlign = 'center';
   for (const t of TOWNS) { const [x, y] = w2m(t.x, t.z); mx.fillStyle = '#fff3d2'; mx.strokeStyle = '#2a1a0f'; mx.lineWidth = 3; mx.strokeText(t.n, x, y - 14); mx.fillText(t.n, x, y - 14); const [bx_, by] = w2m(t.board.x, t.board.z); mx.fillStyle = '#ffe39c'; mx.fillRect(bx_ - 3, by - 3, 6, 6); for (const sh of t.shops) { const [sx, sy] = w2m(sh.x, sh.z); mx.fillStyle = sh.k === 'gun' ? '#c0392b' : sh.k === 'stable' ? '#8a5a2a' : '#3a8a3a'; mx.fillRect(sx - 3, sy - 3, 6, 6); } }
   HIDE.forEach((o, i) => { const [x, y] = w2m(o.x, o.z); const st = world.hide[i] ? world.hide[i].st : 0; mx.fillStyle = st === 2 ? '#5a6a3a' : '#8a1a10'; mx.beginPath(); mx.moveTo(x, y - 6); mx.lineTo(x + 6, y + 5); mx.lineTo(x - 6, y + 5); mx.fill(); });

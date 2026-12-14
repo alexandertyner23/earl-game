@@ -66,18 +66,19 @@ function updCamera(dt) {
     // on horseback the eye sits high in the saddle, so the horse's head and ears stay below the middle of the view
     const ey = P.y + (P.mounted ? 3.2 : 1.68) + bob, fo = P.mounted ? -0.05 : 0.18, fx = (P.mounted ? Math.sin(HZ.yaw) : Math.sin(P.cy)) * fo, fz = (P.mounted ? Math.cos(HZ.yaw) : Math.cos(P.cy)) * fo;
     const s = shake * shake * 0.12; camera.position.set(P.x + fx + R(-s, s), ey + R(-s, s), P.z + fz + R(-s, s));
-    const dx = Math.sin(P.cy) * Math.cos(P.cp), dy = Math.sin(P.cp), dz = Math.cos(P.cy) * Math.cos(P.cp);
+    const [swY, swP] = carrySway(), cyS = P.cy + swY, cpS = P.cp + swP, dx = Math.sin(cyS) * Math.cos(cpS), dy = Math.sin(cpS), dz = Math.cos(cyS) * Math.cos(cpS);
     camera.lookAt(camera.position.x + dx * 40, camera.position.y + dy * 40, camera.position.z + dz * 40); updViewModel(dt); return;
   }
   VM.g.visible = false; $('#xh').style.opacity = 1;
   const wantD = P.downed ? 7 : aim ? 2.6 : P.mounted ? 7.8 : 5.2; camDist = lerp(camDist, wantD, ease(10, dt));
   const wantF = rifle ? 30 : aim ? 50 : (P.mounted && Math.abs(HZ.spd) > 15 ? 74 : 66); camFov = lerp(camFov, wantF, ease(8, dt));
   if (Math.abs(camera.fov - camFov) > 0.05) { camera.fov = camFov; camera.updateProjectionMatrix(); }
-  const dx = Math.sin(P.cy) * Math.cos(P.cp), dy = Math.sin(P.cp), dz = Math.cos(P.cy) * Math.cos(P.cp);
+  const [swY, swP] = carrySway(), cyS = P.cy + swY, cpS = P.cp + swP, dx = Math.sin(cyS) * Math.cos(cpS), dy = Math.sin(cpS), dz = Math.cos(cyS) * Math.cos(cpS);
   camSh = lerp(camSh, aim ? 0.75 : P.mounted ? 0 : 0.55, ease(6, dt)); const rx = -Math.cos(P.cy), rz = Math.sin(P.cy), sh = camSh;   // centred behind you on horseback
   const px = P.x + rx * sh, py = P.y + (P.mounted ? 2.8 : 1.75), pz = P.z + rz * sh;
   let cx = px - dx * camDist, cy_ = py - dy * camDist, cz = pz - dz * camDist;
   const gh = hAt(cx, cz) + 0.6; if (cy_ < gh) cy_ = gh;
+  [cx, cy_, cz] = camInside(px, py, pz, cx, cy_, cz);
   const s = shake * shake * 0.18; camera.position.set(cx + R(-s, s), cy_ + R(-s, s), cz + R(-s, s));
   camera.lookAt(px + dx * 40, py + dy * 40, pz + dz * 40);
 }

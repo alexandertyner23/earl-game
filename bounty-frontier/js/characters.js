@@ -86,7 +86,7 @@ function animMan(m, dt, s) {
   if (s.mounted) { u.lL.rotation.set(-0.45, 0, 0.6); u.lR.rotation.set(-0.45, 0, -0.6); }
   else { u.lL.rotation.set(sw, 0, 0); u.lR.rotation.set(-sw, 0, 0); }
   const aimA = -Math.PI / 2 - (s.pitch || 0) - (s.kick || 0);
-  if (s.carry) { u.aR.rotation.set(-2.6, 0, 0.2); u.aL.rotation.set(-2.6, 0, -0.2); }
+  if (s.carry) { u.aL.rotation.set(-2.6, 0, -0.2); u.aR.rotation.set(s.aim ? aimA : -2.6, 0, s.aim ? 0 : 0.2); }
   else if (s.aim) {
     u.aR.rotation.set(aimA, 0, u.long ? 0.25 : 0);
     if (u.long) u.aL.rotation.set(aimA + 0.15, 0, -0.55); else if (u.dual) u.aL.rotation.set(-Math.PI / 2 - (s.pitch || 0) - (s.kickL || 0), 0, 0); else u.aL.rotation.set(s.mounted ? -0.7 : -sw * 0.8, 0, 0);

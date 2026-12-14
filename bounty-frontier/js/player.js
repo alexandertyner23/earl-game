@@ -54,6 +54,7 @@ function updatePlayer(dt) {
   if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) finishReload(); }
   if (TIME - P.lastHurt > 7 && TIME - P.combatT > 5 && P.hp < 100) P.hp = Math.min(100, P.hp + 5 * dt);
   const fx = Math.sin(P.cy), fz = Math.cos(P.cy), rx = -fz, rz = fx, carrying = !!myCarry();
+  if (!carrying && P.carryGun) { if (save.guns.includes(P.carryGun)) { save.cur = P.carryGun; setGun(man, save.cur); } P.carryGun = null; }
   let ix = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), iz = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0);
   if (duel || uiOpen()) ix = iz = 0;
   const sprint = K.ShiftLeft || K.ShiftRight;
@@ -71,13 +72,13 @@ function updatePlayer(dt) {
     if (Math.abs(HZ.spd) > 13 && Math.random() < dt * 20) dust(HZ.x - Math.sin(HZ.yaw) * 1.2, HZ.y + 0.2, HZ.z - Math.cos(HZ.yaw) * 1.2, 1);
   } else {
     let mx = fx * iz + rx * ix, mz = fz * iz + rz * ix; const ml = Math.hypot(mx, mz); if (ml > 0) { mx /= ml; mz /= ml; }
-    const spd = carrying ? (sprint ? 5 : 3.6) : P.aim ? 3.2 : sprint ? 8.6 : 5;
+    const spd = carrying ? (P.aim ? 2.6 : 3.6) : P.aim ? 3.2 : sprint ? 8.6 : 5;
     P.vx = lerp(P.vx, mx * spd, ease(12, dt)); P.vz = lerp(P.vz, mz * spd, ease(12, dt));
     P.x += P.vx * dt; P.z += P.vz * dt; P.spd = Math.hypot(P.vx, P.vz);
     if (P.aim || TIME - P.lastFire < 0.8 || duel || DE.on || fpOn()) P.yaw = angLerp(P.yaw, P.cy, ease(20, dt)); else if (ml > 0) P.yaw = angLerp(P.yaw, Math.atan2(mx, mz), ease(10, dt));
     P.vy -= 25 * dt; P.y += P.vy * dt;
     collide(P, 0.42); pushFromTrain(P, 0.42);
-    const [g, car] = carUnder(P.x, P.z, P.y);
+    let [g, car] = carUnder(P.x, P.z, P.y); const fl = floorAt(P.x, P.z, P.y); if (fl > g) { g = fl; car = -1; }
     if (P.y <= g) { P.y = g; P.vy = 0; P.onGround = true; P.onCar = car; } else { P.onGround = P.y - g < 0.06; if (!P.onGround) P.onCar = car >= 0 && P.y - g < 3 ? car : (P.y - g < 3 ? P.onCar : -1); }
     if (K.Space && P.onGround && !duel && !carrying) { P.vy = 8; P.onGround = false; }
     if (HZ.call) { const dx = P.x - HZ.x, dz = P.z - HZ.z, d = Math.hypot(dx, dz); if (d < 4) HZ.call = false; else { HZ.yaw = angLerp(HZ.yaw, Math.atan2(dx, dz), dt * 4); HZ.spd = lerp(HZ.spd, d > 20 ? 16 : 6, ease(2, dt)); } }
@@ -86,7 +87,7 @@ function updatePlayer(dt) {
     HZ.stam = Math.min(100, HZ.stam + dt * 9);
   }
   const [hp, hr] = slopeOf(HZ.x, HZ.z, HZ.yaw); HZ.pitch = lerp(HZ.pitch, hp, ease(8, dt)); HZ.roll = lerp(HZ.roll, hr, ease(8, dt));
-  if (P.y < hAt(P.x, P.z) - 0.5 && P.onCar < 0) P.y = hAt(P.x, P.z);
+  if (P.y < hAt(P.x, P.z) - 0.5 && P.onCar < 0) P.y = Math.max(hAt(P.x, P.z), floorAt(P.x, P.z, P.y + 0.5));
   const rv = nearestDowned();
   if (rv && K.KeyE) { P.holdE += dt; if (P.holdE > 2) { emitEv({ t: 'rv', to: rv.id }); P.holdE = 0; feed(`You revived ${rv.n}`); } } else if (!safeHold(dt)) P.holdE = 0;
   // loot
@@ -105,14 +106,22 @@ const ammoLeft = () => { const am = WEAP[save.cur].am; return am ? save.ammo[am]
 function startReload() {
   const w = WEAP[save.cur]; if (P.reload > 0 || P.clip[save.cur] >= w.mag || P.downed) return;
   if (ammoLeft() <= 0) { sfx.click(); toast('Out of ammo', `Buy ${w.am === 'r' ? 'rifle cartridges' : w.am === 's' ? 'shells' : 'pistol cartridges'} at a gunsmith`); return; }
-  P.reload = w.rl; if (save.cur === 'shotgun') sfx.pump(); else sfx.reload(w.mag, w.rl);
+  P.reload = w.rl * (myCarry() ? 1.75 : 1); if (save.cur === 'shotgun') sfx.pump(); else sfx.reload(w.mag, w.rl);
 }
 function finishReload() {
   const w = WEAP[save.cur], need = w.mag - P.clip[save.cur];
   if (!w.am) { P.clip[save.cur] = w.mag; return; }
   const n = Math.min(need, save.ammo[w.am]); save.ammo[w.am] -= n; P.clip[save.cur] += n;
 }
+// carrying a prisoner leaves one hand free: the revolver only, swaying, slow to reload
+function oneHand() {
+  if (save.cur === 'revolver') return true;
+  if (!save.guns.includes('revolver')) return false;
+  P.carryGun = save.cur; save.cur = 'revolver'; P.reload = 0; setGun(man, 'revolver'); toast('One hand free', 'Only your revolver while you carry him'); return true;
+}
+function carrySway() { if (!myCarry() || P.mounted) return [0, 0]; const k = P.aim ? 0.6 : 1; return [Math.sin(TIME * 1.3) * 0.022 * k + Math.sin(TIME * 3.1) * 0.006, Math.cos(TIME * 1.7) * 0.016 * k]; }
 function switchGun(g) {
+  if (myCarry() && g !== 'revolver') { toast('One hand only', 'Put him down (L) to use that'); return; }
   if (!save.guns.includes(g) || save.cur === g || P.downed) return;
   save.cur = g; P.reload = 0; persist(); setGun(man, g); sfx.click(); toast(WEAP[g].name, g === 'revolver' ? 'Never runs out of bullets' : '');
 }
@@ -188,7 +197,7 @@ function fire() {
   if (state !== 'play' || P.downed || uiOpen()) return;
   if (DE.on) { deTag(); return; }
   if (duel) { duelClick(); return; }
-  if (myCarry()) { toast('Your hands are full', 'Press L to put him down'); return; }
+  if (myCarry() && !oneHand()) return;
   const w = WEAP[save.cur];
   if (P.reload > 0 || P.fireCd > 0) return;
   if (P.clip[save.cur] <= 0) { sfx.click(); startReload(); return; }
@@ -198,7 +207,7 @@ function fire() {
   const o = camera.position.clone().addScaledVector(d0, camDist * 0.9), m = vmShown() && VM.guns.length ? vmMuzzle(left) : muzzleOf(man, left);
   let main = null;
   for (let i = 0; i < (w.pellets || 1); i++) {
-    const d = d0.clone(), sp = (P.aim ? w.sp[0] : w.sp[1]) + (P.spd > 6 && !w.pellets ? 0.004 : 0); d.x += R(-sp, sp); d.y += R(-sp, sp); d.z += R(-sp, sp); d.normalize();
+    const d = d0.clone(), sp = (P.aim ? w.sp[0] : w.sp[1]) * (myCarry() ? 1.8 : 1) + (P.spd > 6 && !w.pellets ? 0.004 : 0); d.x += R(-sp, sp); d.y += R(-sp, sp); d.z += R(-sp, sp); d.normalize();
     const res = shootRay(o, d, w); tracer(m, res.end); if (!main) main = res;
   }
   flash(m.x, m.y, m.z, !!w.pellets); flashLight.position.copy(m); flashLight.intensity = 3; sfx.shot(1, w.sound); folkPanic(P.x, P.z); scareAt(P.x, P.z);
@@ -265,17 +274,17 @@ function computePrompt() {
   const c = myCarry();
   for (let i = 0; i < TOWNS.length; i++) {
     const t = TOWNS[i];
-    if (c && world.act && Math.hypot(P.x - t.sheriff.x, P.z - t.sheriff.z) < 7) { const alive = c.st === 6; promptAct = () => emitEv({ t: 'ti', tw: i }); return `E — Turn in ${world.act.nm} ${alive ? 'alive' : 'dead'} · $${alive ? world.act.r : Math.round(world.act.r / 2)}`; }
+    if (c && world.act && Math.hypot(P.x - t.sheriff.x, P.z - t.sheriff.z) < 9.5) { const alive = c.st === 6; promptAct = () => emitEv({ t: 'ti', tw: i }); return `E — Turn in ${world.act.nm} ${alive ? 'alive' : 'dead'} · $${alive ? world.act.r : Math.round(world.act.r / 2)}`; }
   }
   if (world.pay === 1 && !P.mounted) { const s = safePos(); if (Math.hypot(P.x - s.x, P.z - s.z) < 2.6 && Math.abs(P.y - s.y) < 1.5) return `Hold E — crack the payroll safe${P.holdE > 0 ? ' ' + '▮'.repeat(Math.ceil(P.holdE * 4)) : ''}`; }
   if (chal && chal.st === 'wait' && dist2(chal, P) < 26 && !P.mounted) { promptAct = acceptDuel; return `E — Accept ${chal.nm}'s challenge`; }
   if (!P.mounted && !c) for (let i = 0; i < TOWNS.length; i++) {
     const t = TOWNS[i];
-    if (Math.hypot(P.x - t.board.x, P.z - t.board.z) < 4.5) { promptAct = () => openBoard(i); return 'E — Read the bounty board'; }
+    if (Math.hypot(P.x - t.board.x, P.z - t.board.z) < 4.5 || (t.board2 && Math.hypot(P.x - t.board2.x, P.z - t.board2.z) < 2.2)) { promptAct = () => openBoard(i); return 'E — Read the bounty board'; }
     for (const sh of t.shops) if (Math.hypot(P.x - sh.x, P.z - sh.z) < 4) { promptAct = () => openShop(i, sh.k); return 'E — ' + SHOP_NAME[sh.k].verb; }
     if (P.wanted && Math.hypot(P.x - t.sheriff.x, P.z - t.sheriff.z) < 6) { if (i === P.crimeTown) return `The sheriff of ${t.n} wants you — pay off your bounty in another town`; promptAct = () => payOff(i); return `E — Pay off your bounty · $${WANT_COST[P.wanted]}`; }
   }
-  { const lp = travelerPrompt() || encPrompt(); if (lp) return lp; }
+  { const lp = travelerPrompt() || encPrompt() || intPrompt(); if (lp) return lp; }
   if (P.onCar < 0 && nearTrain(P.x, P.z, P.mounted ? 4 : 3) >= 0) { promptAct = boardTrain; return P.mounted ? 'E — Leap onto the train' : 'E — Climb aboard the train'; }
   if (P.mounted) { promptAct = dismount; return Math.abs(HZ.spd) < 2 ? 'E — Dismount' : ''; }
   if (Math.hypot(P.x - HZ.x, P.z - HZ.z) < 3.2) { promptAct = mount; return 'E — Mount your horse'; }

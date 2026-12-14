@@ -203,7 +203,8 @@ function groundCheck() {
 // ---------------- colliders (circles and boxes on a coarse grid) ----------------
 const CG = new Map(), CGS = 32;
 function addCol(c) {
-  const [x0, z0, x1, z1] = c.t === 'c' ? [c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r] : [c.x0, c.z0, c.x1, c.z1];
+  const rr0 = c.t === 'o' ? Math.hypot(c.hw, c.hd) : 0;
+  const [x0, z0, x1, z1] = c.t === 'c' ? [c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r] : c.t === 'o' ? [c.x - rr0, c.z - rr0, c.x + rr0, c.z + rr0] : [c.x0, c.z0, c.x1, c.z1];
   for (let gx = Math.floor((x0 - 3) / CGS); gx <= Math.floor((x1 + 3) / CGS); gx++) for (let gz = Math.floor((z0 - 3) / CGS); gz <= Math.floor((z1 + 3) / CGS); gz++) {
     const k = gx + ',' + gz; if (!CG.has(k)) CG.set(k, []); CG.get(k).push(c);
   }
@@ -214,6 +215,15 @@ function collide(p, rad) {
   if (cell) for (const c of cell) {
     if (c.nw) continue;
     if (c.t === 'c') { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + rad; if (d < m && d > 1e-4) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; hit = true; } }
+    else if (c.t === 'o') {
+      if (p.y != null && ((c.y0 != null && p.y + 1.6 < c.y0) || (c.top != null && p.y > c.top - 0.3))) continue;   // under a balcony, or up above the furniture
+      const dx = p.x - c.x, dz = p.z - c.z; let lx = dx * c.co - dz * c.si, lz = dx * c.si + dz * c.co;
+      const qx = clamp(lx, -c.hw, c.hw), qz = clamp(lz, -c.hd, c.hd), ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez);
+      if (d >= rad) continue; hit = true;
+      if (d > 1e-4) { lx = qx + ex / d * rad; lz = qz + ez / d * rad; }
+      else { const o = [lx + c.hw, c.hw - lx, lz + c.hd, c.hd - lz], m = Math.min(...o), i = o.indexOf(m); if (i === 0) lx = -c.hw - rad; else if (i === 1) lx = c.hw + rad; else if (i === 2) lz = -c.hd - rad; else lz = c.hd + rad; }
+      p.x = c.x + lx * c.co + lz * c.si; p.z = c.z - lx * c.si + lz * c.co;
+    }
     else {
       const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
       if (d < rad) {
@@ -231,6 +241,7 @@ function blockedRay(x, y, z) {
   const c = CG.get(Math.floor(x / CGS) + ',' + Math.floor(z / CGS)); if (!c) return false;
   for (const k of c) {
     if (k.t === 'c') { if (y < (k.hy == null ? 1e9 : k.hy) && Math.hypot(x - k.x, z - k.z) < k.r) return true; }
+    else if (k.t === 'o') { if (y > k.hy || (k.lo != null && y < k.lo)) continue; const dx = x - k.x, dz = z - k.z; if (Math.abs(dx * k.co - dz * k.si) < k.hw && Math.abs(dx * k.si + dz * k.co) < k.hd) return true; }
     else if (x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1 && y < (k.hy == null ? 1e9 : k.hy)) return true;
   }
   return false;
@@ -311,7 +322,11 @@ function building(t, lx, face, w, h, c, sign, trim = '#4a2e1c') {
   groundPad(`${nice(sign)} (${t.n})`, cx, cz, w / 2 + 0.6, d / 2 + 2.6, ang, t.h);
   const g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI);
   bx(w + 0.5, 1.3, d + 0.5, STONE, 0, -0.5, 0, g);   // stone footing
-  bx(w, h, d, c, 0, h / 2, 0, g);
+  const [gx, gz] = townPt(t, lx, lz), doors = sign === 'STABLES' ? [{ x: 0, w: 3.6, h: 3.6 }] : sign === 'STATION' ? [{ x: 0, w: 2.2, h: 2.9 }, { x: 0, w: 2.2, h: 2.9, back: 1 }] : [{ x: 0, w: 2, h: 2.8 }];
+  const wins = [-w / 4 - 0.4, w / 4 + 0.4].map(x => ({ x, y: 1.7 }));
+  const I = makeInterior({ ty: sign, n: sign, t: TOWNS.indexOf(t), x: gx, z: gz, y: t.h, ang, w, d, h, ceil: sign === 'SALOON' ? h : sign === 'STATION' ? Math.min(h, 5.6) : Math.min(h, 4.8), col: c, g, doors, wins, side: true, trim,
+    inCol: { SALOON: '#7a3e26', BANK: '#8a7a5a', HOTEL: '#8a6a4a', CHAPEL: '#e8e0d0', DOCTOR: '#c8c0a8', BARBER: '#a89878', STABLES: '#6a5038', BLACKSMITH: '#4a3e34' }[sign] || '#7a5a3e' });
+  furnish(I);
   bx(w + 0.3, 1.8, 0.4, c, 0, h + 0.9, d / 2 - 0.1, g);
   bx(w + 0.6, 0.25, 0.6, trim, 0, h + 1.85, d / 2 - 0.1, g);
   const sm = signMesh(sign, Math.min(w * 0.85, 12), 1.35); sm.position.set(0, h + 0.55, d / 2 + 0.12); g.add(sm);
@@ -319,14 +334,12 @@ function building(t, lx, face, w, h, c, sign, trim = '#4a2e1c') {
   bx(2.6, 0.14, 0.7, '#5a3b22', 0, 0.07, d / 2 + 3.55, g);   // porch step
   bx(w + 0.3, 0.18, 3.6, trim, 0, 3.5, d / 2 + 1.7, g);
   for (const px of [-w / 2 + 0.25, -w / 6, w / 6, w / 2 - 0.25]) { bx(0.2, 3.4, 0.2, '#5a3b22', px, 1.75, d / 2 + 3.2, g); bx(0.45, 0.2, 0.45, STONE, px, 0.05, d / 2 + 3.2, g); }
-  bx(1.6, 2.6, 0.1, '#2a1a10', 0, 1.3, d / 2 + 0.03, g);
   for (const wx of [-w / 4 - 0.4, w / 4 + 0.4]) { bx(1.4, 1.4, 0.1, WIN_M, wx, 1.7, d / 2 + 0.04, g); if (h > 6.5) bx(1.2, 1.3, 0.1, WIN_M, wx, h - 2, d / 2 + 0.04, g); }
   if (rnd() < 0.7) cy(0.45, 0.45, 1.1, 10, '#7a4a26', w / 2 - 1, 0.8, d / 2 + 2.2, g);
   if (sign !== 'CHAPEL') { bx(3.5, 0.15, 0.15, '#5a3b22', -w / 4, 1.0, d / 2 + 4.8, g); bx(0.15, 1, 0.15, '#5a3b22', -w / 4 - 1.6, 0.5, d / 2 + 4.8, g); bx(0.15, 1, 0.15, '#5a3b22', -w / 4 + 1.6, 0.5, d / 2 + 4.8, g); }
   else { const st = bx(2.4, 6, 2.4, c, 0, h + 3, 0, g); bx(0.25, 1.6, 0.25, '#2a1a10', 0, h + 6.8, 0, g); bx(1, 0.25, 0.25, '#2a1a10', 0, h + 7.1, 0, g); st.castShadow = true; }
   if (sign === 'BLACKSMITH') { cy(0.5, 0.6, 3, 8, '#4a443e', w / 2 - 1.4, h + 1.5, -2, g); SMOKES.push(townPt(t, lx + (w / 2 - 1.4) * (face > 0 ? 1 : -1), lz).concat(t.h + h + 3.2)); const an = new T.Group(); an.position.set(-w / 4 - 1.6, 0.25, d / 2 + 2.2); g.add(an); bx(0.5, 0.5, 0.4, '#3a3a3e', 0, 0.25, 0, an); bx(0.9, 0.25, 0.35, '#2e2e32', 0, 0.62, 0, an); }
-  townBox(t, lx - w / 2, lz - d / 2, lx + w / 2, lz + d / 2, t.h + h + 2);
-  const [sx, sz] = townPt(t, lx, lz + face * (d / 2 + 1.8)); return { x: sx, z: sz, lx, face };
+  const [sx, sz] = townPt(t, lx, lz + face * (d / 2 + 1.8)); return { x: sx, z: sz, lx, face, I };
 }
 function house(t, lx, lz) {
   const face = lz > 0 ? -1 : 1, ang = townYaw(t) + (face > 0 ? 0 : Math.PI), w = rr(6, 8), d = rr(5.5, 7), h = rr(3, 3.8), c = rpick(['#8a6a4a', '#7a5a3e', '#9c7a52', '#6e5642']);
@@ -334,15 +347,14 @@ function house(t, lx, lz) {
   groundPad(`House (${t.n})`, x, z, w / 2 + 0.5, d / 2 + 0.9, ang, y, 8);
   const g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI, y);
   bx(w + 0.4, 1.4, d + 0.4, STONE, 0, -0.55, 0, g);
-  bx(w, h, d, c, 0, h / 2, 0, g);
+  furnish(makeInterior({ ty: 'house', n: 'House', t: TOWNS.indexOf(t), x, z, y, ang, w, d, h, col: c, g, doors: [{ x: -w / 4, w: 1.4, h: 2.3 }], wins: [{ x: w / 4, y: 1.7 }], side: true, inCol: rpick(['#8a6a4a', '#a08a6a', '#7a6a58']), floorCol: '#7a5a3a' }));
   for (const s of [-1, 1]) { const r = bx(w + 0.6, 0.22, d * 0.62, '#4a3020', 0, h + d * 0.2, s * d * 0.25, g); r.rotation.x = s * 0.62; }
   const gv = [], P3 = (x, y, z) => gv.push(x, y, z), hh = d * 0.36;
   P3(-w / 2, h, -d / 2); P3(-w / 2, h, d / 2); P3(-w / 2, h + hh, 0); P3(w / 2, h, d / 2); P3(w / 2, h, -d / 2); P3(w / 2, h + hh, 0);
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gv, 3)); gg.computeVertexNormals(); g.add(new T.Mesh(gg, mat(c, { side: T.DoubleSide })));
-  bx(1.2, 2.2, 0.1, '#2a1a10', -w / 4, 1.1, d / 2 + 0.03, g); bx(1.1, 1.1, 0.1, WIN_M, w / 4, 1.7, d / 2 + 0.04, g);
+  bx(1.1, 1.1, 0.1, WIN_M, w / 4, 1.7, d / 2 + 0.04, g);
   bx(1.8, 0.2, 0.7, STONE, -w / 4, 0.1, d / 2 + 0.4, g);   // door step
   bx(0.7, 2.2, 0.7, '#7d5e48', w / 2 - 0.8, h + 1.2, -d / 4, g);
-  townBox(t, lx - w / 2 - 0.3, lz - d / 2, lx + w / 2 + 0.3, lz + d / 2, y + h + 3);
 }
 // a miner's shack: weathered boards on stone piers, a lean-to roof and a stovepipe
 function shack(t, lx, lz) {
@@ -351,14 +363,13 @@ function shack(t, lx, lz) {
   const g = townGroup(t, lx, lz, face > 0 ? 0 : Math.PI, y);
   for (const a of [-1, 1]) for (const b of [-1, 1]) bx(0.45, 0.7, 0.45, '#5f5850', a * (w / 2 - 0.25), 0.15, b * (d / 2 - 0.25), g);
   bx(w, 0.18, d, '#5a4632', 0, 0.45, 0, g);
-  bx(w, h, d, c, 0, 0.5 + h / 2, 0, g);
+  furnish(makeInterior({ ty: 'shack', n: 'Miner\'s shack', t: TOWNS.indexOf(t), x, z, y, ang, w, d, h, wb: 0.5, fl: 0.56, col: c, g, doors: [{ x: -w / 4, w: 1.25, h: 2 }], wins: [{ x: w / 4, y: 1.5 }], inCol: '#6e6252', floorCol: '#5a4632', noRoof: true }));
   for (let i = 0; i < 4; i++) bx(0.12, h, 0.06, '#4e463c', -w / 2 + 0.6 + i * (w - 1.2) / 3, 0.5 + h / 2, d / 2 + 0.04, g);
   const r = bx(w + 0.9, 0.16, d + 1.1, rpick(['#4a4036', '#5a4a3a', '#6a6a6e']), 0, 0.5 + h + 0.35, 0.15, g); r.rotation.x = 0.2;
-  bx(1, 1.9, 0.08, '#2a1a10', -w / 4, 1.45, d / 2 + 0.05, g); bx(0.8, 0.7, 0.08, WIN_M, w / 4, 2, d / 2 + 0.05, g);
+  bx(0.8, 0.7, 0.08, WIN_M, w / 4, 2, d / 2 + 0.05, g);
   bx(1.3, 0.25, 0.6, '#5a4632', -w / 4, 0.2, d / 2 + 0.35, g);
   cy(0.12, 0.12, 1.4, 6, '#3a3a3a', w / 2 - 0.8, 0.5 + h + 0.8, -d / 4, g);
   if (rnd() < 0.5) cy(0.4, 0.4, 0.9, 8, '#6e4224', w / 2 + 0.5, 0.45, d / 2 - 0.6, g);
-  townBox(t, lx - w / 2, lz - d / 2, lx + w / 2, lz + d / 2, y + h + 1.5);
 }
 function wagon(x, z, rot, y, p = scene, broken = false) {
   const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; p.add(g); const gy = groundObj('Wagon', g, 2.2, 0);
@@ -381,7 +392,11 @@ function buildTowns() {
     t.g = new T.Group(); scene.add(t.g); LODG.push({ g: t.g, x: t.x, z: t.z, r: 1150 });
     const L = TOWN_LAYOUT[ti];
     const SHOPK = { 'GENERAL STORE': 'gen', GUNSMITH: 'gun', STABLES: 'stable' }; t.shops = [];
-    const mark = (b, s) => { if (b[4] === 'SHERIFF') t.sheriff = s; if (SHOPK[b[4]]) t.shops.push({ k: SHOPK[b[4]], x: s.x, z: s.z }); };
+    const mark = (b, s) => {
+      const I = s.I, w2 = a => { const [x, z] = I.toW(a[0], a[1]); return { x, z }; };
+      if (b[4] === 'SHERIFF') { t.sheriff = s; if (I.desk) t.desk = w2(I.desk); if (I.board) t.board2 = w2(I.board); }
+      if (SHOPK[b[4]]) t.shops.push(Object.assign({ k: SHOPK[b[4]] }, I.counter ? w2(I.counter) : { x: s.x, z: s.z }));
+    };
     for (const b of L.s) mark(b, building(t, b[0], 1, b[1], b[2], b[3], b[4]));
     for (const b of L.n) mark(b, building(t, b[0], -1, b[1], b[2], b[3], b[4], '#3d2a1c'));
     for (const [hx, hz] of L.houses) house(t, hx + rr(-3, 3), hz + rr(-2, 2));
@@ -394,6 +409,7 @@ function buildTowns() {
     x.fillStyle = '#6b4a2e'; x.fillRect(0, 0, 512, 280);
     for (let i = 0; i < 3; i++) { x.save(); x.translate(90 + i * 166, 140); x.rotate((i - 1) * 0.06); x.fillStyle = '#ecd6a4'; x.fillRect(-70, -110, 140, 220); x.fillStyle = '#9e2a1d'; x.font = '34px Rye, serif'; x.textAlign = 'center'; x.fillText('WANTED', 0, -72); x.fillStyle = '#c7a46a'; x.fillRect(-45, -55, 90, 80); x.fillStyle = '#2a1a0f'; x.font = '26px Rye, serif'; x.fillText('$' + (150 + i * 100), 0, 70); x.restore(); }
     for (const side of [1, -1]) { const bm = new T.Mesh(new T.PlaneGeometry(3.4, 1.86), new T.MeshLambertMaterial({ map: tex(cv) })); bm.position.set(0, 2, 0.09 * side); if (side < 0) bm.rotation.y = Math.PI; g.add(bm); }
+    if (t.desk) t.sheriff = Object.assign({}, t.sheriff, t.desk);
     const tg = tagSprite('BOUNTIES', '#ffd27a'); tg.position.set(0, 4, 0); tg.scale.set(3.6, 0.7, 1); g.add(tg);
     const [b0x, b0z] = townPt(t, blx - 1.8, blz - 0.3), [b1x, b1z] = townPt(t, blx + 1.8, blz + 0.3); boxCol(b0x, b0z, b1x, b1z, t.h + 3.2);
     // welcome signs at the entrances, lamps, wagons, barrels, trough
@@ -575,28 +591,40 @@ function lmBuilding(L, n, lx, lz, a2, w, d, h, col, o = {}) {
   const y = groundPad(n, cx, cz, w / 2 + 0.6, d / 2 + extra / 2 + 0.2, ang, levelY(cx, cz, w / 2, d / 2 + extra / 2, ang), 8);
   const g = new T.Group(); g.position.set(lx, y, lz); g.rotation.y = a2; L.g.add(g); const P = Parts(), rc = o.roof || '#4a3020';
   P.box(w + 0.4, 1.3, d + 0.4, STONE, 0, -0.5, 0);
+  // what kind of room is inside
+  const ty = o.ruin ? 'ruin' : o.faded ? 'ghost' : o.barn ? 'barn' : o.logs ? 'cabin' : /shed/.test(n) ? 'shed' : 'house';
+  const door = o.barn ? { x: 0, w: 3.4, h: 3.6 } : { x: -w / 4, w: 1.4, h: 2.3 };
   if (o.logs) {
-    for (let i = 0; i < Math.round(h / 0.42); i++) { const yy = 0.25 + i * 0.42; P.cyl(0.22, 0.22, w + 0.6, 6, i % 2 ? '#6a4a30' : '#5e4128', 0, yy, d / 2, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, w + 0.6, 6, i % 2 ? '#6a4a30' : '#5e4128', 0, yy, -d / 2, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, d + 0.6, 6, i % 2 ? '#5e4128' : '#6a4a30', w / 2, yy + 0.21, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, d + 0.6, 6, i % 2 ? '#5e4128' : '#6a4a30', -w / 2, yy + 0.21, 0, 0, Math.PI / 2); }
-    P.box(w - 0.3, h - 0.2, d - 0.3, '#3a2a1c', 0, h / 2, 0);
+    // log walls, cut around the doorway
+    const dl = door.x - door.w / 2, dr = door.x + door.w / 2;
+    for (let i = 0; i < Math.round(h / 0.42); i++) {
+      const yy = 0.25 + i * 0.42, c1 = i % 2 ? '#6a4a30' : '#5e4128', c2 = i % 2 ? '#5e4128' : '#6a4a30';
+      if (yy > door.h) P.cyl(0.22, 0.22, w + 0.6, 6, c1, 0, yy, d / 2, 0, 0, Math.PI / 2);
+      else { P.cyl(0.22, 0.22, dl + w / 2 + 0.3, 6, c1, (dl - w / 2 - 0.3) / 2, yy, d / 2, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, w / 2 + 0.3 - dr, 6, c1, (dr + w / 2 + 0.3) / 2, yy, d / 2, 0, 0, Math.PI / 2); }
+      P.cyl(0.22, 0.22, w + 0.6, 6, c1, 0, yy, -d / 2, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, d + 0.6, 6, c2, w / 2, yy + 0.21, 0, 0, Math.PI / 2); P.cyl(0.22, 0.22, d + 0.6, 6, c2, -w / 2, yy + 0.21, 0, 0, Math.PI / 2);
+    }
   } else if (o.ruin) {
     // what's left: two whole walls, a broken one, no roof, a fallen roof panel
     P.box(w, h, 0.25, col, 0, h / 2, -d / 2); P.box(0.25, h * 0.8, d, col, -w / 2, h * 0.4, 0); P.box(0.25, h * 0.45, d * 0.6, col, w / 2, h * 0.22, -d * 0.2);
     P.box(w * 0.45, h * 0.7, 0.25, col, -w * 0.27, h * 0.35, d / 2); P.box(w + 0.6, 0.2, d * 0.6, rc, w * 0.1, 0.6, d * 0.05, 0.3, 0.25, 0.1);
     for (let i = 0; i < 6; i++) P.box(rr(1, 2.6), 0.12, 0.25, '#5a4632', rr(-w / 2, w / 2), 0.1, rr(-d / 2, d / 2), rr(0, 3));
-  } else P.box(w, h, d, col, 0, h / 2, 0);
+  }
   if (!o.ruin) {
     if (o.front) { P.box(w + 0.3, 2.2, 0.3, col, 0, h + 1.1, d / 2 - 0.1); P.box(w, 0.6, d, rc, 0, h + 0.3, 0); }
     else P.geo(prismGeo(w + 0.7, d + 0.7, o.barn ? d * 0.55 : d * 0.38), rc, M4(0, h, 0));
-    P.box(o.barn ? 3.4 : 1.2, o.barn ? 3.6 : 2.2, 0.1, o.barn ? '#5a2a1e' : '#2a1a10', o.barn ? 0 : -w / 4, o.barn ? 1.8 : 1.1, d / 2 + 0.04);
-    if (o.barn) { P.box(3.6, 0.16, 0.06, '#e8dcc0', 0, 1.8, d / 2 + 0.1, 0, 0, 0.8); P.box(3.6, 0.16, 0.06, '#e8dcc0', 0, 1.8, d / 2 + 0.1, 0, 0, -0.8); P.box(1.8, 1.2, 0.1, '#2a1a10', 0, h + d * 0.18, d / 2 + 0.36); }
+    if (o.barn) { P.box(0.14, 3.6, 1.7, '#5a2a1e', -1.7, 1.8, d / 2 + 0.85); P.box(0.14, 3.6, 1.7, '#5a2a1e', 1.7, 1.8, d / 2 + 0.85); P.box(1.8, 1.2, 0.1, '#2a1a10', 0, h + d * 0.18, d / 2 + 0.36); }
     if (!o.barn) for (const wx2 of o.front ? [-w / 4 - 0.3, w / 4 + 0.3] : [w / 4]) bx(1.1, 1.1, 0.1, o.dark ? '#141110' : WIN_M, wx2, 1.7, d / 2 + 0.06, g);
     if (o.chimney) P.box(0.8, h + 2.2, 0.8, STONE, w / 2 - 0.7, (h + 2.2) / 2, -d / 4);
     if (o.porch) { P.box(w, 0.22, 2.8, '#6b4a2e', 0, 0.11, d / 2 + 1.4); P.box(w + 0.4, 0.15, 3.1, rc, 0, 2.9, d / 2 + 1.5, 0, -0.12); for (const px of [-w / 2 + 0.3, w / 2 - 0.3]) P.box(0.18, 2.8, 0.18, '#5a3b22', px, 1.4, d / 2 + 2.7); }
-    else P.box(1.6, 0.2, 0.7, STONE, -w / 4, 0.1, d / 2 + 0.4);
+    else if (!o.barn) P.box(1.6, 0.2, 0.7, STONE, door.x, 0.1, d / 2 + 0.4);
   }
   if (o.sign) { const sm = signMesh(o.sign, Math.min(w * 0.8, 9), 1.1, o.faded ? { bg: '#5d4a38', fg: '#bba98c', border: '#7a6650', size: 58 } : { size: 60 }); sm.position.set(0, o.front ? h + 1.1 : h - 0.7, d / 2 + 0.08); g.add(sm); }
   P.done(g);
-  const sw = Math.abs(Math.sin(a2)) > 0.5; if (!o.ruin) lmCol(L, lx, lz, (sw ? d : w) / 2, (sw ? w : d) / 2, y + h + 2); else lmCol(L, lx, lz - (sw ? 0 : d / 2), sw ? 0.3 : w / 2, sw ? w / 2 : 0.3, y + h);
+  // the room: a shell of walls (log cabins keep their logs outside it), or for a ruin just what's lying around inside
+  const I = makeInterior({ ty, n: o.sign ? o.sign : n, t: -1, x: wx, z: wz, y, ang, w: o.logs ? w - 0.25 : w, d: o.logs ? d - 0.25 : d, h: o.logs ? h - 0.1 : h, col: o.logs ? '#5e4128' : col, g, doors: [door], wins: o.barn ? [] : (o.front ? [-w / 4 - 0.3, w / 4 + 0.3] : [w / 4]).map(x => ({ x, y: 1.7 })), side: !o.barn && !o.logs && !o.faded,
+    inCol: o.faded ? '#6a5e50' : o.barn ? '#6a3a2a' : o.logs ? '#6a4a30' : '#8a6a4a', floorCol: o.barn ? '#8a7a52' : '#6a4a30', noShell: !!o.ruin, noRoof: !o.front, fl: o.ruin ? 0.02 : 0.2 });
+  furnish(I);
+  if (o.ruin) lmCol(L, lx, lz - (Math.abs(Math.sin(a2)) > 0.5 ? 0 : d / 2), Math.abs(Math.sin(a2)) > 0.5 ? 0.3 : w / 2, Math.abs(Math.sin(a2)) > 0.5 ? w / 2 : 0.3, y + h);
   return { g, y };
 }
 // one straight run of fence in the landmark's frame; posts follow the ground

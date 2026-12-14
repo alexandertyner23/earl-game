@@ -118,7 +118,7 @@ function updRemote(dt) {
     else { v.g.rotation.order = 'YXZ'; v.g.position.set(v.x, v.y + (a[3] ? 0.25 : 0), v.z); v.g.rotation.set(0, v.yaw, 0); v.m.rotation.x = a[3] ? -Math.PI / 2 : 0; }
     if (Math.abs(+hz[4]) > 6 && Math.floor(ph / Math.PI) !== Math.floor((ph - dt * 9) / Math.PI)) sfx.hoof(volAt(v.hx, v.hy, v.hz) * 0.6);
     let carrying = false; for (const e of world.en.values()) if (e.carrier === id) carrying = true;
-    animMan(v.m, dt, { spd: a[0] ? 0 : +a[2] || 0, mounted: !!a[0], aim: !!a[1], pitch: +a[4] || 0, carry: carrying && !a[0] });
+    animMan(v.m, dt, { spd: a[0] ? 0 : +a[2] || 0, mounted: !!a[0], aim: !!a[1], pitch: +a[4] || 0, carry: carrying && !a[0] });   // a[1] is also set right after a shot
     v.tag.material.color.set(a[3] ? '#ff8a6a' : '#ffffff');
   }
 }
@@ -141,7 +141,7 @@ function updLocalVis(dt) {
   if (!man) return;
   man.visible = horse.visible = state !== 'menu' && state !== 'loading'; if (fpOn() && !(duel && duel.ph === 0)) man.visible = false;
   const carrying = !!myCarry();
-  animMan(man, dt, { spd: P.mounted ? 0 : P.spd, mounted: P.mounted, aim: !carrying && (P.aim || TIME - P.lastFire < 0.6 || !!(duel && duel.ph === 1) || DE.on), pitch: P.cp, kick: P.kick, kickL: P.dualSide ? 0 : P.kick, carry: carrying && !P.mounted });
+  animMan(man, dt, { spd: P.mounted ? 0 : P.spd, mounted: P.mounted, aim: P.aim || TIME - P.lastFire < 0.6 || !!(duel && duel.ph === 1) || DE.on, pitch: P.cp, kick: P.kick, kickL: P.dualSide ? 0 : P.kick, carry: carrying && !P.mounted });
   horse.position.set(HZ.x, HZ.y, HZ.z); horse.rotation.set(HZ.pitch, HZ.yaw, HZ.roll);
   const ph = animHorse(horse, dt, HZ.spd);
   if (P.mounted) seatRider(man, horse, P.yaw);
@@ -167,7 +167,7 @@ function frame(now) {
   if (isHost()) simWorld(wdt); else clientWorld(wdt);
   placeTrain(world.ts);
   if (state === 'play' || state === 'pause') { updatePlayer(dt); updDuel(rdt); updDeadEye(rdt); updChallenge(dt); updWanted(rdt); }
-  updLocalVis(dt); updEnemies(dt); updRemote(dt); updFolk(dt); updLife(dt); updLoot(); updFx(dt); updDynamite(dt); updCamera(rdt); updSky();
+  updLocalVis(dt); updEnemies(dt); updRemote(dt); updFolk(dt); updLife(dt); updInteriors(dt); updLoot(); updFx(dt); updDynamite(dt); updCamera(rdt); updSky();
   streamT -= rdt; if (streamT <= 0) { streamT = 0.1; updWorldStream(false); }
   sky.position.copy(camera.position);
   if (state === 'play' || state === 'pause') updHud(rdt);

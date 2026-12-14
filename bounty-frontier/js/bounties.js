@@ -34,7 +34,7 @@ function abandonBounty() {
 }
 function turnIn(from, tw) {
   const a = world.act; if (!a) return; const e = world.en.get(a.tid), p = posOf(from), t = TOWNS[tw];
-  if (!e || e.carrier !== from || !p || !t || Math.hypot(p.x - t.sheriff.x, p.z - t.sheriff.z) > 9) return;
+  if (!e || e.carrier !== from || !p || !t || Math.hypot(p.x - t.sheriff.x, p.z - t.sheriff.z) > 11) return;
   const alive = e.st === 6, r = alive ? a.r : Math.round(a.r / 2);
   world.en.delete(e.id); world.act = null; hostEv({ t: 'dn', nm: a.nm, r, alive: alive ? 1 : 0, by: from, tw });
 }
