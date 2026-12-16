@@ -5199,10 +5199,11 @@ R3.bigMap=body=>{if(!R3.on)return false;const outNow=P.map==='world'&&!inCore(P.
   for(const s of [-1,1]){const x0=s<0?X:gx+24,x1=s<0?gx-24:X+W;put(A,BOX,brick,mt((x0+x1)/2,5,fz-3,x1-x0,10,5));put(A,BOX,cap,mt((x0+x1)/2,10.6,fz-3,x1-x0+1,1.2,6))}
   put(A,BOX,'#3f6e33',mt(X+W/2,6,Z+3,W,12,6));for(const x of [X+3,X+W-3])put(A,BOX,'#3f6e33',mt(x,6,Z+D/2,6,12,D));
   for(const s of [-1,1]){put(A,BOX,brick,mt(gx+s*24,17,fz-3,9,34,9));put(A,BOX,cap,mt(gx+s*24,35,fz-3,11,2,11));put(A,SPH,'#f4e2a0',mt(gx+s*24,38,fz-3,2.6,2.6,2.6))}
-  put(A,BOX,'#2b2b30',mt(gx,40,fz-3,56,3,3));
+  // iron arch: posts rise from both pillars and carry the name board between them
+  for(const s of [-1,1]){put(A,BOX,'#2b2b30',mt(gx+s*24,47,fz-3,2.4,22,2.4))}put(A,BOX,'#2b2b30',mt(gx,39.5,fz-3,50,2,2.4));put(A,BOX,'#2b2b30',mt(gx,57,fz-3,52,2.4,2.6));
   const m=new THREE.Mesh(toGeo(A),new THREE.MeshLambertMaterial({vertexColors:true}));m.castShadow=m.receiveShadow=true;grp.add(m);
   const t=canvasTex(512,128,(x,w,h)=>{x.fillStyle=rich?'#1e1e22':'#13263b';x.fillRect(0,0,w,h);x.strokeStyle='#e8b72f';x.lineWidth=8;x.strokeRect(4,4,w-8,h-8);x.fillStyle='#f4efdf';x.textAlign='center';x.font='bold 64px Trebuchet MS,Verdana,sans-serif';x.fillText(b.name.toUpperCase(),w/2,86,w-40)});
-  const sg=new THREE.Mesh(new THREE.BoxGeometry(48,12,1.5),[0,0,0,0,1,1].map(i=>i?new THREE.MeshLambertMaterial({map:t}):new THREE.MeshLambertMaterial({color:0x2b2b30})));sg.position.set(gx,48,fz-3);sg.castShadow=true;grp.add(sg);
+  const sg=new THREE.Mesh(new THREE.BoxGeometry(45.4,14.6,1.5),[0,0,0,0,1,1].map(i=>i?new THREE.MeshLambertMaterial({map:t}):new THREE.MeshLambertMaterial({color:0x2b2b30})));sg.position.set(gx,48.2,fz-3);sg.castShadow=true;grp.add(sg);
   return 12}}
 const _sm3=setMap3;
 setMap3=function(){const c=_sm3();if(P.map==='world'&&c&&!c.outk){c.outk=1;try{buildOutskirts(c)}catch(e){console.error(e)}}return c};
