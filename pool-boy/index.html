@@ -2325,22 +2325,151 @@ function mmReady(){const m=MMS.list[MMS.sel];MMS.pick=m;sfx('coin');$('mmsel').h
 function mmSlots(){const sl=$('mmslots');sl.innerHTML='';const ps=Object.values(NET.players);$('mmslots').classList.toggle('many',ps.length>=4);const hd=$('mmcode');if(hd&&NET.code)hd.textContent='Room code: '+NET.code+' · '+ps.length+'/'+NET_MAX+' players';for(let i=0;i<Math.min(NET_MAX,Math.max(4,ps.length+(ps.length<NET_MAX?1:0)));i++){const pl=ps[i],d=document.createElement('div');d.className='mmslot'+(pl&&pl.id===NET.id?' me':'');if(pl){const m=MMS.list.find(x=>x.id===pl.mid)||MMS.list[0];const c=document.createElement('canvas');mmPor(c,m.look,6);const b=document.createElement('b');b.textContent=mmName(m);const t=document.createElement('span');t.textContent=(pl.id===NET.id?'You':'Friend')+(pl.host?' · Host':'');d.append(c,b,t)}else d.textContent='Waiting for a player…';sl.appendChild(d)}$('mmstart').hidden=!NET.host&&!NET.started;$('mmstart').textContent=NET.host?(NET.started?'Back in':'Start'):'Join them';$('mmstart').disabled=!NET.host&&!NET.started}
 function mmRoomView(){$('mmchoice').hidden=true;$('mmroom').hidden=false;$('mmcode').textContent=NET.code?'Room code: '+NET.code:'Connecting…';mmSlots()}
 function mmStart(){const m=MMS.pick||MMS.list[0];const sv=!MMS.fresh&&freeInfo(m.id);MMS.fresh=0;var S0LVL=!!MMS.lvl;if(sv){S=Object.assign(freshState(),sv);S.free=1;S.stage=16;S.lvm=S0LVL?1:0;S.mm={id:m.id,name:mmName(m)};S.mmLook=Object.assign({},m.look);delete S.mmLook.k;applyState()}else{S=freshState();S.free=1;S.stage=16;S.lvm=S0LVL?1:0;if(S.lvm)S.prog=lvlNew();S.mm={id:m.id,name:mmName(m)};S.mmLook=Object.assign({},m.look);delete S.mmLook.k;homesInit();applyState();dailyReset()}MMS.open=false;$('mmsel').hidden=true;$('mmlobby').hidden=true;$('title').hidden=true;$('dlg').hidden=true;refreshLook();if(!sv){homesInit();const hm=M[S.homes.main],e=hm.exit;goMap(S.homes.main,e.x*16+8,(e.y-1)*16+12);S.t=9*60;setTimeout(()=>toast('This is your starter home in Cedar Ridge. Make money to buy a better house and a car.','gold'),2600)}mode='play';storyRefresh(true);toast((sv?'Welcome back, '+mmName(m)+'. Day '+S.day+', $'+Math.floor(S.money)+'. ':'')+(NET.code?'Room '+NET.code+'. Friends who join will show up in your world.':sv?'Your world is saved as you play.':'Solo free roam as '+mmName(m)+'. It saves as you play.'),'gold');cv.focus();if(NET.host&&!NET.started){NET.started=true;netSend({t:'go',time:S.t,day:S.day})}if(NET.peer&&!NET.host&&NET.goT){if(NET.goT.time!=null){S.t=NET.goT.time;S.day=NET.goT.day||S.day}NET.spawnNearHost=1}NET.started=true}
+// Co-op relay over Nostr: short-lived messages passed through public relays on wss port 443.
+// Used when two players can't link up directly (phone hotspots, strict networks).
+// NRelay.open(room, onMsg(fromId, msg)) -> Promise<bool>; NRelay.send(msg); NRelay.close(); NRelay.me
+(function () {
+  const URLS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://relay.snort.social'];
+  const KIND = 25050, PUB = 2, FLUSH = 120, CHUNK = 45000;
+  const R = { socks: [], q: [], seq: 0, seen: new Map(), parts: new Map(), tag: '', on: null, timer: 0, sk: null, me: '' };
+  let toolsP = null;
+  function loadTools() {
+    if (window.NostrTools) return Promise.resolve();
+    if (!toolsP) toolsP = new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/nostr-tools@2.10.4/lib/nostr.bundle.js';
+      s.onload = () => window.NostrTools ? res() : rej(); s.onerror = () => { toolsP = null; rej(); }; document.head.appendChild(s);
+    });
+    return toolsP;
+  }
+  async function hashTag(room) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('coop-relay/' + room));
+    return [...new Uint8Array(b)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  function deliver(f, body) {
+    let d; try { d = JSON.parse(body); } catch (e) { return; }
+    if (Array.isArray(d)) for (const m of d) try { R.on && R.on(f, m); } catch (e) { console.error(e); }
+  }
+  function got(ev) {
+    let c; try { c = JSON.parse(ev.content); } catch (e) { return; }
+    if (!c || !c.f || c.f === R.me) return;
+    const key = c.f + ':' + c.s + ':' + (c.k || 0);
+    if (R.seen.has(key)) return; R.seen.set(key, Date.now());
+    if (R.seen.size > 4000) { const cut = Date.now() - 30000; for (const [k, t] of R.seen) if (t < cut) R.seen.delete(k); }
+    if (c.n > 1) {   // one big message split into pieces
+      const pk = c.f + ':' + c.s; let p = R.parts.get(pk); if (!p) R.parts.set(pk, p = { n: c.n, got: 0, a: [], t: Date.now() });
+      if (p.a[c.k] == null) { p.a[c.k] = c.b; p.got++; }
+      if (p.got === p.n) { R.parts.delete(pk); deliver(c.f, p.a.join('')); }
+      return;
+    }
+    deliver(c.f, c.b);
+  }
+  function connect(url) {
+    return new Promise(res => {
+      let ws; try { ws = new WebSocket(url); } catch (e) { return res(null); }
+      const t = setTimeout(() => { try { ws.close(); } catch (e) {} res(null); }, 7000);
+      ws.onopen = () => {
+        clearTimeout(t);
+        ws.send(JSON.stringify(['REQ', 'c', { kinds: [KIND], '#t': [R.tag], since: Math.floor(Date.now() / 1000) - 10 }]));
+        res(ws);
+      };
+      ws.onerror = () => { clearTimeout(t); res(null); };
+      ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; } if (d[0] === 'EVENT' && d[2]) got(d[2]); };
+      ws.onclose = () => { const i = R.socks.indexOf(ws); if (i >= 0) R.socks.splice(i, 1); if (R.on) setTimeout(() => reopen(url), 2000); };
+    });
+  }
+  async function reopen(url) { if (!R.on || R.socks.some(s => s.url.startsWith(url))) return; const ws = await connect(url); if (ws && R.on) R.socks.push(ws); else if (ws) ws.close(); }
+  function publish(content) {
+    const ev = NostrTools.finalizeEvent({ kind: KIND, created_at: Math.floor(Date.now() / 1000), tags: [['t', R.tag]], content }, R.sk);
+    const raw = JSON.stringify(['EVENT', ev]); let n = 0;
+    for (const ws of R.socks) { if (n >= PUB) break; if (ws.readyState === 1) { try { ws.send(raw); n++; } catch (e) {} } }
+  }
+  function flush() {
+    if (!R.q.length) return;
+    const body = JSON.stringify(R.q); R.q = []; const s = ++R.seq;
+    if (body.length <= CHUNK) return publish(JSON.stringify({ f: R.me, s, b: body }));
+    const n = Math.ceil(body.length / CHUNK);
+    for (let k = 0; k < n; k++) publish(JSON.stringify({ f: R.me, s, k, n, b: body.slice(k * CHUNK, (k + 1) * CHUNK) }));
+  }
+  window.NRelay = {
+    get me() { return R.me; },
+    get up() { return R.socks.some(s => s.readyState === 1); },
+    async open(room, onMsg) {
+      this.close();
+      try { await Promise.race([loadTools(), new Promise((_, j) => setTimeout(j, 9000))]); } catch (e) { return false; }
+      R.sk = NostrTools.generateSecretKey(); R.me = 'r' + Math.random().toString(36).slice(2, 10);
+      R.tag = await hashTag(room); R.on = onMsg; R.seq = 0; R.q = []; R.seen.clear(); R.parts.clear();
+      const socks = (await Promise.all(URLS.map(connect))).filter(Boolean);
+      if (!R.on) { socks.forEach(s => s.close()); return false; }
+      R.socks = socks; if (!socks.length) { R.on = null; return false; }
+      R.timer = setInterval(flush, FLUSH);
+      return true;
+    },
+    send(m) { if (R.on) R.q.push(m); },
+    flush,
+    close() {
+      if (R.on && R.q.length) try { flush(); } catch (e) {}
+      R.on = null; clearInterval(R.timer); const s = R.socks; R.socks = [];
+      for (const ws of s) { ws.onclose = null; ws.onmessage = null; setTimeout(() => { try { ws.close(); } catch (e) {} }, 1000); }   // let the goodbye go out first
+    },
+  };
+})();
 // ===== online rooms (peer to peer: no server of our own) =====
 const NET_MAX=10;const NET={peer:null,conns:[],host:false,code:null,id:null,players:{},started:false,rem:{},sendT:0};const NPFX='poolboy-mm-';
 function netLoad(){return new Promise((res,rej)=>{if(window.Peer)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>window.Peer?res():rej(new Error('peer'));sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc);setTimeout(()=>rej(new Error('timeout')),9000)})}
 function netStat(t){$('mmstat').textContent=t}
-function netReset(){try{if(NET.peer)NET.peer.destroy()}catch(e){}Object.assign(NET,{peer:null,conns:[],host:false,code:null,id:null,players:{},started:false,rem:{}})}
+// Two routes into a room: a direct browser link (PeerJS), and a backup that passes messages through public
+// Nostr relays on the normal web port. Phone hotspots and school networks often block the direct link.
+// A relay link looks like a PeerJS connection to the rest of the code (on/send/close/open/peer).
+function relayConn(to){const h={open:[],data:[],close:[]};const c={open:true,relay:true,peer:to,heard:Date.now(),
+ on(e,f){if(!h[e])return;h[e].push(f);if(e==='open')setTimeout(()=>{if(c.open)f()},0)},
+ send(m){if(c.open)NRelay.send({to:c.peer,m})},
+ close(){if(!c.open)return;c.open=false;clearInterval(c.iv);try{NRelay.send({to:c.peer,bye:1});NRelay.flush()}catch(e){}h.close.forEach(f=>f())},
+ _data(m){c.heard=Date.now();h.data.forEach(f=>f(m))}};
+ c.iv=setInterval(()=>{if(!c.open)return;if(Date.now()-c.heard>20000){c.close();return}NRelay.send({to:c.peer,ka:1})},4000);return c}
+function netReset(){const old=NET.conns;clearTimeout(NET.slow);clearTimeout(NET.give);clearInterval(NET.hi);try{for(const c of old)if(c.relay)c.close()}catch(e){}try{if(NET.peer&&NET.peer.destroy)NET.peer.destroy()}catch(e){}try{NRelay.close()}catch(e){}Object.assign(NET,{peer:null,conns:[],host:false,code:null,id:null,players:{},started:false,rem:{},via:null})}
 function netSend(o,except){for(const c of NET.conns)if(c!==except&&c.open!==false)try{c.send(o)}catch(e){}}
 function netRoster(){if(!NET.host)return;netSend({t:'roster',list:Object.values(NET.players).map(p=>({id:p.id,mid:p.mid,host:p.host})),started:NET.started,lvl:S&&S.free?(S.lvm?1:0):(MMS.lvl?1:0)});if(!$('mmlobby').hidden)mmSlots()}
 function netMe(){const m=MMS.pick||MMS.list[0];return{id:NET.id,mid:m.id}}
-async function netCreate(){netReset();netStat('Opening a room…');mmRoomView();try{await netLoad()}catch(e){netStat('Couldn\'t reach the online-room service from here. Play solo, or try again from the GitHub site.');return}
- const code=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[(Math.random()*24)|0]).join('');const pr=new Peer(NPFX+code);NET.peer=pr;
- pr.on('open',id=>{NET.id=id;NET.host=true;NET.code=code;NET.players[id]=Object.assign(netMe(),{host:true});mmRoomView();netStat('Send this code to your friends: '+code+'. Up to '+NET_MAX+' players. Press Start whenever you want. They can join later too.')});
- pr.on('connection',c=>{c.on('data',d=>netData(c,d));c.on('open',()=>{NET.conns.push(c)});c.on('close',()=>netGone(c))});
- pr.on('error',e=>{if(e.type==='unavailable-id'){netCreate();return}netStat('Room problem: '+(e.type||e.message)+'. You can still play solo.')})}
-async function netJoin(){const code=($('mmjin').value||'').trim().toUpperCase().replace(/[^A-Z]/g,'');if(code.length<4){netStat('Type the room code your friend sent you.');return}netReset();netStat('Joining room '+code+'…');mmRoomView();$('mmcode').textContent='Room code: '+code;try{await netLoad()}catch(e){netStat('Couldn\'t reach the online-room service from here. Play solo, or try again from the GitHub site.');return}
- const pr=new Peer();NET.peer=pr;pr.on('open',id=>{NET.id=id;NET.code=code;const c=pr.connect(NPFX+code,{reliable:true});NET.conns=[c];c.on('open',()=>{c.send(Object.assign({t:'hi'},netMe()));netStat('In room '+code+'. Waiting for the host…')});c.on('data',d=>netData(c,d));c.on('close',()=>{toast('The host closed the room.','bad');NET.rem={};NET.conns=[];NET.players={};if(!$('mmlobby').hidden)mmSlots()})});
- pr.on('error',e=>{if(e.type==='peer-unavailable')netStat('No room with the code '+code+'. Check it and try again.');else netStat('Room problem: '+(e.type||e.message)+'.')})}
+function netHostConn(c){c.on('data',d=>netData(c,d));c.on('open',()=>{if(!NET.conns.includes(c))NET.conns.push(c)});c.on('close',()=>netGone(c))}
+async function netCreate(){netReset();netStat('Opening a room…');mmRoomView();
+ const code=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[(Math.random()*24)|0]).join('');const tok={};NET.peer=tok;NET.host=true;NET.code=code;NET.id=NPFX+code;NET.players[NET.id]=Object.assign(netMe(),{host:true});
+ let shown=false;const ready=()=>{if(NET.peer!==tok&&NET.peer!==tok.pr)return;if(!shown){shown=true;mmRoomView();netStat('Send this code to your friends: '+code+'. Up to '+NET_MAX+' players. Press Start whenever you want. They can join later too.')}};
+ // backup route: the room on the relays
+ const relayP=NRelay.open('poolboy/'+code,(f,d)=>{if(!d||(NET.peer!==tok&&NET.peer!==tok.pr))return;if(d.to&&d.to!==NET.id)return;
+   const c=NET.conns.find(x=>x.relay&&x.peer===f);
+   if(c){if(d.bye)c.close();else{c.heard=Date.now();if(d.m)c._data(d.m)}return}
+   if(d.hello){const rc=relayConn(f);netHostConn(rc);if(d.m)setTimeout(()=>rc._data(d.m),0)}}).then(ok=>{if(ok)ready();return ok});
+ // direct route
+ let pr=null;try{await netLoad();pr=new Peer(NET.id)}catch(e){}
+ if(NET.peer!==tok)return;
+ if(!pr){if(!await relayP&&NET.peer===tok)netStat('Couldn\'t open a room. Check your internet connection, or play solo.');return}
+ tok.pr=pr;NET.peer=pr;
+ pr.on('open',ready);
+ pr.on('connection',netHostConn);
+ pr.on('disconnected',()=>{if(NET.peer===pr)setTimeout(()=>{try{if(NET.peer===pr&&pr.disconnected&&!pr.destroyed)pr.reconnect()}catch(e){}},1000)});   // keep the code registered after a network blip
+ pr.on('error',e=>{if(NET.peer!==pr)return;if(e.type==='unavailable-id'){netCreate();return}relayP.then(ok=>{if(NET.peer===pr&&!ok)netStat('Room problem: '+(e.type||e.message)+'. You can still play solo.')})})}
+async function netJoin(){const code=($('mmjin').value||'').trim().toUpperCase().replace(/[^A-Z]/g,'');if(code.length<4){netStat('Type the room code your friend sent you.');return}netReset();netStat('Joining room '+code+'…');mmRoomView();$('mmcode').textContent='Room code: '+code;
+ const tok={};NET.peer=tok;NET.code=code;let inRoom=false;
+ const mine=()=>NET.peer===tok||NET.peer===tok.pr;
+ const wire=c=>{c.on('data',d=>{if(!inRoom){inRoom=true;clearTimeout(NET.give);clearInterval(NET.hi)}netData(c,d)});c.on('close',()=>{if(!NET.conns.includes(c))return;toast('The host closed the room.','bad');NET.rem={};NET.conns=[];NET.players={};if(!$('mmlobby').hidden)mmSlots()})};
+ NET.give=setTimeout(()=>{if(mine()&&!inRoom)netStat('Couldn\'t get into room '+code+'. Check the code, and that your friend still has the room open on the same version of the game.')},40000);
+ const goRelay=async()=>{if(NET.via==='relay'||!mine()||inRoom)return;NET.via='relay';const old=NET.conns;NET.conns=[];try{for(const c of old)c.close&&c.close()}catch(e){}
+   netStat('Joining room '+code+' by the backup route…');
+   const rc=relayConn(NPFX+code);
+   const ok=await NRelay.open('poolboy/'+code,(f,d)=>{if(!mine()||!d||d.to!==NRelay.me||f!==NPFX+code)return;if(d.bye){rc.close();return}rc.heard=Date.now();if(d.m)rc._data(d.m)});
+   if(!mine())return;
+   if(!ok){clearTimeout(NET.give);netStat('Couldn\'t reach the online-room service. Check your internet connection, or play solo.');return}
+   NET.id=NRelay.me;NET.conns=[rc];wire(rc);
+   const hello=()=>NRelay.send({hello:1,to:NPFX+code,m:Object.assign({t:'hi'},netMe())});
+   let n=0;NET.hi=setInterval(()=>{if(!mine()||inRoom){clearInterval(NET.hi);return}if(++n>15){clearInterval(NET.hi);clearTimeout(NET.give);netStat('No room with the code '+code+'. Check it and try again.');return}hello()},1000);hello()};
+ let pr=null;try{await netLoad();pr=new Peer()}catch(e){}
+ if(!mine())return;
+ if(!pr){goRelay();return}
+ tok.pr=pr;NET.peer=pr;NET.slow=setTimeout(goRelay,7000);
+ pr.on('open',id=>{if(NET.via==='relay')return;NET.id=id;const c=pr.connect(NPFX+code,{reliable:true});NET.conns=[c];wire(c);
+   c.on('open',()=>{if(NET.via==='relay'){try{c.close()}catch(e){}return}clearTimeout(NET.slow);NET.via='direct';c.send(Object.assign({t:'hi'},netMe()));netStat('In room '+code+'. Waiting for the host…')})});
+ // "no such room" from the direct route can mean the host is only on the backup route, so try it before giving up
+ pr.on('error',e=>{if(inRoom||NET.via==='direct')return;clearTimeout(NET.slow);goRelay()})}
 function netGone(c){NET.conns=NET.conns.filter(x=>x!==c);const p=NET.players[c.peer];if(p&&mode==='play'){const m=MMS.list.find(x=>x.id===p.mid);toast((m?mmName(m):'A friend')+' left the room.')}delete NET.players[c.peer];delete NET.rem[c.peer];netRoster()}
 function netData(c,d){if(!d||!d.t)return;
  if(d.t==='ev'){netApply(d.k,d.d);if(NET.host)netSend(d,c);return}
