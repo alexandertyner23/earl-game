@@ -2456,7 +2456,7 @@ async function netJoin(){const code=($('mmjin').value||'').trim().toUpperCase().
  const goRelay=async()=>{if(NET.via==='relay'||!mine()||inRoom)return;NET.via='relay';const old=NET.conns;NET.conns=[];try{for(const c of old)c.close&&c.close()}catch(e){}
    netStat('Joining room '+code+' by the backup route…');
    const rc=relayConn(NPFX+code);
-   const ok=await NRelay.open('poolboy/'+code,(f,d)=>{if(!mine()||!d||d.to!==NRelay.me||f!==NPFX+code)return;if(d.bye){rc.close();return}rc.heard=Date.now();if(d.m)rc._data(d.m)});
+   const ok=await NRelay.open('poolboy/'+code,(f,d)=>{if(!mine()||!d||d.to!==NRelay.me)return;if(!rc.host)rc.host=f;if(f!==rc.host)return;if(d.bye){rc.close();return}rc.heard=Date.now();if(d.m)rc._data(d.m)});
    if(!mine())return;
    if(!ok){clearTimeout(NET.give);netStat('Couldn\'t reach the online-room service. Check your internet connection, or play solo.');return}
    NET.id=NRelay.me;NET.conns=[rc];wire(rc);
