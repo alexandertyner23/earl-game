@@ -197,6 +197,11 @@ input:focus-visible{outline:2px solid var(--em);outline-offset:3px}
 </section>
 <div id="fade"></div>
 
+<script>
+// opened straight from a file (or the scripts failed to load): say so instead of hanging on the loading screen
+if (location.protocol === 'file:') document.getElementById('loading').innerHTML = 'Pool Boy has to be opened from its web address, not from a downloaded file.<br><br>Play it at <a style="color:#52C88C" href="https://alexandertyner23.github.io/earl-game/pool-boy/">alexandertyner23.github.io/earl-game/pool-boy</a>';
+else setTimeout(() => { const l = document.getElementById('loading'); if (l && !l.classList.contains('hide')) l.innerHTML = 'Still loading… If this does not change, check your internet connection and reload the page.'; }, 20000);
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="js/main.js"></script>
 </body>

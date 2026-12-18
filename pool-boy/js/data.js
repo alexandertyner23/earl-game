@@ -32,7 +32,7 @@ const greet = (s, id, first, again) => (s.met[id] ? again : first);
    run(state, game) changes the game. A missing next ends the conversation. */
 export const NPCS = [
   {
-    id: 'jj', name: 'JJ', role: 'Head manager', area: 'bowl', x: -11.6, z: -60.2, yaw: Math.PI, pose: 'arms',
+    id: 'jj', name: 'JJ', role: 'Head manager', area: 'bowl', x: -11.6, z: -33.8, yaw: 0, pose: 'arms',
     look: { skin: 'light', hair: 'brown', hairStyle: 'short', shirt: 'black', pants: 'navy', shoes: 'white' },
     talk(s) {
       const step = s.quest.step;
@@ -61,7 +61,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'seth', name: 'Seth', role: 'Manager', area: 'bowl', x: 9, z: -45, yaw: -Math.PI / 2, wander: [[9, -45], [12, -49], [8, -51], [6, -44]],
+    id: 'seth', name: 'Seth', role: 'Manager', area: 'bowl', x: 9, z: -49, yaw: -Math.PI / 2, wander: [[9, -49], [12, -45], [8, -43], [6, -50]],
     look: { skin: 'light', hair: 'brown', hairStyle: 'short', shirt: 'orange', pants: 'navy', shoes: 'white' },
     talk(s) {
       return {

@@ -55,7 +55,7 @@ const LIGHTS = {
   outside: { bg: null, fog: ['#c9dbe6', 70, 230], hemi: ['#d6e8ff', '#5d6b48', 1], sun: ['#ffe0b5', 2.6], dir: [-40, 55, 30], exposure: 1 },
   arena: { bg: '#0d1114', fog: null, hemi: ['#ffffff', '#3b3f44', .85], sun: ['#fff6ea', 1.9], dir: [6, 40, 10], exposure: 1.05 },
   shop: { bg: '#101418', fog: null, hemi: ['#ffffff', '#8a8a80', 1.2], sun: ['#ffffff', 1.1], dir: [3, 20, 6], exposure: 1 },
-  hall: { bg: '#07090b', fog: null, hemi: ['#ffe9c9', '#2a3a30', 1], sun: ['#ffe2b8', 1], dir: [2, 20, 4], exposure: 1.2 },
+  hall: { bg: '#07090b', fog: null, hemi: ['#ffe9c9', '#2a3a30', .65], sun: ['#ffe2b8', .55], dir: [2, 20, 4], exposure: .95 },
 };
 
 let areas = {}, npcs = [], player, marker;
@@ -90,7 +90,8 @@ async function boot() {
   requestAnimationFrame(loop);
   pool = new PoolGame({ scene, camera, renderer, audio, onEnd: poolEnded });
   pool.requestLeave = () => askLeavePool();
-  pool.onOver = () => releaseLook(); // free the mouse so the result screen can be clicked
+  pool.onOver = () => releaseLook();
+  pool.onPlace = () => releaseLook(); // ball in hand: free the cursor so the cue ball can follow it // free the mouse so the result screen can be clicked
   window.__game = { S, get mode() { return mode; }, player, areas, npcs, goArea, newGame, save, interact: () => interact(), openTalk, setCam: (y, p) => { camYaw = y; camPitch = p; }, renderer, get pool() { return pool; }, startPool: (o) => G.startPool(o) };
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -108,8 +109,8 @@ function setArea(id) {
   renderer.toneMappingExposure = L.exposure;
   areas.bowl.waterCase.visible = !!S.arenaWater;
 }
-function areaMusic(id) { return id === 'outside' ? 'outside' : 'inside'; }
-function areaAmbience(id) { return id === 'outside' ? 'street' : id === 'arena' || id === 'bowl' ? 'arena' : 'room'; }
+function areaMusic(id) { return id === 'outside' || id === 'stadium' ? 'outside' : 'inside'; }
+function areaAmbience(id) { return id === 'outside' ? 'street' : id === 'arena' || id === 'bowl' ? 'arena' : id === 'stadium' ? 'street' : 'room'; }
 let transitioning = false;
 function goArea(to, spawnKey) {
   if (transitioning) return; transitioning = true;
@@ -168,7 +169,7 @@ const G = {
 
 /* ---------------- pool ---------------- */
 let pool = null, poolCtx = null;
-const OPPONENTS = { alex: { id: 'alex', name: 'Alex', skill: .6 } };
+const OPPONENTS = { alex: { id: 'alex', name: 'Alex', skill: .5 } };
 function startPool({ table = 0, opponent = null, practice = false } = {}) {
   const H = areas.hall, t = H.tables[table]; if (!t) return;
   poolCtx = { table, opponent, practice, decor: t.decor };
@@ -220,11 +221,11 @@ function bindInput() {
   });
   addEventListener('keyup', e => { keys[e.code] = false; if (mode === 'pool') pool.key(e.code, false); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-  canvas.addEventListener('mousedown', e => { canvas.focus(); if (mode === 'pool' && !touch.on && e.button === 0) { if (!locked && lockSupported) { requestLook(); return; } pool.press(true); return; } if (mode !== 'play' || touch.on) return; if (!locked) { requestLook(); dragging = true; } });
+  canvas.addEventListener('mousedown', e => { canvas.focus(); if (mode === 'pool' && !touch.on && e.button === 0) { if (pool.phase === 'place') { pool.pointer(...ndc(e), 'move'); pool.press(true); return; } if (!locked && lockSupported) { requestLook(); return; } pool.press(true); return; } if (mode !== 'play' || touch.on) return; if (!locked) { requestLook(); dragging = true; } });
   bindTouch();
   addEventListener('mouseup', e => { dragging = false; if (mode === 'pool' && !touch.on && e.button === 0) pool.press(false); });
   addEventListener('mousemove', e => {
-    if (mode === 'pool' && !touch.on) { if (!locked && lockSupported) return; pool.look(e.movementX * settings.sens, e.movementY * settings.sens, keys.ShiftLeft || keys.ShiftRight); return; }
+    if (mode === 'pool' && !touch.on) { if (pool.phase === 'place' && !locked) { pool.pointer(...ndc(e), 'move'); return; } if (!locked && lockSupported) return; pool.look(e.movementX * settings.sens, e.movementY * settings.sens, keys.ShiftLeft || keys.ShiftRight); return; }
     if (mode !== 'play' || !(locked || dragging)) return;
     const s = .0024 * settings.sens;
     camYaw -= e.movementX * s; camPitch = clamp(camPitch + e.movementY * s * (settings.invertY ? -1 : 1), -.35, 1.1);
@@ -245,7 +246,8 @@ function requestLook() {
   try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => lookBtn()); }
   catch (e) { lookBtn(); }
 }
-function lookBtn() { $('look').classList.toggle('hide', locked || touch.on || !lockSupported || (mode !== 'play' && mode !== 'pool') || (mode === 'pool' && !!pool?.over)); }
+const ndc = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
+function lookBtn() { $('look').classList.toggle('hide', locked || touch.on || !lockSupported || (mode !== 'play' && mode !== 'pool') || (mode === 'pool' && (!!pool?.over || pool?.phase === 'place'))); }
 function releaseLook() { if (locked) { wantLock = true; document.exitPointerLock(); } }
 
 // controller
@@ -307,6 +309,7 @@ function bindTouch() {
   });
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType !== 'touch') return;
+    if (mode === 'pool' && touch.poolDrag && e.pointerId === touch.poolDrag.id && pool.phase === 'place') { pool.pointer(...ndc(e), 'move'); return; }
     if (mode === 'pool' && touch.poolDrag && e.pointerId === touch.poolDrag.id) { pool.look((e.clientX - touch.poolDrag.x) * 1.4, (e.clientY - touch.poolDrag.y) * 1.4, false); touch.poolDrag.x = e.clientX; touch.poolDrag.y = e.clientY; return; }
     if (touch.stick && e.pointerId === touch.stick.id) {
       let dx = e.clientX - touch.stick.x, dy = e.clientY - touch.stick.y; const R = 55, d = Math.hypot(dx, dy);
@@ -700,6 +703,7 @@ function openMap() {
     if (S.area === 'outside') { mapView.cx = -5; mapView.cz = -5; }
     else if (S.area === 'arena') { mapView.cx = 0; mapView.cz = -34; }
     else if (S.area === 'bowl') { mapView.cx = 0; mapView.cz = -47; }
+    else if (S.area === 'stadium') { mapView.cx = 0; mapView.cz = 0; }
     else { const fl = areas[S.area].map.rects.find(r => r.kind === 'floor'); mapView.cx = fl.x + fl.w / 2; mapView.cz = fl.z + fl.d / 2; mapView.scale = Math.min(c.width / (fl.w + 6), c.height / (fl.d + 4)); }
     drawBigMap(); $('mapClose').focus();
   });
@@ -725,7 +729,7 @@ function frame(dt, now) {
     for (const n of npcs) if (n.area.id === 'outside') { n.person.update(dt); }
   } else if (mode !== 'loading') {
     player.person.root.visible = !pool.active;
-    if (mode === 'pool') { pool.update(dt, keys); S.playtime = (S.playtime || 0) + dt; }
+    if (mode === 'pool') { lookBtn(); pool.update(dt, keys); S.playtime = (S.playtime || 0) + dt; }
     if (mode === 'play') { updatePlayer(dt); S.playtime = (S.playtime || 0) + dt; }
     else player.person.speed = 0;
     player.person.update(dt);

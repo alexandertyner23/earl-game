@@ -246,15 +246,15 @@ function windows(area, x0, x1, y0, y1, z, cols, rows, mat = MAT.glass, dz = .02)
 /* ---------- OUTSIDE ---------- */
 function buildOutside() {
   const A = new Area('outside', 'Stillwater', { x: 0, z: 0 });
-  A.indoor = false; A.bounds = { minX: -78, maxX: 78, minZ: -78, maxZ: 70 };
+  A.indoor = false; A.bounds = { minX: -86, maxX: 78, minZ: -168, maxZ: 70 };
   // ground
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), MAT.grass); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; A.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 420), MAT.grass); ground.position.z = -60; ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; A.add(ground);
   // roads: Main Street (east-west) and Knoblock Street (north-south)
   const road = (w, d, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), MAT.asphalt); m.rotation.x = -Math.PI / 2; m.position.set(x, .01, z); m.receiveShadow = true; A.add(m); A.map.rects.push({ x: x - w / 2, z: z - d / 2, w, d, kind: 'road' }); };
-  road(180, 7, 0, 0); road(7, 180, 0, 0);
+  road(180, 7, 0, 0); road(7, 180, 0, 0); road(7, 90, 0, -135);
   const stripe = (w, d, x, z, mat = MAT.paint) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, .02, z); m.receiveShadow = true; A.add(m); };
   for (let x = -88; x < 88; x += 6) if (Math.abs(x + 1.5) > 9) stripe(3, .15, x + 1.5, 0, MAT.yellow);
-  for (let z = -88; z < 88; z += 6) if (Math.abs(z + 1.5) > 9) stripe(.15, 3, 0, z + 1.5, MAT.yellow);
+  for (let z = -178; z < 88; z += 6) if (Math.abs(z + 1.5) > 9) stripe(.15, 3, 0, z + 1.5, MAT.yellow);
   // crosswalks
   for (let i = -3; i <= 3; i += .9) { stripe(.45, 2.6, i, -5.2); stripe(.45, 2.6, i, 5.2); stripe(2.6, .45, -5.2, i); stripe(2.6, .45, 5.2, i); }
   // sidewalks (raised 15 cm, so you step up onto them)
@@ -264,7 +264,7 @@ function buildOutside() {
     A.box(w, .15, d, mat, (x0 + x1) / 2, 0, (z0 + z1) / 2, { cast: false, solid: false, map: { kind: 'walk' } });
   };
   walk(-90, -3.5, -6.5, -3.5); walk(3.5, 90, -6.5, -3.5); walk(-90, -3.5, 3.5, 6.5); walk(3.5, 90, 3.5, 6.5);
-  walk(-6.5, -3.5, -90, -6.5); walk(3.5, 6.5, -90, -6.5); walk(-6.5, -3.5, 6.5, 90); walk(3.5, 6.5, 6.5, 90);
+  walk(-6.5, -3.5, -178, -6.5); walk(3.5, 6.5, -178, -6.5); walk(-6.5, -3.5, 6.5, 90); walk(3.5, 6.5, 6.5, 90);
   // arena plaza
   walk(-62, -6.5, -16, -6.5);
 
@@ -347,20 +347,80 @@ function buildOutside() {
   A.box(14.4, .5, shopZ1 - shopZ0 + .4, MAT.stone, 54, 9, (shopZ0 + shopZ1) / 2, { collide: false });
 
   // street lamps and trees along the streets
-  for (let x = -80; x <= 80; x += 18) { if (Math.abs(x) < 8) continue; lamp(A, x, -6); lamp(A, x + 9, 6); }
-  for (let z = -80; z <= 80; z += 18) { if (Math.abs(z) < 10) continue; lamp(A, -6, z); lamp(A, 6, z + 9); }
+  for (let x = -80; x <= 80; x += 18) {
+    if (Math.abs(x) < 8) continue; lamp(A, x, -6);
+    // south side: keep posts out of Knoblock Street and away from the shop doors (Corner Mart at 19, Eight Ball Hall at 37)
+    let sx = x + 9; if (Math.abs(sx) < 5) continue; if (sx === 19) sx = 27; else if (sx === 37) sx = 46.5;
+    lamp(A, sx, 6);
+  }
+  for (let z = -170; z <= 80; z += 18) { if (Math.abs(z) < 10) continue; lamp(A, -6, z); lamp(A, 6, z + 9); }
   [[-70, -12], [-8.5, -30], [-8.5, -48], [10, -45], [62, -12], [70, -40], [66, 30], [10, 40], [30, 40], [50, 45], [-70, 30], [-8.5, 60], [8.5, 60]].forEach(([x, z]) => tree(A, x, z, .9 + Math.random() * .3));
   bench(A, -20, -8); bench(A, -50, -8);
   // the edge of the slice: a line of trees
-  for (let i = -76; i <= 76; i += 8) { tree(A, i, -74, 1); tree(A, -76, i, 1); tree(A, 76, i, 1); if (Math.abs(i) > 8) tree(A, i, 68, 1); }
+  const inStadium = (x, z) => x > -84 && x < -10 && z > -156 && z < -60;
+  for (let i = -76; i <= 76; i += 8) { if (!inStadium(i, -74)) tree(A, i, -74, 1); if (!inStadium(-76, i)) tree(A, -76, i, 1); tree(A, 76, i, 1); if (Math.abs(i) > 8) tree(A, i, 68, 1); }
+  for (let z = -164; z <= -80; z += 8) { tree(A, 12, z, 1); tree(A, 76, z, 1); }
+  for (let x = -84; x <= -12; x += 8) tree(A, x, -162, 1);
+
+  /* Boone Pickens Stadium: attached to the back (north side) of Gallagher-Iba Arena, entrance on Knoblock Street */
+  const gateSpawns = {};
+  {
+    const X0 = -80, X1 = -14, Z0 = -150, Z1 = -62, H = 24;
+    const facade = (len) => M({ map: canvasTex(1024, 384, (g, w, h) => {
+      const k = w / 32; g.fillStyle = '#b45a2e'; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 5) for (let x = (y / 5 % 2) * 6; x < w; x += 12) { g.fillStyle = `rgba(0,0,0,${.04 + Math.random() * .07})`; g.fillRect(x, y, 11, 1); }
+      g.fillStyle = '#e1d2ad'; for (const px of [0, 16]) g.fillRect(px * k, 0, 3 * k, h); g.fillRect(0, h - 2.4 * k, w, .8 * k); g.fillRect(0, .7 * k, w, 1.2 * k); g.fillRect(0, h * .45, w, .6 * k);
+      g.fillStyle = '#26343b'; for (const bx of [4, 20]) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) g.fillRect((bx + c * 2.6) * k, (2.6 + r * 2.4) * k, 1.9 * k, 1.7 * k);
+    }), roughness: .85 });
+    const fm = (len) => { const m = facade(len); m.map.repeat.set(len / 32, 1); m.map.needsUpdate = true; return m; };
+    A.box(X1 - X0, H, 3, fm(X1 - X0), (X0 + X1) / 2, 0, Z0 + 1.5, { map: { kind: 'building', label: 'Boone Pickens Stadium' } });
+    A.box(3, H, Z1 - Z0, fm(Z1 - Z0), X0 + 1.5, 0, (Z0 + Z1) / 2);
+    A.box(3, H, Z1 - Z0, fm(Z1 - Z0), X1 - 1.5, 0, (Z0 + Z1) / 2);
+    A.box(X1 - X0 - 6, H - 2, Z1 - Z0 - 6, M({ color: '#8f8a83' }), (X0 + X1) / 2, 0, (Z0 + Z1) / 2, { collide: false, solid: false });
+    A.map.rects.push({ x: X0, z: Z0, w: X1 - X0, d: Z1 - Z0, kind: 'building', label: 'Boone Pickens Stadium' });
+    A.box(X1 - X0 + .6, .8, .6, MAT.stone, (X0 + X1) / 2, H, Z0 + .3, { collide: false }); A.box(.6, .8, Z1 - Z0 + .6, MAT.stone, X1 - .3, H, (Z0 + Z1) / 2, { collide: false }); A.box(.6, .8, Z1 - Z0 + .6, MAT.stone, X0 + .3, H, (Z0 + Z1) / 2, { collide: false });
+    // light towers above the walls, visible from Main Street
+    for (const [x, z] of [[X0 + 6, Z0 + 6], [X1 - 6, Z0 + 6], [X0 + 6, Z1 - 8], [X1 - 6, Z1 - 8]]) { A.box(.8, 40, .8, MAT.metal, x, 0, z, { collide: false }); A.box(5, 2.5, 1, MAT.lightPanel, x, 40, z, { collide: false, solid: false }); }
+    // the main entrance on Knoblock Street: the stone arch with the name, glass doors, flags and a plaque
+    const ez = -106;
+    A.box(.3, .9, 12, MAT.stone, X1 + .15, 3, ez, { collide: false }); // stone lintel over the doors
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 18), MAT.stone); arch.position.set(X1 + 3.6, 9.4, ez); A.add(arch);
+    for (const dz of [-8.6, 8.6]) A.box(1, 9.4, 1, MAT.stone, X1 + 3.6, 0, ez + dz);
+    sign(A, 'BOONE PICKENS STADIUM', 16, 1.1, X1 + 4.25, 9.4, ez, Math.PI / 2, { bg: '#e1d2ad', fg: '#1d2328', w: 2048, h: 140, font: '700 104px Oswald, sans-serif' });
+    for (let i = 0; i < 5; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.6), MAT.warmGlass); d.position.set(X1 + .05, 1.3, ez - 4 + i * 2); d.rotation.y = Math.PI / 2; A.add(d); }
+    const flagMat = M({ map: canvasTex(256, 160, (g, w, h) => { g.fillStyle = '#e0541f'; g.fillRect(0, 0, w, h); g.fillStyle = '#F2F0E7'; g.fillRect(0, h - 18, w, 6); g.fillStyle = '#141619'; g.fillRect(0, h - 10, w, 10); }), side: THREE.DoubleSide });
+    for (const dz of [-14, -10.5, 10.5, 14]) { A.box(.12, 7, .12, MAT.metal, X1 + 6, 0, ez + dz); const f = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), flagMat); f.position.set(X1 + 6, 6.3, ez + dz - .95); f.rotation.y = Math.PI / 2; A.add(f); }
+    A.box(1.6, 1.2, 2.4, MAT.stone, X1 + 5.5, 0, ez); // plaque monument (no statue)
+    sign(A, 'BOONE PICKENS STADIUM · STILLWATER, OKLAHOMA', 2.2, .7, X1 + 6.31, .75, ez, Math.PI / 2, { bg: '#6b4a24', fg: '#e6c98a', w: 1024, h: 320, font: '700 54px Oswald, sans-serif' });
+    A.box(8, .15, 20, MAT.stone, X1 + 4, 0, ez, { cast: false, solid: false, map: { kind: 'walk' } });
+    A.door(X1 + 1, ez, 'Enter Boone Pickens Stadium (main gate)', 'stadium', 'gate1');
+    // numbered gates all around the outside walls
+    const gateMat = MAT.warmGlass;
+    for (const gt of STADIUM_GATES) {
+      if (gt.n === 1) { A.spawns = A.spawns || {}; continue; }
+      const [wall, at] = gt.outside;
+      const pos = wall === 'E' ? { x: X1, z: at, ry: Math.PI / 2, ox: 1, oz: 0 } : wall === 'W' ? { x: X0, z: at, ry: -Math.PI / 2, ox: -1, oz: 0 } : { x: at, z: Z0, ry: Math.PI, ox: 0, oz: -1 };
+      for (let i = -1; i <= 1; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), gateMat); d.position.set(pos.x + pos.ox * .05 + (pos.oz ? i * 1.7 : 0), 1.3, pos.z + pos.oz * .05 + (pos.ox ? i * 1.7 : 0)); d.rotation.y = pos.ry; A.add(d); }
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(pos.ox ? .3 : 6.2, .6, pos.ox ? 6.2 : .3), MAT.stone); fr.position.set(pos.x + pos.ox * .15, 2.9, pos.z + pos.oz * .15); A.add(fr);
+      sign(A, `GATE ${gt.n}`, 3.2, .7, pos.x + pos.ox * .32, 3.7, pos.z + pos.oz * .32, pos.ry, { bg: '#e1d2ad', fg: '#1d2328', w: 768, h: 168, font: '700 110px Oswald, sans-serif' });
+      A.door(pos.x + pos.ox * 1, pos.z + pos.oz * 1, `Enter Boone Pickens Stadium (gate ${gt.n})`, 'stadium', 'gate' + gt.n);
+      gateSpawns['gate' + gt.n] = { ...A.world(pos.x + pos.ox * 2.6, pos.z + pos.oz * 2.6), yaw: pos.ry };
+    }
+    // paved paths to the north and west gates
+    A.box(X1 - X0 + 16, .15, 8, MAT.stone, (X0 + X1) / 2, 0, Z0 - 4, { cast: false, solid: false, map: { kind: 'walk' } });
+    A.box(8, .15, Z1 - Z0 + 8, MAT.stone, X0 - 4, 0, (Z0 + Z1) / 2 - 4, { cast: false, solid: false, map: { kind: 'walk' } });
+    A.spots.stadiumDoor = A.world(X1 + 1.6, ez);
+    A.stadiumSpawn = { ...A.world(X1 + 2.6, ez), yaw: Math.PI / 2 };
+  }
 
   A.spots.start = { x: 8, z: 5.2, yaw: Math.PI * 1.5 };
   A.spawns = {
     fromArena: { ...A.world(-37, az1 + 2.4), yaw: 0 },
     fromMart: { ...A.world(19, shopZ0 - 2.6), yaw: Math.PI },
     fromHall: { ...A.world(37, shopZ0 - 2.6), yaw: Math.PI },
+    fromStadium: A.stadiumSpawn, gate1: A.stadiumSpawn, ...gateSpawns,
   };
-  A.labelsAt = [{ x: 0, z: -2, text: 'Main St' }, { x: 2, z: 40, text: 'Knoblock St' }];
+  A.labelsAt = [{ x: 0, z: -2, text: 'Main St' }, { x: 2, z: 40, text: 'Knoblock St' }, { x: 2, z: -120, text: 'Knoblock St' }];
   return A;
 }
 
@@ -497,6 +557,11 @@ function buildArena() {
   portal(0, L(3), CZ1 + .03, 0, 'SECTIONS 301 – 306'); A.door(0, CZ1 + .9, 'Go into the upper deck', 'bowl', 'topS', { y: L(3) });
   portal(0, L(3), CZ0 - .03, Math.PI, 'SECTIONS 315 – 320'); A.door(0, CZ0 - .9, 'Go into the upper deck', 'bowl', 'topN', { y: L(3) });
   // elevator bank on the south face, stopping at all three levels
+  // doors through the back of GIA into the stadium (the middle one is the main one)
+  for (const [x, key] of [[0, ''], [-20, 'W'], [20, 'E']]) {
+    portal(x, 0, OZ0 + .03, 0, 'BOONE PICKENS STADIUM'); A.door(x, OZ0 + .9, 'Go to Boone Pickens Stadium', 'stadium', 'fromArena' + key, { y: 0 });
+    A.spawns['fromStadium' + key] = { ...A.world(x, OZ0 + 1.9), yaw: 0, y: 0, place: 'Concourse · Level 1' };
+  }
   const LEVELS = ['Level 1 · Court', 'Level 2 · 200s concourse', 'Level 3 · Upper deck'];
   for (let n = 1; n <= 3; n++) {
     const y = L(n);
@@ -869,23 +934,23 @@ function buildBowl() {
   const chairMat = M({ color: '#141619', roughness: .5 });
   const chairs = [];
   for (const sgn of [-1, 1]) {
-    for (let x = .31; x <= 9.6; x += .62) chairs.push([sgn * x, zc + 9.6, Math.PI]);   // courtside seats along the south sideline
-    for (let x = 3.8; x <= 12.5; x += .62) chairs.push([sgn * x, zc - 9.9, 0]);       // team benches
+    for (let x = .31; x <= 9.6; x += .62) chairs.push([sgn * x, zc - 9.6, 0]);       // courtside seats along the north sideline
+    for (let x = 3.8; x <= 12.5; x += .62) chairs.push([sgn * x, zc + 9.9, Math.PI]); // team benches on the south side, by the court-level doors
   }
   const cb = new THREE.InstancedMesh(new THREE.BoxGeometry(.48, .5, .07), chairMat, chairs.length), cp = new THREE.InstancedMesh(new THREE.BoxGeometry(.48, .06, .46), chairMat, chairs.length);
   chairs.forEach(([x, z, ry], i) => { const f = Math.cos(ry); o3.rotation.set(0, ry, 0); o3.position.set(x, .72, z - f * .2); o3.updateMatrix(); cb.setMatrixAt(i, o3.matrix); o3.position.set(x, .46, z); o3.updateMatrix(); cp.setMatrixAt(i, o3.matrix); });
   A.add(cb); A.add(cp);
   legs(chairs.map(([x, z, ry]) => [x, 0, z, ry]));
-  for (const sgn of [-1, 1]) { A.collider(sgn > 0 ? 0 : -9.9, sgn > 0 ? 9.9 : 0, zc + 9.3, zc + 10, .9); A.collider(sgn > 0 ? 3.5 : -12.8, sgn > 0 ? 12.8 : -3.5, zc - 10.3, zc - 9.6, .9); }
-  A.box(6, .8, .75, M({ color: '#141619' }), 0, 0, zc - 9.95);
-  sign(A, "STILLWATER", 5.6, .5, 0, .45, zc - 9.56, 0, { bg: '#141619', fg: '#e2561e', w: 1024, h: 90, font: '700 64px Oswald, sans-serif' });
-  A.box(1.4, .9, .5, MAT.metal, -13.8, 0, zc - 9.9);
-  for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), M({ color: '#d0652b', roughness: .8 })); b.position.set(-14.1 + (i % 3) * .3, .98 + Math.floor(i / 3) * .25, zc - 9.9); b.castShadow = true; A.add(b); }
-  A.spots.waterStation = A.world(14, zc - 9.9);
-  A.box(.9, .8, .6, M({ color: '#6c7a80' }), 14, 0, zc - 9.9);
+  for (const sgn of [-1, 1]) { A.collider(sgn > 0 ? 0 : -9.9, sgn > 0 ? 9.9 : 0, zc - 10, zc - 9.3, .9); A.collider(sgn > 0 ? 3.5 : -12.8, sgn > 0 ? 12.8 : -3.5, zc + 9.6, zc + 10.3, .9); }
+  A.box(6, .8, .75, M({ color: '#141619' }), 0, 0, zc + 9.95);
+  sign(A, "STILLWATER", 5.6, .5, 0, .45, zc + 9.56, Math.PI, { bg: '#141619', fg: '#e2561e', w: 1024, h: 90, font: '700 64px Oswald, sans-serif' });
+  A.box(1.4, .9, .5, MAT.metal, -13.8, 0, zc + 9.9);
+  for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), M({ color: '#d0652b', roughness: .8 })); b.position.set(-14.1 + (i % 3) * .3, .98 + Math.floor(i / 3) * .25, zc + 9.9); b.castShadow = true; A.add(b); }
+  A.spots.waterStation = A.world(14, zc + 9.9);
+  A.box(.9, .8, .6, M({ color: '#6c7a80' }), 14, 0, zc + 9.9);
   A.waterCase = new THREE.Group();
   for (let i = 0; i < 6; i++) { const bt = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .24, 8), M({ color: '#9fd3f0', roughness: .1, transparent: true, opacity: .8 })); bt.position.set(-.1 + (i % 3) * .1, .92, -.06 + Math.floor(i / 3) * .12); A.waterCase.add(bt); }
-  A.waterCase.position.set(14, 0, zc - 9.9); A.waterCase.visible = false; A.add(A.waterCase);
+  A.waterCase.position.set(14, 0, zc + 9.9); A.waterCase.visible = false; A.add(A.waterCase);
 
   // ===== roof: trusses, court lights, banners, flag and a centre-hung scoreboard =====
   const truss = M({ color: '#0d0e10', roughness: .8 });
@@ -932,6 +997,160 @@ function buildBowl() {
 }
 
 /* ---------- CORNER MART ---------- */
+// Stadium gates: each numbered gate on the outside wall leads to its own door at field level.
+// inside: where the door is on the field wall (x, z, facing). outside: which wall and where along it.
+const STADIUM_GATES = [
+  { n: 1, name: 'Main gate', inside: [38, 'S'], outside: ['E', -106] },
+  { n: 2, name: 'Gate 2', inside: [-30, 'S'], outside: ['E', -80] },
+  { n: 3, name: 'Gate 3', inside: [0, 'S'], outside: ['E', -93] },
+  { n: 4, name: 'Gate 4', inside: [18, 'E'], outside: ['E', -134] },
+  { n: 5, name: 'Gate 5', inside: [-18, 'E'], outside: ['N', -30] },
+  { n: 6, name: 'Gate 6', inside: [30, 'N'], outside: ['N', -62] },
+  { n: 7, name: 'Gate 7', inside: [0, 'N'], outside: ['W', -125] },
+  { n: 8, name: 'Gate 8', inside: [-30, 'N'], outside: ['W', -92] },
+];
+/* ---------- BOONE PICKENS STADIUM (inside) ----------
+   Football stadium attached to the back of Gallagher-Iba Arena, as in real life: the west end-zone building
+   is the back of GIA. Field along x: west end (−x) is the GIA building, the east end has seating.
+   Original marks only (no university logos). */
+function buildStadium() {
+  const A = new Area('stadium', 'Boone Pickens Stadium', { x: 5000, z: 0 });
+  A.indoor = false; A.surface = 'concrete'; A.spawns = {};
+  const FL = 109.73, FW = 48.77, YD = 0.9144;            // field with end zones, width, one yard
+  const SX0 = -60, SX1 = 62, SZ = 30;                      // inner edge of the stands: west building face is at -62
+  // ground beyond the stadium so the sky and the ground meet nicely
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 300), MAT.grass); ground.rotation.x = -Math.PI / 2; ground.position.y = -.01; A.add(ground);
+  // field surround (dark turf) and the field itself
+  const surround = new THREE.Mesh(new THREE.PlaneGeometry(SX1 - SX0 + 2, 2 * SZ), M({ color: '#1d3a22', roughness: 1 })); surround.rotation.x = -Math.PI / 2; surround.position.set((SX0 + SX1) / 2 + 1, .005, 0); surround.receiveShadow = true; A.add(surround);
+  const s = 37.3, fieldTex = canvasTex(4096, Math.round(FW * s), (g, w, h) => {
+    // mown stripes every 5 yards, end zones in orange
+    for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#2f7d3b' : '#2a7235'; g.fillRect((10 * YD + i * 5 * YD) * s, 0, 5 * YD * s + 1, h); }
+    g.fillStyle = '#e2561e'; g.fillRect(0, 0, 10 * YD * s, h); g.fillRect(w - 10 * YD * s, 0, 10 * YD * s, h);
+    g.strokeStyle = '#f4f1e6'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#f4f1e6';
+    for (let yd = 0; yd <= 100; yd++) {
+      const x = (10 + yd) * YD * s;
+      if (yd % 5 === 0) g.fillRect(x - 4, 0, 8, h);
+      else { g.fillRect(x - 2, 6, 4, 22); g.fillRect(x - 2, h - 28, 4, 22); g.fillRect(x - 2, h / 2 - 6.1 * s - 11, 4, 22); g.fillRect(x - 2, h / 2 + 6.1 * s - 11, 4, 22); }
+    }
+    // yard numbers, both sidelines
+    g.font = `700 ${1.83 * s}px Oswald, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let n = 10; n <= 90; n += 10) {
+      const label = String(n <= 50 ? n : 100 - n), x = (10 + n) * YD * s;
+      g.save(); g.translate(x, h - 11 * YD * s); g.fillText(label.split('').join(' '), 0, 0); g.restore();
+      g.save(); g.translate(x, 11 * YD * s); g.rotate(Math.PI); g.fillText(label.split('').join(' '), 0, 0); g.restore();
+    }
+    // end zone lettering
+    g.fillStyle = '#141619'; g.font = `700 ${5.2 * s}px Oswald, sans-serif`;
+    for (const side of [-1, 1]) { g.save(); g.translate(side < 0 ? 5 * YD * s : w - 5 * YD * s, h / 2); g.rotate(side < 0 ? -Math.PI / 2 : Math.PI / 2); g.fillText('OKLAHOMA STATE', 0, 0); g.restore(); }
+    // midfield: an original "S" roundel
+    g.fillStyle = '#e2561e'; g.beginPath(); g.arc(w / 2, h / 2, 4.2 * s, 0, 7); g.fill(); g.lineWidth = 18; g.strokeStyle = '#141619'; g.stroke();
+    g.fillStyle = '#141619'; g.font = `italic 700 ${6 * s}px Oswald, sans-serif`; g.fillText('S', w / 2, h / 2 + 8);
+  });
+  fieldTex.wrapS = fieldTex.wrapT = THREE.ClampToEdgeWrapping; fieldTex.anisotropy = 8;
+  const fieldMesh = new THREE.Mesh(new THREE.PlaneGeometry(FL, FW), M({ map: fieldTex, roughness: .95 })); fieldMesh.rotation.x = -Math.PI / 2; fieldMesh.position.set(0, .01, 0); fieldMesh.receiveShadow = true; A.add(fieldMesh);
+  brand('field-center.png', fieldTex, (g, img, w, h) => { const bh = 8 * s, bw = bh * img.width / img.height; g.drawImage(img, (w - bw) / 2, (h - bh) / 2, bw, bh); });
+  A.map.rects.push({ x: -FL / 2, z: -FW / 2, w: FL, d: FW, kind: 'court', label: 'Field' });
+  // goalposts
+  const yellow = M({ color: '#f2c21b', roughness: .5 });
+  for (const side of [-1, 1]) {
+    const x = side * (FL / 2), gp = new THREE.Group();
+    const cyl = (r, h, px, py, pz, rx = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), yellow); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); m.castShadow = true; gp.add(m); };
+    cyl(.15, 3.05, side * 1.8, 1.52, 0); cyl(.12, 1.8, side * .9, 3.05, 0, 0, Math.PI / 2); cyl(.08, 5.64, 0, 3.05, 0, Math.PI / 2); cyl(.06, 9.1, 0, 3.05 + 4.55, 2.82); cyl(.06, 9.1, 0, 3.05 + 4.55, -2.82);
+    gp.position.set(x, 0, 0); A.add(gp); A.collider(x + side * 1.8 - .2, x + side * 1.8 + .2, -.2, .2, 3);
+  }
+  // seating: sloped seat sections with a seat-row texture over solid concrete
+  const seatTex = (back = '#e0541f') => { const t = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#8f8a83'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) { g.fillStyle = '#76716b'; g.fillRect(0, r * 64 + 58, w, 6); for (let c = 0; c < 16; c++) { g.fillStyle = back; g.fillRect(c * 32 + 3, r * 64 + 10, 26, 30); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(c * 32 + 3, r * 64 + 36, 26, 6); } } }); return t; };
+  const concrete2 = M({ color: '#8f8a83', roughness: .9 }), wallMat = M({ color: '#141619', roughness: .7 });
+  const section = (x0, x1, z0, z1, y0, y1, dir) => { // dir: which way the seats rise ('s','n','e')
+    const len = dir === 'e' ? z1 - z0 : x1 - x0, depth = dir === 'e' ? x1 - x0 : z1 - z0, rise = y1 - y0, slope = Math.hypot(depth, rise);
+    const t = seatTex(); t.repeat.set(len / (16 * .52), slope / (4 * .9)); t.needsUpdate = true;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, slope), M({ map: t, roughness: .85 }));
+    const ang = Math.atan2(rise, depth);
+    if (dir === 's') { m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.set(-Math.PI / 2 + ang, 0, 0); m.rotation.order = 'YXZ'; m.rotation.y = Math.PI; m.rotation.x = -(Math.PI / 2 - ang); }
+    if (dir === 'n') { m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.order = 'YXZ'; m.rotation.y = 0; m.rotation.x = -(Math.PI / 2 - ang); }
+    if (dir === 'e') { m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.order = 'YXZ'; m.rotation.y = -Math.PI / 2; m.rotation.x = -(Math.PI / 2 - ang); }
+    m.position.y += .03; m.receiveShadow = true; A.add(m);
+    // solid concrete under the seats: a wedge whose top is the seating slope
+    const prof = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(depth, 0), new THREE.Vector2(depth, y1), new THREE.Vector2(0, y0)]);
+    const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(prof, { depth: len, bevelEnabled: false }), concrete2); wedge.receiveShadow = true;
+    if (dir === 'n') { wedge.rotation.y = Math.PI / 2; wedge.position.set(x0, 0, z1); }
+    if (dir === 's') { wedge.rotation.y = -Math.PI / 2; wedge.position.set(x1, 0, z0); }
+    if (dir === 'e') { wedge.position.set(x0, 0, z0); }
+    A.add(wedge); A.solids.push(wedge);
+  };
+  // lower bowl: both sidelines and the east end
+  const LD = 21, LY0 = 2.4, LY1 = 11.6;
+  section(SX0, SX1, SZ, SZ + LD, LY0, LY1, 's'); section(SX0, SX1, -SZ - LD, -SZ, LY0, LY1, 'n'); section(SX1, SX1 + LD, -SZ, SZ, LY0, LY1, 'e');
+  // corners of the horseshoe, a step lower
+  for (const sz of [1, -1]) A.box(LD, LY1 - .3, LD, concrete2, SX1 + LD / 2, 0, sz * (SZ + LD / 2), { cast: false, collide: false });
+  // upper decks on both sidelines, with suites and a press box on top of the south side
+  const UD = 17, UY0 = 14.6, UY1 = 27;
+  section(SX0 + 6, SX1 - 4, SZ + LD + 2, SZ + LD + 2 + UD, UY0, UY1, 's'); section(SX0 + 6, SX1 - 4, -SZ - LD - 2 - UD, -SZ - LD - 2, UY0, UY1, 'n');
+  for (const sz of [1, -1]) {
+    A.box(SX1 - SX0 - 10, UY0 - .2, 2.2, concrete2, (SX0 + SX1) / 2 + 1, 0, sz * (SZ + LD + 1.1), { cast: false, collide: false }); // concourse level between the decks
+    A.box(SX1 - SX0 - 10, 2.2, .1, M({ color: '#d4d2cd' }), (SX0 + SX1) / 2 + 1, LY1, sz * (SZ + LD + .02), { collide: false, cast: false });
+  }
+  const suites = (sz) => { const z = sz * (SZ + LD + 2 + UD + 2.5); A.box(SX1 - SX0 - 14, 8, 5, M({ color: '#d4cbb8', roughness: .8 }), (SX0 + SX1) / 2 + 1, UY1, z, { collide: false, cast: false });
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(SX1 - SX0 - 16, 3.2), M({ color: '#1a2a33', roughness: .1, metalness: .6, emissive: '#0d1a22' })); gl.position.set((SX0 + SX1) / 2 + 1, UY1 + 4.2, z - sz * 2.52); gl.rotation.y = sz > 0 ? Math.PI : 0; A.add(gl); };
+  suites(1); suites(-1);
+  // the low black wall around the field (keeps you on the field), with a door on the south side
+  A.box(SX1 - SX0, 2.2, .4, wallMat, (SX0 + SX1) / 2, 0, SZ - .2); A.box(SX1 - SX0, 2.2, .4, wallMat, (SX0 + SX1) / 2, 0, -SZ + .2); A.box(.4, 2.2, 2 * SZ, wallMat, SX1 - .2, 0, 0);
+  const banner = (text, w, x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.2), M({ map: signTex(text, { bg: '#141619', fg: '#e2561e', w: 2048, h: 120, font: '700 84px Oswald, sans-serif' }) })); m.position.set(x, 1.1, z); m.rotation.y = ry; A.add(m); };
+  banner('BOONE PICKENS STADIUM   ·   STILLWATER, OKLAHOMA', 60, 0, SZ - .41, Math.PI); banner('BOONE PICKENS STADIUM   ·   STILLWATER, OKLAHOMA', 60, 0, -SZ + .41, 0); banner('STILLWATER', 30, SX1 - .41, 0, -Math.PI / 2);
+  // west end: the back of Gallagher-Iba Arena, brick and stone with a glass band and two video boards
+  const GX = -62, GH = 30, GW = 2 * (SZ + LD + 4);
+  const gia = canvasTex(2048, Math.round(2048 * GH / GW), (g, w, h) => {
+    const k = w / GW; g.fillStyle = '#9a4b2c'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 6) for (let x = (y / 6 % 2) * 7; x < w; x += 14) { g.fillStyle = `rgba(0,0,0,${.05 + Math.random() * .06})`; g.fillRect(x, y, 13, 1); }
+    g.fillStyle = '#d6c7a6'; g.fillRect(0, h - 4 * k, w, 1.2 * k); g.fillRect(0, h - 14 * k, w, 1.4 * k); g.fillRect(0, h - 22.5 * k, w, 7 * k);
+    for (const px of [.12, .3, .7, .88]) g.fillRect(px * w - 2 * k, 0, 4 * k, h);
+    g.fillStyle = '#1d2b33'; for (let x = .34 * w; x < .66 * w; x += 3.4 * k) g.fillRect(x, h - 21.8 * k, 2.6 * k, 5.6 * k);
+    for (let x = .35 * w; x < .65 * w; x += 4 * k) { g.fillRect(x, h - 11.5 * k, 3 * k, 6 * k); }
+    g.fillStyle = '#e8e2d2'; g.beginPath(); g.arc(.21 * w, h - 26.5 * k, 1.3 * k, 0, 7); g.arc(.79 * w, h - 26.5 * k, 1.3 * k, 0, 7); g.fill();
+    g.fillStyle = '#F2F0E7'; g.font = `700 ${1.6 * k}px Oswald, sans-serif`; g.textAlign = 'center'; g.fillText('GALLAGHER-IBA ARENA', w / 2, h - 13.2 * k);
+  });
+  A.box(8, GH, GW, M({ map: gia, roughness: .85 }), GX - 4, 0, 0, { map: { kind: 'building', label: 'Gallagher-Iba Arena (back)' } });
+  A.box(9, 2.5, GW + 1, M({ color: '#2d5a43', roughness: .7 }), GX - 4.5, GH, 0, { collide: false }); // green roof edge
+  const vb = (z) => { const fr = new THREE.Mesh(new THREE.BoxGeometry(.4, 7, 13), MAT.black); fr.position.set(GX + .2, 12, z); A.add(fr);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), M({ map: signTex('STILLWATER', { bg: '#c2410c', fg: '#F2F0E7', w: 1024, h: 512, font: 'italic 700 170px Oswald, sans-serif' }), emissive: '#ffffff', emissiveIntensity: .5 })); sc.position.set(GX + .42, 12, z); sc.rotation.y = Math.PI / 2; A.add(sc); };
+  vb(-30); vb(30);
+  // light towers and the flag
+  for (const [x, z] of [[SX0 + 8, SZ + LD + UD + 8], [SX0 + 8, -SZ - LD - UD - 8], [SX1 + LD + 2, SZ + LD + 2], [SX1 + LD + 2, -SZ - LD - 2]]) {
+    A.box(1.2, 48, 1.2, MAT.metal, x, 0, z, { collide: false });
+    const bank = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 9), MAT.lightPanel); bank.position.set(x, 50, z); bank.lookAt(0, 0, 0); A.add(bank);
+  }
+  const flag = canvasTex(380, 200, (g, w, h) => { for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#f2f0e7' : '#b22234'; g.fillRect(0, i * h / 13, w, h / 13 + 1); } g.fillStyle = '#3c3b6e'; g.fillRect(0, 0, w * .4, h * 7 / 13); g.fillStyle = '#fff'; for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) g.fillRect(8 + c * 24, 8 + r * 20, 4, 4); });
+  A.box(.3, 34, .3, MAT.metal, SX1 + LD - 2, 0, SZ + 4, { collide: false });
+  const fm = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.7), M({ map: flag, side: THREE.DoubleSide })); fm.position.set(SX1 + LD - 2 - 3.6, 32, SZ + 4); A.add(fm);
+  // doors: to the outside (south sideline), and into GIA through the west building
+  const portal = (x, z, ry, title, w = 3.4, h = 2.8) => { const g2 = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(w + .3, h + .2, .08), MAT.black); f.position.y = (h + .2) / 2; g2.add(f);
+    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M({ color: '#2b3136', metalness: .5, roughness: .4 })); leaf.position.set(0, h / 2, .05); g2.add(leaf);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.4, .5), M({ map: signTex(title, { bg: '#141619', fg: '#C8A665', w: 1024, h: 150, font: '700 88px Oswald, sans-serif' }) })); sg.position.set(0, h + .55, .06); g2.add(sg);
+    g2.position.set(x, 0, z); g2.rotation.y = ry; A.add(g2); };
+  const WALLS = { S: { ry: Math.PI, at: (p) => [p, SZ], into: (p, d) => [p, SZ - d], yaw: Math.PI }, N: { ry: 0, at: (p) => [p, -SZ], into: (p, d) => [p, -SZ + d], yaw: 0 }, E: { ry: -Math.PI / 2, at: (p) => [SX1, p], into: (p, d) => [SX1 - d, p], yaw: -Math.PI / 2 } };
+  const STREET = { E: 'KNOBLOCK STREET', N: 'NORTH PLAZA', W: 'WEST LOT' };
+  for (const gt of STADIUM_GATES) {
+    const wl = WALLS[gt.inside[1]], [wx, wz] = wl.at(gt.inside[0]), [dx, dz] = wl.into(gt.inside[0], 1.3), [sx, sz] = wl.into(gt.inside[0], 2.6);
+    const horiz = gt.inside[1] !== 'E';
+    A.box(horiz ? 8 : .45, 3.4, horiz ? .45 : 8, wallMat, horiz ? wx : wx - .2, 0, horiz ? (wz > 0 ? wz - .2 : wz + .2) : wz);
+    const [px, pz] = wl.into(gt.inside[0], .45); portal(px, pz, wl.ry, `GATE ${gt.n} · ${STREET[gt.outside[0]]}`);
+    A.door(dx, dz, `Go outside (gate ${gt.n})`, 'outside', 'gate' + gt.n);
+    A.spawns['gate' + gt.n] = { ...A.world(sx, sz), yaw: wl.yaw, place: 'Boone Pickens Stadium' };
+  }
+  A.spawns.fromStreet = A.spawns.gate1;
+  // three doors at the base of the GIA building lead into the arena's concourse
+  for (const [z, key] of [[0, ''], [-20, 'W'], [20, 'E']]) {
+    portal(GX + .05, z, Math.PI / 2, z ? 'GALLAGHER-IBA ARENA' : 'GALLAGHER-IBA ARENA · MAIN', 4, 3.2);
+    A.door(GX + .9, z, 'Go into Gallagher-Iba Arena', 'arena', 'fromStadium' + key);
+    A.spawns['fromArena' + key] = { ...A.world(GX + 2.6, z), yaw: Math.PI / 2, place: 'Boone Pickens Stadium' };
+  }
+  A.bounds = { minX: A.offset.x + GX + .5, maxX: A.offset.x + SX1 - .5, minZ: A.offset.z - SZ + .5, maxZ: A.offset.z + SZ - .5 }; // world coordinates
+  A.map.labels.push({ x: 0, z: SZ + 10, text: 'South stands' }, { x: 0, z: -SZ - 10, text: 'North stands' }, { x: GX - 4, z: 0, text: 'GIA' });
+  A.lightPreset = 'outside';
+  return A;
+}
+
 function buildMart() {
   const A = new Area('mart', 'Corner Mart', { x: 2000, z: 0 });
   A.surface = 'tile';
@@ -989,7 +1208,7 @@ function buildHall() {
     const bulb = new THREE.Mesh(new THREE.CircleGeometry(.45, 16), MAT.lampGlow); bulb.rotation.x = Math.PI / 2; bulb.position.set(x, 2.16, z); A.add(bulb);
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, 1.8, 4), MAT.black); cord.position.set(x, 3.3, z); A.add(cord);
     A.tables.push({ x, z, decor });
-    const pl = new THREE.PointLight('#ffe2b0', 28, 8, 1.4); pl.position.set(x, 2.05, z); A.add(pl); A.lights.push(pl);
+    const pl = new THREE.PointLight('#ffe2b0', 11, 7, 1.6); pl.position.set(x, 2.05, z); A.add(pl); A.lights.push(pl);
   });
   // cue rack on the west wall
   for (let i = 0; i < 8; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.012, .018, 1.47, 6), MAT.rail); c.position.set(-8.75, 1.2, 4 + i * .25); c.rotation.z = .05; A.add(c); }
@@ -1014,7 +1233,7 @@ function buildHall() {
 }
 
 export function buildWorld(scene) {
-  const areas = { outside: buildOutside(), arena: buildArena(), bowl: buildBowl(), mart: buildMart(), hall: buildHall() };
+  const areas = { outside: buildOutside(), arena: buildArena(), bowl: buildBowl(), stadium: buildStadium(), mart: buildMart(), hall: buildHall() };
   for (const a of Object.values(areas)) scene.add(a.group);
   return areas;
 }

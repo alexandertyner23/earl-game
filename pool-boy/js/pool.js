@@ -35,7 +35,7 @@ function ballTexture(n) {
 }
 const ballGeo = new THREE.SphereGeometry(R, 32, 20);
 export function makeBallMesh(n) {
-  const m = new THREE.Mesh(ballGeo, new THREE.MeshPhysicalMaterial({ map: ballTexture(n), roughness: .12, clearcoat: 1, clearcoatRoughness: .08 }));
+  const m = new THREE.Mesh(ballGeo, new THREE.MeshPhysicalMaterial({ map: ballTexture(n), roughness: .38, clearcoat: .35, clearcoatRoughness: .35, specularIntensity: .45 }));
   m.castShadow = true; return m;
 }
 // pockets in the physics frame: centre of the hole, and the capture radius
@@ -62,10 +62,10 @@ function cushionPolys() {
 const POLYS = cushionPolys();
 const SEGS = POLYS.flatMap(p => [[p[3], p[0]], [p[0], p[1]], [p[1], p[2]]]);
 
-export function makeTable({ cloth = '#17573b' } = {}) {
+export function makeTable({ cloth = '#0f4a30' } = {}) {
   const g = new THREE.Group();
   const toV = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
-  const clothMat = new THREE.MeshStandardMaterial({ color: cloth, roughness: .92 });
+  const clothMat = new THREE.MeshStandardMaterial({ color: cloth, roughness: 1 });
   const wood = new THREE.MeshStandardMaterial({ color: '#4a2c19', roughness: .45, metalness: .05 });
   const leather = new THREE.MeshStandardMaterial({ color: '#141210', roughness: .6 });
   // slate with six pocket holes
@@ -85,14 +85,33 @@ export function makeTable({ cloth = '#17573b' } = {}) {
   const RT = .13, RH = .05, top = SURF + .042;
   const rail = (x0, x1, y0, y1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0), RH, Math.abs(y1 - y0)), wood); m.position.copy(toV((x0 + x1) / 2, (y0 + y1) / 2, top - RH / 2 + .008)); m.castShadow = true; g.add(m); };
   const o = .05;
-  for (const sy of [1, -1]) { rail(-L / 2 + .07, -.075, sy * (W / 2 + o), sy * (W / 2 + o + RT)); rail(.075, L / 2 - .07, sy * (W / 2 + o), sy * (W / 2 + o + RT)); }
-  for (const sx of [1, -1]) rail(sx * (L / 2 + o), sx * (L / 2 + o + RT), -W / 2 + .07, W / 2 - .07);
-  // leather pocket covers
+  for (const sy of [1, -1]) { rail(-L / 2 + .085, -.085, sy * (W / 2 + o), sy * (W / 2 + o + RT)); rail(.085, L / 2 - .085, sy * (W / 2 + o), sy * (W / 2 + o + RT)); }
+  for (const sx of [1, -1]) rail(sx * (L / 2 + o), sx * (L / 2 + o + RT), -W / 2 + .085, W / 2 - .085);
+  // pocket covers: leather pieces that wrap each pocket opening and meet the rails, with a dark liner below
+  const coverTop = top + .003, CR = .068, xi = L / 2 + o, yi = W / 2 + o, xo = xi + RT, yo = yi + RT;
+  const arc = (cx, cy, a0, a1, n = 14) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cx + Math.cos(a) * CR, cy + Math.sin(a) * CR]; });
+  const coverMesh = (pts, sx, sy) => {
+    const sh2 = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x * sx, y * sy)));
+    const geo = new THREE.ExtrudeGeometry(sh2, { depth: RH, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, leather); m.position.y = coverTop - RH; m.castShadow = true; g.add(m);
+  };
+  { // corner (built for the +x,+y corner, mirrored to the other three)
+    const cx = L / 2 + .016, cy = W / 2 + .016, dyi = Math.sqrt(CR * CR - (xi - cx) ** 2), dxi = Math.sqrt(CR * CR - (yi - cy) ** 2);
+    const a1 = Math.atan2(yi - cy, -dxi), a2 = Math.atan2(-dyi, xi - cx);
+    const pts = [[xi, W / 2 - .085], [xo, W / 2 - .085], [xo, yo], [L / 2 - .085, yo], [L / 2 - .085, yi], ...arc(cx, cy, a1, a2), [xi, cy - dyi]];
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) coverMesh(pts, sx, sy);
+  }
+  { // side pockets
+    const cy = W / 2 + .046, a = Math.asin((yi - cy) / CR);
+    // the arc runs over the outside of the table, from the left edge of the opening to the right
+    const side = [[-.085, yi], ...arc(0, cy, Math.PI - a, a), [.085, yi], [.085, yo], [-.085, yo]];
+    for (const sy of [1, -1]) coverMesh(side, 1, sy);
+  }
+  const linerMat = new THREE.MeshStandardMaterial({ color: '#0b0a09', roughness: 1, side: THREE.DoubleSide });
   for (const p of POCKETS) {
-    const corner = !p.id.endsWith('s');
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(corner ? .09 : .085, corner ? .07 : .065, .1, 20, 1, true, 0, Math.PI * 2), leather);
-    cup.position.copy(toV(p.x + (corner ? Math.sign(p.x) * .03 : 0), p.y + Math.sign(p.y) * (corner ? .03 : .045), top - .05)); g.add(cup);
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(corner ? .062 : .066, 20), new THREE.MeshBasicMaterial({ color: '#050505' })); hole.rotation.x = -Math.PI / 2; hole.position.copy(toV(p.x, p.y, SURF - .03)); g.add(hole);
+    const corner = !p.id.endsWith('s'), r = corner ? .062 : .066;
+    const liner = new THREE.Mesh(new THREE.CylinderGeometry(r, r * .85, .16, 24, 1, true), linerMat); liner.position.copy(toV(p.x, p.y, SURF - .08)); g.add(liner);
+    const net = new THREE.Mesh(new THREE.CircleGeometry(r + .004, 24), new THREE.MeshBasicMaterial({ color: '#050505' })); net.rotation.x = -Math.PI / 2; net.position.copy(toV(p.x, p.y, SURF - .012)); g.add(net); // sits just under the slate so the table body never shows through
   }
   const pearl = new THREE.MeshStandardMaterial({ color: '#efe6cf', roughness: .3 });
   const dia = (x, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .003, 4), pearl); m.position.copy(toV(x, y, top + .009)); g.add(m); };
@@ -317,7 +336,7 @@ export class PoolGame {
     this.balls = rackBalls(); this.sim = new Sim(this.balls); this.open = true;
     for (const p of this.players) p.group = null;
     for (const n in this.ballMeshes) { const m = this.ballMeshes[n]; m.visible = true; m.scale.setScalar(1); m.quaternion.identity(); m.rotateY(Math.random() * 6); }
-    this.phase = 'place'; this.placeKitchen = true; this.isBreak = true; this.fouls = 0;
+    this.phase = 'place'; this.placeKitchen = true; this.isBreak = true; if (!this.cur().ai) this.onPlace?.(); this.fouls = 0;
     const cue = this.ball(0); cue.x = HEAD_X - .15; cue.y = 0;
     this.aim = 0; this.called = null; this.over = false;
     this.say(this.practice ? 'Practice rack. Place the cue ball behind the head string, then break.' : `${you(this.cur()) ? 'You break' : this.cur().name + ' breaks'}. Place the cue ball behind the head string.`);
@@ -440,7 +459,7 @@ export class PoolGame {
   /* ---- shooting ---- */
   shoot(power, ang, side, height) {
     const cue = this.ball(0); this.phase = 'roll'; this.shotLog = { first: null, railAfter: false, rails: new Set(), pots: [], cueOff: false };
-    this.calledAtShot = this.called ? { ...this.called } : null; this.wasBreak = this.isBreak;
+    this.calledAtShot = this.called ? { ...this.called } : null; this.wasBreak = this.isBreak; this.shotCam = this.view === 'cue' && this.camPos ? this.camPos.clone() : null;
     const speed = (this.isBreak ? 2 : .6) + power * (this.isBreak ? 6.4 : 6.2);
     strike(cue, speed, ang, side, height);
     if (!this.cur().ai && !this.tipsOff) { this.tipsOff = true; this.el.help.classList.add('hide'); this.el.call.classList.add('hide'); }
@@ -533,7 +552,7 @@ export class PoolGame {
   }
   beginTurn(ballInHand, kitchen) {
     this.called = null; this.spin = { a: 0, b: 0 }; this.drawSpin();
-    this.phase = ballInHand ? 'place' : 'aim'; this.placeKitchen = kitchen;
+    this.phase = ballInHand ? 'place' : 'aim'; this.placeKitchen = kitchen; if (ballInHand && !this.cur().ai) this.onPlace?.();
     if (ballInHand) { const cue = this.ball(0); if (!cue.on || cue.pocket) { cue.on = true; cue.pocket = null; cue.sink = 0; } if (kitchen) { cue.x = Math.min(cue.x, HEAD_X - .1); } this.placeMove(cue.x, cue.y); this.findFreeSpot(cue); }
     const p = this.cur(); this.wasOnEight = this.onEight(p); this.shotTargets = this.legalTargets(p).map(b => b.n);
     if (!ballInHand) this.aimAtNearest();
@@ -569,13 +588,15 @@ export class PoolGame {
     }
     const plan = this.aiPlan; this.aiPlan = null; this.aiT = null; this.aim = plan.ang;
     this.called = plan.call ? { ...plan.call, legal: true, manual: plan.call.ball } : null; this.updateCall();
-    const noise = (1 - p.skill) * .03 + .002, ang = plan.ang + (Math.random() + Math.random() - 1) * noise;
-    void cue; this.shoot(plan.power, ang, 0, plan.spin);
+    // aim error grows as skill drops; speed is misjudged a little too
+    const noise = .004 + (1 - p.skill) * .04, ang = plan.ang + (Math.random() + Math.random() + Math.random() - 1.5) * noise * 1.15;
+    const pow = Math.max(.08, Math.min(1, plan.power * (1 + (Math.random() - .5) * (1 - p.skill) * .6)));
+    void cue; this.shoot(pow, ang, 0, plan.spin);
   }
   planShot(p) {
     const cue = this.ball(0);
     if (this.isBreak) { const apex = this.balls.find(b => b.on && b.n !== 0 && Math.abs(b.y) < .01 && b.x < FOOT_X + .01) || this.ball(8); return { ang: Math.atan2(apex.y - cue.y, apex.x - cue.x), power: .97, spin: -.05, call: null }; }
-    const targets = this.legalTargets(p); let best = null;
+    const targets = this.legalTargets(p), cands = [];
     for (const t of targets) for (const pk of POCKETS) {
       const a = aimPoint(pk), dx = a.x - t.x, dy = a.y - t.y, dl = Math.hypot(dx, dy), ux = dx / dl, uy = dy / dl;
       const gx = t.x - ux * 2 * R, gy = t.y - uy * 2 * R, cx = gx - cue.x, cy = gy - cue.y, cl = Math.hypot(cx, cy);
@@ -585,9 +606,13 @@ export class PoolGame {
       if (pk.id.endsWith('s') && Math.abs(uy) < .55) continue;
       const score = cut * 2.2 + cl * .5 + dl * .7;
       const acc = MU_ROLL * G, vObj = Math.sqrt(2 * acc * dl + .3), vHit = vObj / Math.max(.3, Math.cos(cut)), v0 = Math.sqrt(vHit * vHit + 2 * acc * cl) * 1.3 + .25;
-      if (!best || score < best.score) best = { score, ang: Math.atan2(cy, cx), power: Math.max(.14, Math.min(.9, (v0 - .6) / 6.2)), spin: cut < .3 ? -.15 : 0, call: { ball: t.n, pocket: pk.id } };
+      cands.push({ score, ang: Math.atan2(cy, cx), power: Math.max(.14, Math.min(.9, (v0 - .6) / 6.2)), spin: cut < .3 ? -.15 : 0, call: { ball: t.n, pocket: pk.id } });
     }
-    if (best) return best;
+    if (cands.length && !(Math.random() < (1 - p.skill) * .2)) { // sometimes he just picks the wrong shot
+      cands.sort((a, b) => a.score - b.score);
+      const pick = Math.random() < (1 - p.skill) * .9 ? Math.min(cands.length - 1, 1 + Math.floor(Math.random() * 2)) : 0;
+      return cands[pick];
+    }
     // no clean pot: play a safe hit on the nearest legal ball, firm enough to reach a cushion
     targets.sort((a, b) => Math.hypot(a.x - cue.x, a.y - cue.y) - Math.hypot(b.x - cue.x, b.y - cue.y));
     const t = targets.find(t => pathClear(this.balls, cue.x, cue.y, t.x, t.y, [0, t.n])) || targets[0];
@@ -650,24 +675,29 @@ export class PoolGame {
     const cam = this.camera, o = this.origin, cue = this.ball(0), cuePos = this.toV(cue.x, cue.y, R).add(o);
     let pos, look;
     const aspect = innerWidth / innerHeight;
-    if (this.view === 'top' || this.phase === 'place' && this.view === 'top') {
+    const placing = this.phase === 'place' && !this.cur().ai;
+    if (this.view === 'top' || placing) {
       const vfov = cam.fov * Math.PI / 180, h = Math.max((W / 2 + .3) / Math.tan(vfov / 2), (L / 2 + .3) / (Math.tan(vfov / 2) * aspect));
       pos = new THREE.Vector3(o.x, o.y + SURF + h, o.z + .0001); look = new THREE.Vector3(o.x, o.y + SURF, o.z); cam.up.set(0, 0, -1);
     } else {
       cam.up.set(0, 1, 0);
       const rolling = this.phase === 'roll' || this.phase === 'wait' || this.over;
-      if (rolling) { // rise up and watch the table
-        const d = this.lastShotCam || { ang: this.aim };
-        const back = 1.6, h = 1.35; pos = new THREE.Vector3(o.x - Math.cos(d.ang) * back, o.y + SURF + h, o.z + Math.sin(d.ang) * back);
-        look = new THREE.Vector3(o.x + Math.cos(d.ang) * .3, o.y + SURF, o.z - Math.sin(d.ang) * .3);
+      if (rolling) { // ease up from where the shot was taken and keep the moving balls in view
+        const base = this.shotCam || this.camPos || cuePos, d = this.lastShotCam || { ang: this.aim };
+        pos = base.clone().add(new THREE.Vector3(-Math.cos(d.ang) * .35, .55, Math.sin(d.ang) * .35));
+        const mv = this.balls.filter(b => b.on && Math.hypot(b.vx, b.vy) > .02); const focus = mv.length ? mv : [cue];
+        const fx = focus.reduce((a, b) => a + b.x, 0) / focus.length, fy = focus.reduce((a, b) => a + b.y, 0) / focus.length;
+        const want = this.toV(fx * .6, fy * .6, 0).add(o); this.rollLook = this.rollLook ? this.rollLook.lerp(want, Math.min(1, dt * 2.5)) : want;
+        look = this.rollLook;
       } else {
+        this.rollLook = null;
         this.lastShotCam = { ang: this.aim };
         const dist = .55 + this.camPitch * .9, h = .06 + this.camPitch * 1.0, dx = Math.cos(this.aim), dy = Math.sin(this.aim);
         pos = cuePos.clone().add(new THREE.Vector3(-dx * dist, h, dy * dist));
         look = cuePos.clone().add(new THREE.Vector3(dx * .55, -.02, -dy * .55));
       }
     }
-    const k = Math.min(1, dt * 6); this.camPos = this.camPos ? this.camPos.lerp(pos, k) : pos.clone(); this.camLook = this.camLook ? this.camLook.lerp(look, k) : look.clone();
+    const k = Math.min(1, dt * (this.phase === 'roll' ? 3 : 5)); this.camPos = this.camPos ? this.camPos.lerp(pos, k) : pos.clone(); this.camLook = this.camLook ? this.camLook.lerp(look, k) : look.clone();
     cam.position.copy(this.camPos); cam.lookAt(this.camLook);
   }
   drawSpin() {
