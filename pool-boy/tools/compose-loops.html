@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Pool Boy music loops</title></head>
+<body>
+<p>Composes the two in-game music loops with the same instruments as the main theme, "Rise".
+Run <code>render('outside')</code> or <code>render('inside')</code>; each returns a seamless stereo loop.</p>
+<script>
+/* Shared helpers from the main theme */
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const inRange=(m,lo)=>{while(m<lo)m+=12;while(m>=lo+12)m-=12;return m};
+const CH={D:[50,'M'],A:[45,'M'],Bm:[47,'m'],G:[43,'M'],Em:[52,'m'],Fsm:[42,'m']};
+const triad=c=>[0,c[1]==='m'?3:4,7].map(x=>x+c[0]);
+const voice=(c,lo)=>triad(c).map(m=>inRange(m,lo)).sort((a,b)=>a-b);
+
+/* ---------- SCORES ---------- */
+// Outside: a sunny walking version of the theme. 32 bars at 96 bpm.
+function outside(){
+  const BPM=96,BEAT=60/BPM,BAR=BEAT*4,prog=['D','A','Bm','G'],Q=[];const r=rng(11);
+  const at=(n,...a)=>Q.push([a[0],n,a]);
+  const MEL=[[[66,1],[69,1],[74,2]],[[73,1],[71,1],[69,2]],[[71,1],[74,1],[73,1],[71,1]],[[69,3]],
+             [[66,1],[69,1],[74,1],[76,1]],[[78,2],[76,1],[73,1]],[[74,1],[73,1],[71,1],[69,1]],[[57,1],[62,1],[64,1],[66,1]]];
+  const BARS=32;
+  for(let i=0;i<BARS;i++){
+    const c=CH[prog[i%4]],t=i*BAR,sec=Math.floor(i/8),third=c[1]==='m'?3:4,rr=inRange(c[0],50);
+    voice(c,57).forEach((m,j)=>at('pad',t,m,BAR+.05,sec===2?.22:.3,(j-1)*.5,1500,.5,1));
+    at('bass',t,inRange(c[0],38),BEAT*.9,.5);at('bass',t+2*BEAT,inRange(c[0],38)+7>49?inRange(c[0],38)-5:inRange(c[0],38)+7,BEAT*.9,.42);
+    // pizzicato strings: root-5-8-5 in eighths
+    [0,7,12,7,0,7,third+12,7].forEach((x,s)=>at('spicc',t+s*BEAT/2+r()*.01,rr+x,s%2?.28:.36,-.3));
+    // light piano offbeat chords
+    if(sec!==2)[1,3].forEach(b=>voice(c,62).forEach(m=>at('piano',t+b*BEAT+r()*.01,m,BEAT*.4,.16,.25)));
+    // clicks of pool balls and a soft shaker
+    for(let s=0;s<8;s++)if(r()<(sec===2?.5:.3))at('drop',t+s*BEAT/2+BEAT/4,c[0]+24+[0,third,7,12][Math.floor(r()*4)],.5+r()*.4,(r()*2-1)*.7);
+    for(let s=0;s<16;s++)at('shaker',t+s*BEAT/4,s%4===2?.5:.22);
+    // the tune
+    const m=MEL[i%8];let beat=0;for(const [n,b] of m){if(n!==null){
+      if(sec===0)at('piano',t+beat*BEAT,n+12,b*BEAT*.95,.38,.1);
+      if(sec===1)at('pad',t+beat*BEAT,n,b*BEAT,.55,.1,2600,.08,.4);
+      if(sec===3){at('piano',t+beat*BEAT,n+12,b*BEAT*.95,.36,.1);at('pad',t+beat*BEAT,n,b*BEAT,.45,-.1,2600,.08,.4)}}beat+=b}
+  }
+  return {Q,len:BARS*BAR};
+}
+// Inside: calm and warm, for shops and the arena. 32 bars at 70 bpm.
+function inside(){
+  const BPM=70,BEAT=60/BPM,BAR=BEAT*4,prog=['G','D','Em','A'],Q=[];const r=rng(23);
+  const at=(n,...a)=>Q.push([a[0],n,a]);
+  const MEL=[[[62,2],[66,1],[64,1]],[[62,2],[59,2]],[[57,1],[62,1],[64,1],[66,1]],[[64,4]]];
+  const BARS=32;
+  for(let i=0;i<BARS;i++){
+    const c=CH[prog[i%4]],t=i*BAR,sec=Math.floor(i/8),third=c[1]==='m'?3:4,rr=inRange(c[0],50);
+    voice(c,55).forEach((m,j)=>at('pad',t,m,BAR+.05,.32,(j-1)*.5,1100,1.2,1.6));
+    if(sec>=2)voice(c,67).forEach((m,j)=>at('pad',t,m,BAR+.05,.14,(1-j)*.5,1500,1.5,1.6));
+    at('bass',t,inRange(c[0],38),BAR,.3);
+    const pat=sec%2?[0,7,third+12,7]:[0,third+12,7,12];
+    pat.forEach((x,s)=>at('piano',t+s*BEAT+r()*.015,rr+x,BEAT*1.6,.2+r()*.05,(s%2?.3:-.3)));
+    if(r()<.5)at('drop',t+(1+Math.floor(r()*3))*BEAT+BEAT/2,c[0]+24+[0,third,7][Math.floor(r()*3)],.35,(r()*2-1)*.6);
+    if(sec===1||sec===3){const m=MEL[i%4];let beat=0;for(const [n,b] of m){at('piano',t+beat*BEAT,n+12,b*BEAT,.3,.1);beat+=b}}
+  }
+  return {Q,len:BARS*BAR};
+}
+const SCORES={outside,inside};
+
+/* ---------- RENDER ---------- */
+async function render(name){
+  const {Q,len}=SCORES[name]();const TAIL=6;const TOTAL=len+TAIL;
+  const SR=44100;
+  const ctx=new OfflineAudioContext(2,Math.ceil(TOTAL*SR),SR);
+  const comp=ctx.createDynamicsCompressor();
+  comp.threshold.value=-20;comp.knee.value=12;comp.ratio.value=3;comp.attack.value=.012;comp.release.value=.3;
+  comp.connect(ctx.destination);
+  const cond=ctx.createGain();cond.connect(comp);
+  // reverb
+  const irLen=Math.floor(SR*4.2), ir=ctx.createBuffer(2,irLen,SR), r0=rng(7);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);let lp=0;for(let i=0;i<irLen;i++){const t=i/SR;const a=.25+.7*Math.min(1,t/3);lp=lp*a+(r0()*2-1)*(1-a);d[i]=(t<.02?0:lp*Math.exp(-t*1.7))*2.2}}
+  const verb=ctx.createConvolver();verb.buffer=ir;
+  const wet=ctx.createGain();wet.gain.value=.55;verb.connect(wet);wet.connect(cond);
+  const bus=(g,send)=>{const n=ctx.createGain();n.gain.value=g;n.connect(cond);const s=ctx.createGain();s.gain.value=send;n.connect(s);s.connect(verb);return n};
+  const B={piano:bus(.9,.45),pad:bus(.75,.5),spicc:bus(.5,.28),brass:bus(.8,.38),bass:bus(.95,.15),choir:bus(.8,.6),taiko:bus(1,.32),drop:bus(.55,.7),fx:bus(.45,.55),braam:bus(.75,.35)};
+  const noise=ctx.createBuffer(1,SR*2,SR);{const d=noise.getChannelData(0),r=rng(3);for(let i=0;i<d.length;i++)d[i]=r()*2-1}
+  const pan=(node,p,out)=>{const s=ctx.createStereoPanner();s.pan.value=Math.max(-1,Math.min(1,p));node.connect(s);s.connect(out);return s};
+  const O=(type,f,t0,t1,det=0)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=f;o.detune.value=det;o.start(t0);o.stop(t1);return o};
+  const N=(t0,t1)=>{const s=ctx.createBufferSource();s.buffer=noise;s.loop=true;s.start(t0,Math.random()*1.5);s.stop(t1);return s};
+  const LP=(f,q=.7,type='lowpass')=>{const x=ctx.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x};
+  const vib=(t0,t1,rate,depth,targets,delay=0)=>{const l=O('sine',rate,t0,t1);const g=ctx.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(depth,t0+delay+.4);l.connect(g);targets.forEach(o=>g.connect(o.detune))};
+  const pianoR=(t,m,dur,v,p=0)=>{const f=mtof(m),end=t+dur+2.5;
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.5,t+.004);g.gain.setTargetAtTime(v*.18,t+.006,.35);g.gain.setTargetAtTime(0,t+.4,1.4);g.gain.setTargetAtTime(0,t+dur,.25);
+    const f1=LP(1800+v*3500);
+    const a=O('sine',f,t,end),b=O('triangle',f*2,t,end,4),c=O('sine',f*3,t,end,-3);
+    const gb=ctx.createGain();gb.gain.value=.16;const gc=ctx.createGain();gc.gain.value=.05;
+    a.connect(f1);b.connect(gb);gb.connect(f1);c.connect(gc);gc.connect(f1);f1.connect(g);pan(g,p,B.piano)};
+
+  const padR=(t,m,dur,v,p=0,cut=2000,att=.8,rel=1.3)=>{const f=mtof(m),end=t+dur+rel*3;
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.1,t+att);g.gain.setValueAtTime(v*.1,t+dur);g.gain.setTargetAtTime(0,t+dur,rel/3);
+    const fl=LP(cut);const os=[-9,0,9].map(d=>O('sawtooth',f,t,end,d+(Math.random()*4-2)));os.forEach(o=>o.connect(fl));vib(t,end,5.1+Math.random(),7,os,.3);fl.connect(g);pan(g,p,B.pad)};
+
+  const spiccR=(t,m,v,p=0)=>{const f=mtof(m),end=t+.6;
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.2,t+.006);g.gain.setTargetAtTime(0,t+.02,.07);
+    const fl=LP(500+v*3800,1.2);fl.frequency.setTargetAtTime(700,t+.01,.08);
+    [O('sawtooth',f,t,end,-6),O('sawtooth',f,t,end,6)].forEach(o=>o.connect(fl));fl.connect(g);pan(g,p,B.spicc)};
+
+  const brassR=(t,m,dur,v,p=0,out=B.brass)=>{const f=mtof(m),end=t+dur+1.2;
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.14,t+.08);g.gain.setValueAtTime(v*.14,t+dur);g.gain.setTargetAtTime(0,t+dur,.16);
+    const fl=LP(250,1.6);fl.frequency.setValueAtTime(250,t);fl.frequency.linearRampToValueAtTime(600+2600*v,t+.13);fl.frequency.setTargetAtTime(450+1600*v,t+.14,.45);
+    const os=[O('sawtooth',f,t,end,-4),O('sawtooth',f,t,end,5)];os.forEach(o=>o.connect(fl));if(dur>.9)vib(t,end,5,6,os,.45);fl.connect(g);pan(g,p,out)};
+
+  const bassR=(t,m,dur,v)=>{const f=mtof(m),end=t+dur+1.5;
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.22,t+.15);g.gain.setValueAtTime(v*.22,t+dur);g.gain.setTargetAtTime(0,t+dur,.3);
+    const fl=LP(260+v*420);O('sawtooth',f,t,end).connect(fl);const s=O('sine',f,t,end);const sg=ctx.createGain();sg.gain.value=.8;s.connect(sg);sg.connect(g);fl.connect(g);g.connect(B.bass)};
+
+  const choirR=(t,m,dur,v,p=0)=>{const f=mtof(m),end=t+dur+5;
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.55,t+1.1);g.gain.setValueAtTime(v*.55,t+dur);g.gain.setTargetAtTime(0,t+dur,.5);
+    const os=[O('sawtooth',f,t,end,-7),O('sawtooth',f,t,end,7)];vib(t,end,4.6,9,os,.6);
+    [[750,5,1],[1150,7,.6],[2800,9,.25]].forEach(([fr,q,a])=>{const bp=LP(fr,q,'bandpass');const ga=ctx.createGain();ga.gain.value=a;os.forEach(o=>o.connect(bp));bp.connect(ga);ga.connect(g)});pan(g,p,B.choir)};
+
+  const taikoR=(t,v,big=false,p=0)=>{const end=t+(big?4:1.5);
+    const o=O('sine',big?72:118,t,end);o.frequency.exponentialRampToValueAtTime(big?30:48,t+(big?1.3:.38));
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.9,t+.003);g.gain.setTargetAtTime(0,t+.01,big?.9:.26);o.connect(g);
+    const n=N(t,t+.4),fl=LP(big?700:1300),ng=ctx.createGain();ng.gain.setValueAtTime(v*.55,t);ng.gain.setTargetAtTime(0,t,.035);n.connect(fl);fl.connect(ng);ng.connect(g);pan(g,p,B.taiko)};
+
+  const dropR=(t,m,v,p)=>{const f=mtof(m);/* a pool-ball click, tuned to the chord */
+    const g=ctx.createGain();g.gain.value=1;pan(g,p,B.drop);
+    const o=O('sine',f,t,t+.45),og=ctx.createGain();og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(v*.24,t+.002);og.gain.setTargetAtTime(0,t+.004,.07);o.connect(og);og.connect(g);
+    const o2=O('sine',f*2.76,t,t+.2),g2=ctx.createGain();g2.gain.setValueAtTime(v*.07,t);g2.gain.setTargetAtTime(0,t,.018);o2.connect(g2);g2.connect(g);
+    const n=N(t,t+.05),bp=LP(3400,1.4,'bandpass'),ng=ctx.createGain();ng.gain.setValueAtTime(v*.5,t);ng.gain.setTargetAtTime(0,t,.005);n.connect(bp);bp.connect(ng);ng.connect(g)};
+
+  const riserR=(t,dur,v)=>{const n=N(t,t+dur+.1),bp=LP(300,2.2,'bandpass');bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(7500,t+dur);
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+dur);g.gain.linearRampToValueAtTime(0,t+dur+.05);n.connect(bp);bp.connect(g);g.connect(B.fx)};
+  const swellR=(t,dur,v)=>{const n=N(t,t+dur+.1),hp=LP(4500,.7,'highpass');const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+dur);g.gain.linearRampToValueAtTime(0,t+dur+.04);n.connect(hp);hp.connect(g);g.connect(B.fx)};
+  const crashR=(t,v)=>{const n=N(t,t+5),hp=LP(5200,.7,'highpass');const g=ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.setTargetAtTime(0,t,1);n.connect(hp);hp.connect(g);pan(g,.25,B.fx)};
+  const shaper=ctx.createWaveShaper();{const c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(2.6*x)}shaper.curve=c}shaper.connect(B.braam);
+  const braamR=(t,dur,root,v)=>{const end=t+dur+3;const fl=LP(110,2);fl.frequency.setValueAtTime(110,t);fl.frequency.linearRampToValueAtTime(1900,t+.4);fl.frequency.setTargetAtTime(380,t+.45,1.1);
+    const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.2,t+.06);g.gain.setValueAtTime(v*.2,t+dur);g.gain.setTargetAtTime(0,t+dur,.6);
+    [root-24,root-12,root-5,root].forEach(m=>[-10,10].forEach(d=>O('sawtooth',mtof(m),t,end,d).connect(fl)));fl.connect(g);g.connect(shaper)};
+
+  const shakerR=(t,v)=>{const n=N(t,t+.12),hp=LP(7500,.8,'highpass');const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.07,t+.004);g.gain.setTargetAtTime(0,t+.006,.025);n.connect(hp);hp.connect(g);pan(g,.35,B.fx)};
+  const R={piano:pianoR,pad:padR,spicc:spiccR,brass:brassR,bass:bassR,choir:choirR,taiko:taikoR,drop:dropR,riser:riserR,swell:swellR,crash:crashR,braam:braamR,shaker:shakerR};
+  Q.sort((a,b)=>a[0]-b[0]);let qi=0;
+  const build=until=>{while(qi<Q.length&&Q[qi][0]<until){const [,n,a]=Q[qi++];R[n](...a)}};
+  build(2);
+  const hop=k=>ctx.suspend(k).then(()=>{build(k+2);if(k+1<TOTAL)hop(k+1);ctx.resume()});
+  hop(1);
+  const buf=await ctx.startRendering();
+  // fold the tail back onto the start so the loop is seamless
+  const L=Math.round(len*SR),out=new AudioBuffer({length:L,numberOfChannels:2,sampleRate:SR});
+  let peak=0;
+  for(let c=0;c<2;c++){const d=buf.getChannelData(c),o=out.getChannelData(c);for(let i=0;i<L;i++){o[i]=d[i]+(i+L<d.length?d[i+L]:0);peak=Math.max(peak,Math.abs(o[i]))}}
+  const gain=.8/(peak||1);for(let c=0;c<2;c++){const o=out.getChannelData(c);for(let i=0;i<L;i++)o[i]*=gain}
+  return out;
+}
+</script></body></html>

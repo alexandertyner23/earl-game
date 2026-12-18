@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pool Boy theme: three new versions</title>
+<meta name="claude:search" content="Three new original orchestral versions of the Pool Boy main theme to compare and pick from: Break Point, The Long Shot and Run the Table. Each has its own key, tempo and melody with the same hopeful, Hans Zimmer inspired feel and a heavier bass. Each card has a player with its sections, plus the original Rise for comparison.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--deep:#101820;--slate:#1B282E;--felt:#234A3A;--emerald:#52C88C;--foam:#F2F0E7;--sun:#C8A665;--soft:#AAB7B6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(ellipse at 50% -10%,#1d3a2e 0,var(--deep) 60%) fixed;color:var(--foam);font:16px/1.55 Outfit,system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:clamp(24px,5vw,56px) 16px 64px}
+.kicker{margin:0;color:var(--soft);font-weight:600}
+h1{margin:6px 0 10px;font:400 clamp(56px,10vw,110px)/.9 'Bebas Neue',Impact,sans-serif}
+.lede{margin:0 0 28px;max-width:62ch;color:#dfe3dc;font-size:18px}
+.cards{display:grid;gap:18px}
+.card{background:rgba(27,40,46,.92);border:1px solid rgba(242,240,231,.1);border-radius:18px;padding:clamp(18px,3vw,28px);display:grid;grid-template-columns:auto 1fr;gap:18px 22px;align-items:start}
+.card.playing{border-color:var(--emerald);box-shadow:0 0 0 1px var(--emerald),0 18px 50px rgba(0,0,0,.35)}
+.num{font:400 64px/.8 'Bebas Neue',sans-serif;color:var(--sun)}
+.head h2{margin:0;font:400 46px/1 'Bebas Neue',sans-serif}
+.meta{color:var(--soft);font-weight:600;font-size:14px;margin:2px 0 8px}
+.head p{margin:0;color:#dfe3dc;max-width:64ch}
+.deck{grid-column:1/-1;display:flex;align-items:center;gap:16px}
+.play{flex:none;width:64px;height:64px;border-radius:50%;border:0;background:var(--sun);color:#101820;cursor:pointer;display:grid;place-items:center}
+.play:focus-visible,.seg:focus-visible,.pick:focus-visible,ol button:focus-visible{outline:3px solid var(--foam);outline-offset:3px}
+.play svg{width:26px;height:26px}
+.track{flex:1;display:flex;gap:3px;height:46px;cursor:pointer;user-select:none;touch-action:none}
+.seg{position:relative;flex-basis:0;background:rgba(242,240,231,.1);border-radius:6px;overflow:hidden;display:flex;align-items:flex-end;padding:5px 7px}
+.seg b{position:absolute;inset:0;width:0;background:rgba(82,200,140,.5)}
+.seg span{position:relative;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg.on{box-shadow:inset 0 0 0 2px var(--emerald)}
+.time{flex:none;font-variant-numeric:tabular-nums;color:var(--soft);font-weight:600;width:92px;text-align:right}
+details{grid-column:1/-1}
+summary{cursor:pointer;color:var(--sun);font-weight:700}
+ol{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+ol li{display:grid;grid-template-columns:3.4em 1fr;gap:10px}
+ol button{all:unset;cursor:pointer;color:var(--sun);font-weight:800;font-variant-numeric:tabular-nums}
+ol strong{color:var(--foam)} ol em{font-style:normal;color:var(--soft)}
+.pick{justify-self:start;grid-column:1/-1;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid var(--sun);background:none;color:var(--sun);font:800 15px Outfit,sans-serif;cursor:pointer}
+.pick[aria-pressed=true]{background:var(--sun);color:#101820}
+.original{opacity:.85}
+.note{color:var(--soft);font-size:14px;margin-top:26px}
+@media(max-width:640px){.card{grid-template-columns:1fr}.num{display:none}.seg span{display:none}.time{width:auto}}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Pool Boy: The First Shot · main theme</p>
+  <h1>Pick the theme</h1>
+  <p class="lede">Three new pieces, each with its own melody, key and tempo, all built on the same idea as Rise: start small, keep reaching upward, and end somewhere bigger than you began. Each one has a heavier low end: a deep sub-bass hit on the big downbeats, a louder bass section and driving low strings.</p>
+  <div class="cards" id="cards"></div>
+  <p class="note">Original music, composed in code for Pool Boy. Mark the one you like with "This one", then tell me in the chat which you picked.</p>
+</main>
+<script>
+const SONGS = [
+  { id: 'break-point', n: 1, title: 'Break Point', meta: 'C major · 72 BPM' },
+  { id: 'long-shot', n: 2, title: 'The Long Shot', meta: 'E major · 96 BPM' },
+  { id: 'run-the-table', n: 3, title: 'Run the Table', meta: 'B-flat major · 66 BPM' },
+];
+const PLAY = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 9l18 11-18 11z" fill="currentColor"/></svg>';
+const PAUSE = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="9" width="6" height="22" rx="1.5" fill="currentColor"/><rect x="23" y="9" width="6" height="22" rx="1.5" fill="currentColor"/></svg>';
+const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const cards = document.getElementById('cards'), players = [];
+let picked = localStorage.getItem('poolboy.themePick');
+async function setup(song, original = false) {
+  const info = original ? { blurb: 'The first version, for comparison.', duration: 196, sections: [{ name: 'First break', start: 0, note: 'Piano and clicking pool balls.' }, { name: 'First lap', start: 25.3, note: 'A horn takes the melody.' }, { name: 'The climb', start: 50.5, note: 'Strings pulse, drums wake up.' }, { name: 'Rise', start: 75.8, note: 'Full orchestra and choir.' }, { name: 'Catch your breath', start: 126.3, note: 'Piano and clicks.' }, { name: 'Higher', start: 138.9, note: 'A step higher.' }, { name: 'Home', start: 176.8, note: 'Piano, at peace.' }] }
+    : await (await fetch(song.id + '.json')).json();
+  const el = document.createElement('section'); el.className = 'card' + (original ? ' original' : ''); el.setAttribute('aria-label', song.title);
+  const audio = new Audio(original ? 'rise.mp3' : song.id + '.mp3'); audio.preload = 'metadata';
+  if (original) audio.addEventListener('error', () => { if (!audio.src.includes('../')) audio.src = '../rise.mp3'; }, { once: true });
+  const dur = () => audio.duration || info.duration;
+  el.innerHTML = `<div class="num">${original ? '·' : song.n}</div>
+    <div class="head"><h2>${song.title}</h2><div class="meta">${song.meta || ''}${original ? '' : ' · ' + fmt(info.duration)}</div><p>${info.blurb}</p></div>
+    <div class="deck"><button class="play" aria-label="Play ${song.title}">${PLAY}</button>
+      <div class="track" role="slider" tabindex="0" aria-label="Position in ${song.title}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div><span class="time">0:00 / ${fmt(info.duration)}</span></div>
+    <details><summary>Sections</summary><ol>${info.sections.map(s => `<li><button data-t="${s.start}" aria-label="Play ${song.title} from ${s.name}">${fmt(s.start)}</button><div><strong>${s.name}</strong> <em>${s.note}</em></div></li>`).join('')}</ol></details>
+    ${original ? '' : `<button class="pick" aria-pressed="${picked === song.id}">This one</button>`}`;
+  cards.append(el);
+  const track = el.querySelector('.track'), play = el.querySelector('.play'), time = el.querySelector('.time');
+  const secs = info.sections.map((s, i) => ({ ...s, end: info.sections[i + 1]?.start ?? info.duration }));
+  track.innerHTML = secs.map(s => `<div class="seg" style="flex-grow:${(s.end - s.start).toFixed(1)}"><b></b><span>${s.name}</span></div>`).join('');
+  const segs = [...track.children];
+  const P = { el, audio, play };
+  players.push(P);
+  const draw = () => { const t = audio.currentTime; secs.forEach((s, i) => { const f = Math.max(0, Math.min(1, (t - s.start) / (s.end - s.start))); segs[i].firstChild.style.width = f * 100 + '%'; segs[i].classList.toggle('on', t >= s.start && t < s.end && !audio.paused); }); time.textContent = `${fmt(t)} / ${fmt(dur())}`; track.setAttribute('aria-valuenow', Math.round(t / dur() * 100)); };
+  const start = (at) => { for (const o of players) if (o !== P) { o.audio.pause(); } if (at != null) audio.currentTime = at; audio.play(); };
+  play.onclick = () => audio.paused ? start() : audio.pause();
+  audio.onplay = () => { play.innerHTML = PAUSE; play.setAttribute('aria-label', 'Pause ' + song.title); el.classList.add('playing'); };
+  audio.onpause = () => { play.innerHTML = PLAY; play.setAttribute('aria-label', 'Play ' + song.title); el.classList.remove('playing'); draw(); };
+  audio.ontimeupdate = draw;
+  const seekX = (x) => { const r = track.getBoundingClientRect(), f = Math.max(0, Math.min(1, (x - r.left) / r.width)); start(f * dur()); };
+  track.addEventListener('pointerdown', e => { seekX(e.clientX); track.setPointerCapture(e.pointerId); track.onpointermove = ev => { audio.currentTime = Math.max(0, Math.min(1, (ev.clientX - track.getBoundingClientRect().left) / track.getBoundingClientRect().width)) * dur(); }; });
+  track.addEventListener('pointerup', () => { track.onpointermove = null; });
+  track.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { audio.currentTime = Math.min(dur(), audio.currentTime + 5); draw(); } if (e.key === 'ArrowLeft') { audio.currentTime = Math.max(0, audio.currentTime - 5); draw(); } });
+  el.querySelectorAll('ol button').forEach(b => b.onclick = () => start(+b.dataset.t));
+  const pick = el.querySelector('.pick');
+  if (pick) pick.onclick = () => { picked = picked === song.id ? null : song.id; if (picked) localStorage.setItem('poolboy.themePick', picked); else localStorage.removeItem('poolboy.themePick'); document.querySelectorAll('.pick').forEach(b => b.setAttribute('aria-pressed', 'false')); if (picked) pick.setAttribute('aria-pressed', 'true'); };
+}
+(async () => { for (const s of SONGS) await setup(s); await setup({ id: 'rise', title: 'Rise (the first one)', meta: 'D major · 76 BPM · 3:16' }, true); })();
+</script>
+</body>
+</html>
