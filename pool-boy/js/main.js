@@ -2,11 +2,15 @@
 // block of Stillwater with three interiors, talking NPCs, a shop, the first
 // quest, title and pause menus, a map, settings and saving.
 import * as THREE from 'three';
-import { buildWorld } from './world.js';
+import { buildWorld, makeCar } from './world.js';
+import { Director } from './cinema.js';
+import { createStory, storyActive, MISSIONS, missionOf } from './story.js';
 import { makePerson } from './people.js';
 import { NPCS, QUEST, ITEMS, BAILEY, TIPS, TOUCH_TIPS } from './data.js';
 import { audio } from './audio.js';
 import { PoolGame } from './pool.js';
+import { createHoops } from './hoops.js';
+import { createDetail } from './detail.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -35,12 +39,12 @@ function applySettings() {
 
 /* ---------------- renderer and scene ---------------- */
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true }); // log depth: no flicker where roads, lines and walls nearly touch
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(65, 1, .05, 500);
+const camera = new THREE.PerspectiveCamera(65, 1, .08, 500);
 const hemi = new THREE.HemisphereLight('#d6e8ff', '#5d6b48', 1);
 const sun = new THREE.DirectionalLight('#ffe0b5', 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -56,6 +60,11 @@ const LIGHTS = {
   arena: { bg: '#0d1114', fog: null, hemi: ['#ffffff', '#3b3f44', .85], sun: ['#fff6ea', 1.9], dir: [6, 40, 10], exposure: 1.05 },
   shop: { bg: '#101418', fog: null, hemi: ['#ffffff', '#8a8a80', 1.2], sun: ['#ffffff', 1.1], dir: [3, 20, 6], exposure: 1 },
   hall: { bg: '#07090b', fog: null, hemi: ['#ffe9c9', '#2a3a30', .65], sun: ['#ffe2b8', .55], dir: [2, 20, 4], exposure: .95 },
+  room: { bg: '#0d0f12', fog: null, hemi: ['#fff1dc', '#3a3430', .9], sun: ['#fff1dc', .7], dir: [3, 20, 6], exposure: 1 },
+  sunset: { bg: null, fog: ['#e8b88a', 80, 260], hemi: ['#ffd2a6', '#5a4a3a', .8], sun: ['#ff9a52', 2.2], dir: [-60, 18, 10], exposure: 1.05 },
+  night: { bg: '#05070b', fog: null, hemi: ['#5a6a9a', '#141820', .45], sun: ['#9fb0ff', .25], dir: [10, 30, 10], exposure: 1 },
+  weights: { bg: '#14181c', fog: null, hemi: ['#ffffff', '#5a5f66', 1.5], sun: ['#ffffff', .8], dir: [4, 30, 8], exposure: 1.12 },
+  gym: { bg: '#0d1114', fog: null, hemi: ['#ffffff', '#3b3f44', 1], sun: ['#ffffff', 1.4], dir: [4, 30, 8], exposure: 1.05 },
 };
 
 let areas = {}, npcs = [], player, marker;
@@ -74,7 +83,8 @@ async function boot() {
   // NPCs
   for (const def of NPCS) {
     const person = makePerson(def.look); const area = areas[def.area];
-    person.root.position.set(def.x, 0, def.z); person.root.rotation.y = def.yaw; person.pose = def.pose || null;
+    def.rootY = (def.y || 0) + (def.seat != null ? def.seat - .9 * ((def.look.height || 1.75) / 1.75) : 0); // seated people sit on their chair
+    person.root.position.set(def.x, def.rootY, def.z); person.root.rotation.y = def.yaw; person.pose = def.pose || null;
     area.group.add(person.root);
     if (def.pose === 'cue') { const cue = new THREE.Mesh(new THREE.CylinderGeometry(.011, .016, 1.45, 6), new THREE.MeshStandardMaterial({ color: '#c79a5a', roughness: .4 })); cue.position.set(0, -.3, .05); cue.rotation.x = .2; person.p.elR.add(cue); }
     if (def.pose === 'mop') { const mop = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, 1.4, 6), new THREE.MeshStandardMaterial({ color: '#9aa3a8' })); mop.position.set(0, -.28, .1); mop.rotation.x = .6; person.p.elR.add(mop); }
@@ -85,14 +95,22 @@ async function boot() {
   addEventListener('resize', resize); resize();
   applySettings();
   bindInput(); bindMenus();
+  // compile every building's shaders now, behind the loading screen, so walking through a door doesn't freeze the game (and the music)
+  for (const id of Object.keys(areas)) { setArea(id); try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera); } catch (e) { } }
+  setArea('outside');
   $('loading').classList.add('hide');
   showTitle();
   requestAnimationFrame(loop);
   pool = new PoolGame({ scene, camera, renderer, audio, onEnd: poolEnded });
+  director = new Director({ camera, areas, audio, showArea });
+  hoops = createHoops({ scene, areas, player, S, audio, camera, mode: () => mode, canShoot: () => story.allowShoot() && !storyCarry, onMake: (b) => story.onMake(b) });
+  detail = createDetail({ scene, areas, player, hoops, S, camera, mode: () => mode, busyCourt: () => storyActive(S) && S.story.m === 'M03' });
+  story = createStory({ S, areas, npcs, player, director, pool, audio, makeCar, hoops, mode: () => mode, save, updateHUD, toast, subtitle, showPlace,
+    playCine, startTutorial, teleport, startSenior, missionComplete, giveItem: (id) => { S.bag[id] = (S.bag[id] || 0) + 1; toast('Got: ' + ITEMS[id].name); }, carry: (on) => { storyCarry = on; } });
   pool.requestLeave = () => askLeavePool();
   pool.onOver = () => releaseLook();
   pool.onPlace = () => releaseLook(); // ball in hand: free the cursor so the cue ball can follow it // free the mouse so the result screen can be clicked
-  window.__game = { S, get mode() { return mode; }, player, areas, npcs, goArea, newGame, save, interact: () => interact(), openTalk, setCam: (y, p) => { camYaw = y; camPitch = p; }, renderer, get pool() { return pool; }, startPool: (o) => G.startPool(o) };
+  window.__game = { S, get mode() { return mode; }, player, areas, npcs, goArea, newGame, save, interact: () => interact(), openTalk, setCam: (y, p) => { camYaw = y; camPitch = p; }, renderer, get story() { return story; }, get hoops() { return hoops; }, get director() { return director; }, playCine: (q, cb) => playCine(q, cb), get pool() { return pool; }, startPool: (o) => G.startPool(o) };
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
@@ -109,7 +127,8 @@ function setArea(id) {
   renderer.toneMappingExposure = L.exposure;
   areas.bowl.waterCase.visible = !!S.arenaWater;
 }
-function areaMusic(id) { return id === 'outside' || id === 'stadium' ? 'outside' : 'inside'; }
+const AREA_MUSIC = { outside: 'campus', arena: 'arena', bowl: 'arena', locker: 'arena', stadium: 'stadium', hall: 'pool', mart: 'mart', library: 'library', dorm: 'dorm', lecture: 'lecture', weights: 'gym', offices: 'library' };
+function areaMusic(id) { return 'gen:' + (AREA_MUSIC[id] || 'campus'); } // a different style in every building, composed as you play
 function areaAmbience(id) { return id === 'outside' ? 'street' : id === 'arena' || id === 'bowl' ? 'arena' : id === 'stadium' ? 'street' : 'room'; }
 let transitioning = false;
 function goArea(to, spawnKey) {
@@ -140,7 +159,7 @@ function save(auto = false) {
 function readSave() { const d = store.get(SAVE_KEY); return d && d.v === 1 && areas[d.area] && typeof d.x === 'number' ? d : null; }
 function startPlay(data, intro) {
   for (const k of Object.keys(S)) delete S[k];
-  Object.assign(S, data);
+  Object.assign(S, data); hoops.dropHeld(); storyCarry = false;
   if (S.layout !== 3 && (S.area === 'arena' || S.area === 'bowl')) { const sp = areas.arena.spawns.fromStreet; Object.assign(S, { area: 'arena', x: sp.x, z: sp.z, y: 0, yaw: sp.yaw, layout: 3 }); } // the arena was rebuilt
   setArea(S.area); placePlayer(S.x, S.z, S.yaw, S.y || 0); camYaw = S.yaw; camPitch = .22;
   for (const n of npcs) { n.x = n.def.x; n.z = n.def.z; n.wp = 0; }
@@ -153,7 +172,20 @@ function startPlay(data, intro) {
   tipIdx = 0; showTip();
   canvas.focus(); requestLook();
 }
-function newGame() { startPlay(freshState(), true); save(true); }
+function newGame(prologue = true) {
+  startPlay(freshState(), !prologue);
+  if (prologue) { S.quest = { step: 0, done: false }; story.begin(); } else { S.story = { done: true, m: 'M03', step: 'c05', completed: ['M01', 'M02', 'M03'], flags: {} }; }
+  save(true);
+}
+function chooseStart() {
+  sheetBack = 'title'; setMode('sheet'); $('title').classList.add('hide');
+  $('sheet').innerHTML = `<h2>New game</h2><p class="lead">Where do you want to start?</p><div class="menu" style="display:grid;gap:8px">
+    <button class="btn primary" data-s="pro">From the beginning<small style="display:block;color:var(--gray);font-weight:500">Missions 1 to 3: childhood, freshman year, joining the staff. About 20 minutes.</small></button>
+    <button class="btn" data-s="sen">Skip to senior year<small style="display:block;color:var(--gray);font-weight:500">Start as head manager with JJ.</small></button>
+    <button class="btn" data-close>Back</button></div>`;
+  $('sheet').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { $('sheetView').classList.add('hide'); newGame(b.dataset.s === 'pro'); } else if (e.target.closest('[data-close]')) back(); };
+  $('sheet').querySelector('[data-s]').focus();
+}
 
 /* ---------------- game actions used by dialogue ---------------- */
 const G = {
@@ -164,8 +196,43 @@ const G = {
   arenaWater(v) { S.arenaWater = v; areas.bowl.waterCase.visible = v; },
   openShop: () => { closeTalk(false); openShop(); },
   startPool(opts) { closeTalk(false); startPool(opts); },
-  completeQuest() { S.quest.done = true; save(true); updateHUD(); audio.sfx('quest'); showPlace(QUEST.title, 'QUEST COMPLETE', 4200); setTimeout(() => toast('Free roam: talk to anyone, or explore Stillwater'), 2500); },
+  completeQuest() { S.quest.done = true; save(true); updateHUD(); audio.sfx('quest'); showPlace(QUEST.title, 'QUEST COMPLETE', 4200); setTimeout(() => { if (!story.nextSeniorMission()) toast('Free roam: talk to anyone, or explore Stillwater'); }, 5200); },
 };
+
+/* ---------------- story: cutscenes, tutorial, missions ---------------- */
+let director = null, story = null, hoops = null, detail = null, storyCarry = false;
+function showArea(id, preset, skyOn) { // show one area and light it, without moving Bailey (used by cutscenes)
+  for (const a of Object.values(areas)) a.group.visible = a.id === id;
+  const L = LIGHTS[preset] || LIGHTS[areas[id].lightPreset] || LIGHTS.outside;
+  scene.background = L.bg ? new THREE.Color(L.bg) : null; sky.visible = skyOn ?? !areas[id].indoor;
+  scene.fog = L.fog ? new THREE.Fog(...L.fog) : null;
+  hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
+  sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; sun.userData.dir = L.dir; renderer.toneMappingExposure = L.exposure;
+  const c = director.camera.position, d = L.dir; sun.position.set(c.x + d[0], d[1], c.z + d[2]); sun.target.position.set(c.x, 0, c.z);
+}
+function playCine(seq, onEnd) {
+  releaseLook(); setMode('cine'); $('hud').classList.add('hide'); marker.visible = false; player.person.root.visible = false;
+  for (const n of npcs) n.person.root.visible = false;
+  director.baseFov = settings.fov;
+  director.play(seq, () => { for (const n of npcs) n.person.root.visible = npcShown(n); setArea(S.area); $('hud').classList.remove('hide'); setMode('play'); updateHUD(); onEnd?.(); if (mode === 'play') requestLook(); });
+}
+function startTutorial(onDone) {
+  $('hud').classList.add('hide'); player.person.root.visible = false; showArea('sets', 'room', false);
+  const A = areas.sets, t = A.sets.rec.table;
+  pool.startTutorial({ origin: new THREE.Vector3(A.offset.x + t.x, 0, A.offset.z + t.z), onDone: () => { $('hud').classList.remove('hide'); setMode('play'); setArea(S.area); onDone(); } });
+  pool.hud.querySelector('#pExit').classList.add('hide');
+  setMode('pool'); requestLook();
+}
+function teleport(area, x, z, yaw) { const A = areas[area]; setArea(area); placePlayer(A.offset.x + x, A.offset.z + z, yaw); camYaw = yaw; camPitch = .22; audio.music(areaMusic(area)); audio.ambience(areaAmbience(area)); updateHUD(); }
+function startSenior() { // after M03: the senior-year game opens, starting with "First Day as Head Manager"
+  S.quest = { step: 0, done: false };
+  teleport('bowl', -10.2, -47 - 12.4, Math.PI * .7);
+  showPlace('Senior year', 'GALLAGHER-IBA ARENA · STILLWATER', 4200);
+  updateHUD(); save(true);
+}
+function missionComplete(m) { audio.sfx('quest'); showPlace(m.title, `${m.id} · MISSION COMPLETE`, 3600); }
+const npcShown = (n) => !n.def.when || n.def.when(S);
+const prologueStory = () => storyActive(S) && ['M01', 'M02', 'M03'].includes(S.story.m); // the playable prologue, before senior year
 
 /* ---------------- pool ---------------- */
 let pool = null, poolCtx = null;
@@ -202,13 +269,15 @@ function bindInput() {
   addEventListener('keydown', e => {
     if (!audio.ctx && mode === 'title') { audio.init(); audio.music('theme'); }
     keys[e.code] = true;
+    if (mode === 'cine') { if (e.code === 'Escape' || e.code === 'KeyP') director.pause(!director.paused); if (e.code === 'Space') e.preventDefault(); return; }
     if (mode === 'pool') {
       if (e.code === 'Escape' || e.code === 'KeyP') { if (performance.now() - lockLostAt > 400) openPause(); return; }
       if (pool.key(e.code, true) || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       return;
     }
     if (mode === 'play') {
-      if (e.code === 'KeyE' || e.code === 'KeyF') interact();
+      if (e.code === 'KeyF' && hoops.holding()) { if (!e.repeat) hoops.press(true); }
+      else if (e.code === 'KeyE' || e.code === 'KeyF' || (e.code === 'Space' && story.lifting())) { if (!e.repeat) interact(); }
       if (e.code === 'Escape' || e.code === 'KeyP') openPause();
       if (e.code === 'KeyM') openMap();
       if (e.code === 'Space') e.preventDefault();
@@ -219,11 +288,11 @@ function bindInput() {
     else if (mode === 'map' && e.code === 'KeyM') back();
     if (mode !== 'play' && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) { moveFocus(e.code === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
   });
-  addEventListener('keyup', e => { keys[e.code] = false; if (mode === 'pool') pool.key(e.code, false); });
+  addEventListener('keyup', e => { keys[e.code] = false; if (mode === 'pool') pool.key(e.code, false); if (e.code === 'KeyF' && mode === 'play') hoops.press(false); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-  canvas.addEventListener('mousedown', e => { canvas.focus(); if (mode === 'pool' && !touch.on && e.button === 0) { if (pool.phase === 'place') { pool.pointer(...ndc(e), 'move'); pool.press(true); return; } if (!locked && lockSupported) { requestLook(); return; } pool.press(true); return; } if (mode !== 'play' || touch.on) return; if (!locked) { requestLook(); dragging = true; } });
+  canvas.addEventListener('mousedown', e => { canvas.focus(); if (mode === 'pool' && !touch.on && e.button === 0) { if (pool.phase === 'place') { pool.pointer(...ndc(e), 'move'); pool.press(true); return; } if (!locked && lockSupported) { requestLook(); return; } pool.press(true); return; } if (mode !== 'play' || touch.on) return; if (e.button === 0 && story.lifting()) { interact(); return; } if (locked && e.button === 0 && hoops.holding()) { hoops.press(true); return; } if (!locked) { requestLook(); dragging = true; } });
   bindTouch();
-  addEventListener('mouseup', e => { dragging = false; if (mode === 'pool' && !touch.on && e.button === 0) pool.press(false); });
+  addEventListener('mouseup', e => { dragging = false; if (mode === 'play' && e.button === 0) hoops.press(false); if (mode === 'pool' && !touch.on && e.button === 0) pool.press(false); });
   addEventListener('mousemove', e => {
     if (mode === 'pool' && !touch.on) { if (pool.phase === 'place' && !locked) { pool.pointer(...ndc(e), 'move'); return; } if (!locked && lockSupported) return; pool.look(e.movementX * settings.sens, e.movementY * settings.sens, keys.ShiftLeft || keys.ShiftRight); return; }
     if (mode !== 'play' || !(locked || dragging)) return;
@@ -266,6 +335,7 @@ function pollPad(dt) {
   } else if (mode === 'play') {
     camYaw -= pad.axes[2] * 2.6 * settings.sens * dt; camPitch = clamp(camPitch + pad.axes[3] * 1.6 * settings.sens * dt * (settings.invertY ? -1 : 1), -.35, 1.1);
     if (down(3) || down(2)) interact();
+    if (hoops.holding() && btn(1) !== !!pad.prev[1]) hoops.press(btn(1));
     if (down(9)) openPause();
     if (down(8)) openMap();
   } else if (mode !== 'loading') {
@@ -329,6 +399,7 @@ function bindTouch() {
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
   const hold = (id, on) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); on(true); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => on(false)); };
   hold('tJump', v => { touch.jump = v; });
+  hold('tShoot', v => { if (mode === 'play') hoops.press(v); });
   $('tAct').addEventListener('click', () => interact());
   $('tMap').addEventListener('click', () => openMap());
   $('tPause').addEventListener('click', () => openPause());
@@ -358,16 +429,17 @@ function collide(p, r) {
   }
 }
 function updatePlayer(dt) {
+  if (story.lifting()) { player.vel.set(0, 0, 0); return; } // a set in the weight room: the story moves Bailey
   const f = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw)), rt = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw));
   let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + pad.axes[0] + touch.move.x, mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - pad.axes[1] - touch.move.y;
   if (!locked && !dragging) { camYaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * 2.2 * dt; camPitch = clamp(camPitch + ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 1.2 * dt, -.35, 1.1); }
   const dir = f.multiplyScalar(mz).add(rt.multiplyScalar(mx)); let mag = Math.min(1, dir.length());
   const sprint = keys.ShiftLeft || keys.ShiftRight || pad.sprint || touch.sprint, walk = keys.AltLeft || keys.KeyC;
-  const speed = sprint ? 7 : walk ? 1.6 : 4.2;
+  const speed = (sprint ? 7 : walk ? 1.6 : 4.2) * (hoops.charging() ? .15 : 1);
   if (mag > .02) dir.normalize(); else mag = 0;
   const tx = dir.x * speed * mag, tz = dir.z * speed * mag, acc = player.ground ? 12 : 3;
   player.vel.x += (tx - player.vel.x) * Math.min(1, acc * dt); player.vel.z += (tz - player.vel.z) * Math.min(1, acc * dt);
-  if (mag > 0) { const want = Math.atan2(dir.x, dir.z); let d = want - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 12); }
+  if (mag > 0 && !hoops.charging()) { const want = Math.atan2(dir.x, dir.z); let d = want - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 12); }
   if ((keys.Space || pad.jump || touch.jump) && player.ground) { player.vy = 4.6; player.ground = false; }
   player.vy -= 16 * dt;
   const p = player.pos;
@@ -386,7 +458,8 @@ function updatePlayer(dt) {
   // footsteps
   const ph = Math.floor(per.phase / Math.PI);
   if (ph !== player.stepPhase) { player.stepPhase = ph; if (player.ground && hs > .5) audio.sfx('step', { surface: areas[S.area].surface, v: hs > 5.5 ? 1.25 : 1 }); }
-  player.box.visible = per.carry = !!S.bag.water && S.quest.step <= 2;
+  player.box.visible = !!S.bag.water && S.quest?.step <= 2 && !hoops.holding();
+  per.carry = player.box.visible || storyCarry;
 }
 const ray = new THREE.Raycaster();
 const shadowF = new THREE.Vector3(), shadowR = new THREE.Vector3(), shadowU = new THREE.Vector3(), shadowP = new THREE.Vector3();
@@ -420,9 +493,11 @@ function updateNPCs(dt) {
   for (const n of npcs) {
     const per = n.person, active = n.area.id === S.area;
     if (!active) continue;
+    per.root.visible = npcShown(n); if (!per.root.visible) continue;
     const w = npcWorld(n), dx = player.pos.x - w.x, dz = player.pos.z - w.z, dist = Math.hypot(dx, dz);
     let moving = false;
-    if (n.talking || (dist < 2.4 && mode === 'play')) {
+    if (n.def.seat != null) { /* seated at a desk: stays facing the desk */ }
+    else if (n.talking || (dist < 2.4 && mode === 'play')) {
       let d = Math.atan2(dx, dz) - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 5);
     } else if (n.def.wander) {
       if (n.wait > 0) n.wait -= dt;
@@ -432,9 +507,9 @@ function updateNPCs(dt) {
         else { const sp = 1.25; n.x += ex / ed * sp * dt; n.z += ez / ed * sp * dt; let d = Math.atan2(ex, ez) - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 6); moving = true; }
       }
     } else { let d = n.def.yaw - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 2); }
-    per.speed = moving ? 1.25 : 0;
-    per.pose = n.talking ? null : (n.def.pose || null);
-    per.root.position.set(n.x, 0, n.z); per.root.rotation.y = n.yaw; per.update(dt);
+    per.speed = moving || n.walking ? 1.4 : 0;
+    per.pose = n.talking && n.def.seat == null ? null : (n.def.pose || null);
+    per.root.position.set(n.x, n.def.rootY || 0, n.z); per.root.rotation.y = n.yaw; per.update(dt);
     // a friendly wave when you first come close
     if (dist < 5 && !n.waved && mode === 'play') { n.waved = true; if (!S.met[n.def.id]) per.wave = 1.4; }
     if (dist > 9) n.waved = false;
@@ -447,7 +522,9 @@ function findFocus() {
   const A = areas[S.area], p = player.pos; let best = null, bd = 1e9;
   const fwd = { x: Math.sin(player.yaw), z: Math.cos(player.yaw) };
   const consider = (x, z, range, item) => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > range) return; const facing = d < .9 ? 1 : (dx * fwd.x + dz * fwd.z) / d; const score = d - facing * .8; if (score < bd) { bd = score; best = item; } };
-  for (const n of npcs) if (n.area === A && Math.abs(p.y) < 2.5) { const w = npcWorld(n); consider(w.x, w.z, 2.7, { kind: 'npc', n, label: `Talk to ${n.def.name}` }); }
+  for (const it of story.focusItems()) consider(it.x, it.z, it.range, { kind: 'story', label: it.label, act: it.act });
+  for (const it of hoops.focusItems()) consider(it.x, it.z, it.range, { kind: 'story', label: it.label, act: it.act });
+  for (const n of npcs) if (n.area === A && Math.abs(p.y - (n.def.y || 0)) < 2.5 && npcShown(n)) { const w = npcWorld(n); consider(w.x, w.z, 2.7, { kind: 'npc', n, label: `Talk to ${n.def.name}` }); }
   for (const d of A.doors) if (Math.abs((d.y || 0) - p.y) < 2.5) consider(d.x, d.z, 2.3, { kind: 'door', d, label: d.label });
   if (A.tables) A.tables.forEach((t, i) => { const nx = clamp(p.x, A.offset.x + t.x - 1.43, A.offset.x + t.x + 1.43), nz = clamp(p.z, A.offset.z + t.z - .8, A.offset.z + t.z + .8); consider(nx, nz, 1.1, { kind: 'table', i, label: 'Practice at this table' }); });
   if (A.spots.board) consider(A.spots.board.x, A.spots.board.z, 2.4, { kind: 'board', label: 'Read the tournament board' });
@@ -457,7 +534,8 @@ function interact() {
   if (mode !== 'play' || !focus) return;
   if (focus.kind === 'npc') openTalk(focus.n);
   else if (focus.kind === 'door') goArea(focus.d.to, focus.d.spawn);
-  else if (focus.kind === 'table') G.startPool({ table: focus.i, practice: true });
+  else if (focus.kind === 'story') focus.act();
+  else if (focus.kind === 'table') { if (prologueStory()) { subtitle('Bailey', 'No time for pool right now.'); return; } G.startPool({ table: focus.i, practice: true }); }
   else if (focus.kind === 'board') subtitle('Tournament board', 'Eight-ball championship: beginner bracket open, bank-shot challenge open, final match locked. Sign up at the counter.');
 }
 
@@ -465,8 +543,10 @@ function interact() {
 let talkNPC = null;
 function openTalk(n) {
   talkNPC = n; n.talking = true; releaseLook();
-  setMode('talk'); $('talkName').textContent = n.def.name; $('talkRole').textContent = n.def.role;
-  showNode(n.def.talk(S));
+  setMode('talk'); $('talkName').textContent = n.def.name; $('talkRole').textContent = typeof n.def.role === 'function' ? n.def.role(S) : n.def.role;
+  let node = storyActive(S) ? story.talk(n.def.id) : null;
+  if (!node && storyActive(S) && prologueStory()) node = { text: S.story.m === 'M03' ? ['Hey, new guy.', 'First day? You\'ll be fine.', 'Busy day. Catch you later.'][Math.floor(Math.random() * 3)] : ['Hey! Welcome to Stillwater.', 'First week? It gets easier.', 'Go Pokes!'][Math.floor(Math.random() * 3)], options: [{ label: 'Thanks.' }] };
+  showNode(node || n.def.talk(S));
 }
 function showNode(node) {
   $('talkText').textContent = node.text; talkNPC.person.talk = Math.min(3, node.text.length / 28); audio.sfx('talk');
@@ -534,7 +614,7 @@ function showTitle() {
 }
 function openPause() {
   if (mode !== 'play' && mode !== 'pool') return; pauseFrom = mode; releaseLook(); setMode('pause');
-  $('pause').querySelector('[data-act=leavepool]').classList.toggle('hide', pauseFrom !== 'pool');
+  $('pause').querySelector('[data-act=leavepool]').classList.toggle('hide', pauseFrom !== 'pool' || !poolCtx);
   const st = QUEST.steps[S.quest.step];
   $('pauseInfo').textContent = `${areas[S.area].name} · $${S.cash} · ${S.quest.done ? 'Quest complete' : st.text} · played ${Math.floor(S.playtime / 60)} min`;
   $('pause').querySelector('[data-act=resume]').focus();
@@ -571,7 +651,12 @@ function openControls(from) {
 }
 function openMissions() {
   sheetBack = 'pause'; setMode('sheet');
-  $('sheet').innerHTML = `<h2>Missions</h2><p class="lead">Active story</p><div class="item" style="display:block"><b style="font-size:20px">${QUEST.title}</b><small>${S.quest.done ? 'Complete' : 'In progress'}</small>
+  const done = new Set(S.story?.completed || []), cur = S.story && !S.story.done ? S.story : null;
+  const act = MISSIONS.map(m => { const state = done.has(m.id) ? 'Complete' : cur?.m === m.id ? 'In progress' : 'Locked'; const steps = m.steps.filter(x => !x.cine);
+    const ci = cur?.m === m.id ? m.steps.findIndex(x => x.id === cur.step) : -1;
+    return `<div class="item" style="display:block;opacity:${state === 'Locked' ? .55 : 1}"><b style="font-size:18px">${m.id} · ${m.title}</b><small>${m.act} · ${state}</small><p style="margin:6px 0 0;color:var(--gray)">${state === 'Locked' ? 'Not started yet.' : m.blurb}</p>${state === 'In progress' ? `<ol style="margin:10px 0 0;padding-left:22px;display:grid;gap:4px">${steps.map(x => { const i = m.steps.indexOf(x); return `<li style="color:${i === ci ? 'var(--ivory)' : 'var(--gray)'}">${i < ci ? '✓ ' : i === ci ? '→ ' : ''}${x.text}</li>`; }).join('')}</ol>` : ''}</div>`; }).join('');
+  if (storyActive(S)) { $('sheet').innerHTML = `<h2>Missions</h2><p class="lead">Act I · Identity</p><div class="list">${act}</div><div class="tabs" style="margin-top:18px"><button class="btn primary" data-close>Back</button></div>`; $('sheet').onclick = e => { if (e.target.closest('[data-close]')) back(); }; $('sheet').querySelector('[data-close]').focus(); return; }
+  $('sheet').innerHTML = `<h2>Missions</h2><p class="lead">Act I · Identity</p><div class="list">${act}</div><p class="lead" style="margin-top:16px">Senior year</p><div class="item" style="display:block"><b style="font-size:20px">${QUEST.title}</b><small>${S.quest.done ? 'Complete' : 'In progress'}</small>
     <ol style="margin:12px 0 0;padding-left:22px;display:grid;gap:6px">${QUEST.steps.slice(0, QUEST.steps.length - 1).map((st, i) => `<li style="color:${i < S.quest.step || S.quest.done ? 'var(--gray)' : i === S.quest.step ? 'var(--ivory)' : 'var(--gray)'}">${i < S.quest.step || S.quest.done ? '✓ ' : i === S.quest.step ? '→ ' : ''}${st.text}</li>`).join('')}</ol></div>
     <div class="tabs" style="margin-top:18px"><button class="btn primary" data-close>Back</button></div>`;
   $('sheet').onclick = e => { if (e.target.closest('[data-close]')) back(); };
@@ -586,8 +671,8 @@ function openBag() {
   $('sheet').querySelector('[data-close]').focus();
 }
 function bindMenus() {
-  $('tContinue').onclick = () => { audio.init(); const sv = readSave(); if (sv) startPlay(sv, false); };
-  $('tNew').onclick = () => { audio.init(); if (readSave()) confirmBox('Start a new game?', 'This replaces your saved game.', newGame); else newGame(); };
+  $('tContinue').onclick = () => { audio.init(); const sv = readSave(); if (sv) { startPlay(sv, false); story.resume(); if (!storyActive(S) && S.quest?.done) setTimeout(() => story.nextSeniorMission(), 4500); } };
+  $('tNew').onclick = () => { audio.init(); if (readSave()) confirmBox('Start a new game?', 'This replaces your saved game.', chooseStart); else chooseStart(); };
   $('tSettings').onclick = () => { audio.init(); openSettings('title'); };
   $('tControls').onclick = () => { audio.init(); openControls('title'); };
   $('title').addEventListener('pointerdown', () => { if (!audio.ctx) { audio.init(); audio.music('theme'); } });
@@ -619,6 +704,9 @@ function showPlace(name, kind, ms = 2600) { $('placeName').textContent = name; $
 function showTip() { if (touch.on) { toast(TOUCH_TIPS[0], 7000); tipT = 0; return; } $('hint').textContent = !lockSupported && tipIdx === 0 ? 'Hold the mouse button and drag to look around, or use the arrow keys. Press Esc to pause.' : TIPS[tipIdx % TIPS.length]; $('hint').style.opacity = 1; tipT = 9; }
 function updateHUD() {
   $('cashV').textContent = S.cash; $('areaV').textContent = areas[S.area]?.name || '';
+  const ob = storyActive(S) ? story.objective() : null;
+  if (ob) { $('objKind').textContent = `${ob.mission.id} · ${ob.mission.title.toUpperCase()}`; $('objText').textContent = ob.text; return; }
+  if (!S.quest) return;
   const st = QUEST.steps[S.quest.step];
   $('objKind').textContent = S.quest.done ? 'FREE ROAM' : 'STORY OBJECTIVE';
   $('objText').textContent = S.quest.done ? 'Explore Stillwater' : st.text;
@@ -635,7 +723,13 @@ function routeDoor(from, to) {
   return cands[0] || null;
 }
 function objectiveTarget() {
-  if (S.quest.done) return null;
+  if (storyActive(S)) {
+    const ob = story.objective(), t = ob?.target; if (!t) return null;
+    if (t.npc) { const n = npcs.find(n => n.def.id === t.npc); if (!n) return null; if (n.area.id === S.area) { const w = npcWorld(n); return { x: w.x, z: w.z, y: 2.35 + (n.def.y || 0) }; } const door = routeDoor(S.area, n.area.id); return door ? { x: door.x, z: door.z, y: (door.y || 0) + 3 } : null; }
+    if (t.area === S.area) { const o = areas[S.area].offset; return { x: o.x + t.x, z: o.z + t.z, y: 1.6 }; }
+    const door = routeDoor(S.area, t.area); return door ? { x: door.x, z: door.z, y: (door.y || 0) + 3 } : null;
+  }
+  if (!S.quest || S.quest.done) return null;
   const st = QUEST.steps[S.quest.step]; if (!st?.target) return null;
   const n = npcs.find(n => n.def.id === st.target);
   if (n.area.id === S.area) { const w = npcWorld(n); return { x: w.x, z: w.z, y: 2.35 }; }
@@ -645,12 +739,15 @@ function objectiveTarget() {
 function tickHUD(dt, now) {
   focus = mode === 'play' ? findFocus() : null;
   const pr = $('prompt');
-  if (focus) { if (pr.dataset.l !== focus.label) { pr.dataset.l = focus.label; pr.innerHTML = touch.on ? '' : '<kbd>E</kbd>'; pr.append(document.createTextNode(focus.label)); } pr.classList.remove('hide'); } else { pr.classList.add('hide'); pr.dataset.l = ''; }
-  if (touch.on) { const b = $('tAct'); b.disabled = !focus; b.textContent = !focus ? 'Talk' : focus.kind === 'npc' ? 'Talk' : focus.kind === 'door' ? 'Go in' : 'Read'; if (focus?.kind === 'door' && /^Leave/.test(focus.label)) b.textContent = 'Leave'; }
+  if (focus) { if (pr.dataset.l !== focus.label) { pr.dataset.l = focus.label; pr.innerHTML = touch.on ? '' : '<kbd>E</kbd>'; pr.append(document.createTextNode(focus.label)); } pr.classList.remove('hide'); }
+  else if (mode === 'play' && hoops.holding() && !hoops.charging()) { const l = touch.on ? 'Hold Shoot, let go in the green' : 'Hold F or click to shoot · let go in the green'; if (pr.dataset.l !== l) { pr.dataset.l = l; pr.innerHTML = touch.on ? '' : '<kbd>F</kbd>'; pr.append(document.createTextNode(l.replace(/^Hold F or click/, 'Hold or click'))); } pr.classList.remove('hide'); }
+  else { pr.classList.add('hide'); pr.dataset.l = ''; }
+  $('tShoot').classList.toggle('hide', !(mode === 'play' && hoops.holding()));
+  if (touch.on) { const b = $('tAct'); b.disabled = !focus; b.textContent = !focus ? 'Talk' : focus.kind === 'npc' ? 'Talk' : focus.kind === 'door' ? 'Go in' : focus.kind === 'story' ? 'Use' : 'Read'; if (focus?.kind === 'door' && /^Leave/.test(focus.label)) b.textContent = 'Leave'; }
   const o = objectiveTarget();
   marker.visible = !!o && mode !== 'title';
   if (o) { marker.position.set(o.x, o.y + Math.sin(now / 400) * .08, o.z); marker.rotation.y += dt * 1.6; $('objDist').textContent = Math.round(Math.hypot(o.x - player.pos.x, o.z - player.pos.z)) + ' m'; }
-  else $('objDist').textContent = S.quest.done ? 'Talk to anyone, or try every door' : '';
+  else $('objDist').textContent = S.quest?.done && !storyActive(S) ? 'Talk to anyone, or try every door' : '';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (placeT > 0) { placeT -= dt; if (placeT <= 0) $('place').style.opacity = 0; }
   if (tipT > 0) { tipT -= dt; if (tipT <= 0) { tipIdx++; if (tipIdx < TIPS.length) showTip(); else $('hint').style.opacity = 0; } }
@@ -727,11 +824,17 @@ function frame(dt, now) {
     sun.position.set(cx - 40, 55, cz + 30); sun.target.position.set(cx, 0, cz);
     player.person.root.visible = false; marker.visible = false;
     for (const n of npcs) if (n.area.id === 'outside') { n.person.update(dt); }
+    detail?.update(dt);
+  } else if (mode === 'cine') {
+    director.update(dt, !!(keys.Space || keys.Enter || pad.jump)); hoops.update(dt); detail.update(dt);
+    sky.position.copy(camera.position); { const c = camera.position, d = sun.userData.dir || [-40, 55, 30]; sun.position.set(c.x + d[0], d[1], c.z + d[2]); sun.target.position.set(c.x, 0, c.z); }
+    for (const a of Object.values(areas)) if (a.group.visible) for (const n of npcs) if (n.area === a) n.person.root.visible = false;
   } else if (mode !== 'loading') {
     player.person.root.visible = !pool.active;
     if (mode === 'pool') { lookBtn(); pool.update(dt, keys); S.playtime = (S.playtime || 0) + dt; }
-    if (mode === 'play') { updatePlayer(dt); S.playtime = (S.playtime || 0) + dt; }
+    if (mode === 'play') { updatePlayer(dt); story.update(dt); S.playtime = (S.playtime || 0) + dt; }
     else player.person.speed = 0;
+    hoops.update(dt); detail.update(dt);
     player.person.update(dt);
     updateNPCs(dt);
     if (!pool.active) { updateCamera(dt); tickHUD(dt, now); }

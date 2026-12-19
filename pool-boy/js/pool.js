@@ -250,6 +250,17 @@ function bestPocketFor(ball, dirx, diry) {
   return best;
 }
 
+/* ------------------------------------------------------------------ tutorial shots */
+// positions in table coordinates (x along the table, y across); pockets: fl/fr far corners, nl/nr near corners, ls/rs sides
+const TUTORIAL = [
+  { title: 'Straight in', target: 1, pocket: 'fl', cue: [.19, -.1], balls: [[1, .85, .35]],
+    tip: 'Line the cue ball up with the <b>1</b> and the gold ring. Hold <kbd>Space</kbd> (or the mouse button), then let go.', help: 'Aim straight through the middle of the 1 at the ringed pocket. Medium power is plenty.' },
+  { title: 'A cut shot', target: 2, pocket: 'fr', cue: [.1, .2], balls: [[2, .9, -.45]],
+    tip: 'Hit the <b>2</b> on its side to send it into the ringed corner. Follow the green line from the ball.', help: 'Move your aim until the green line from the 2 points into the ringed pocket.' },
+  { title: 'Bank shot', target: 3, pocket: 'rs', cue: [.47, -.49], balls: [[3, .35, .1]], bank: [.275, .6064],
+    tip: 'Bank the <b>3</b>: send it off the far cushion and back toward the ringed side pocket. It has to touch a cushion before it drops.', help: 'Aim the 3 at the far cushion a little past halfway to the pocket, and hit it firmly: about half power or more.' },
+];
+
 /* ------------------------------------------------------------------ the game */
 const css = `
 #poolHud{position:fixed;inset:0;pointer-events:none;font-family:Inter,sans-serif;color:#F2F0E7;z-index:5}
@@ -329,7 +340,7 @@ export class PoolGame {
     this.players = [{ name: names[0], group: null, ai: false }, ...(practice ? [] : [{ name: names[1], group: null, ai: true, skill: opponent?.skill ?? .8 }])];
     this.turn = firstBreak; this.view = 'cue'; this.spin = { a: 0, b: 0 }; this.power = 0; this.charging = false;
     this.active = true; this.group.visible = true; this.group.position.copy(this.origin);
-    this.hud.classList.remove('hide'); this.el.end.classList.add('hide'); this.el.rack.classList.toggle('hide', !practice);
+    this.hud.classList.remove('hide'); this.el.end.classList.add('hide'); this.el.rack.classList.toggle('hide', !practice); this.hud.querySelector('#pExit').classList.remove('hide');
     this.camPitch = .32; this.newRack(false); this.drawSpin();
   }
   newRack(announce) {
@@ -342,6 +353,41 @@ export class PoolGame {
     this.say(this.practice ? 'Practice rack. Place the cue ball behind the head string, then break.' : `${you(this.cur()) ? 'You break' : this.cur().name + ' breaks'}. Place the cue ball behind the head string.`);
     if (announce) this.audio.sfx('ui');
     this.syncMeshes(); this.updateHud(); this.thinkIfAI();
+  }
+  /* ---- tutorial (M01): three set shots, no powers. Each one repeats until the ball drops. ---- */
+  startTutorial({ origin, onDone }) {
+    this.tutorial = { i: 0, onDone, tries: 0 };
+    this.start({ table: -1, origin, practice: true, names: ['Bailey'] });
+    this.el.rack.classList.add('hide');
+    this.loadTutorialShot();
+  }
+  loadTutorialShot() {
+    const T = TUTORIAL[this.tutorial.i];
+    this.balls = [newBall(0, T.cue[0], T.cue[1]), ...T.balls.map(([n, x, y]) => newBall(n, x, y))]; this.sim = new Sim(this.balls);
+    for (const n in this.ballMeshes) { const m = this.ballMeshes[n]; m.visible = this.balls.some(b => b.n === +n); m.scale.setScalar(1); }
+    this.isBreak = false; this.open = true; this.over = false; this.phase = 'aim'; this.placeKitchen = false; this.wasOnEight = false;
+    this.shotTargets = T.balls.map(b => b[0]); this.spin = { a: 0, b: 0 }; this.drawSpin();
+    const tb = this.ball(T.target), pk = POCKETS.find(p => p.id === T.pocket);
+    this.aim = T.bank ? Math.atan2(T.bank[1] - this.ball(0).y, T.bank[0] - this.ball(0).x) : Math.atan2(tb.y - this.ball(0).y, tb.x - this.ball(0).x);
+    this.called = { ball: T.target, pocket: T.pocket, legal: true, manual: T.target };
+    this.say(`Shot ${this.tutorial.i + 1} of ${TUTORIAL.length} · ${T.title}`, 0);
+    this.el.call.innerHTML = T.tip; this.callRing.visible = true;
+    this.callRing.position.copy(this.toV(pk.x - Math.sign(pk.x) * .016 * (pk.id.endsWith('s') ? 0 : 1), pk.y - Math.sign(pk.y) * (pk.id.endsWith('s') ? .03 : .016), .046));
+    this.syncMeshes(); this.updateHud();
+  }
+  tutorialEnd() {
+    const T = TUTORIAL[this.tutorial.i], log = this.shotLog;
+    // a bank counts in any pocket as long as the ball hit a cushion first; the others need the ringed pocket
+    const made = T.bank ? log.pots.some(x => x.n === T.target) && log.rails.has(T.target) : log.pots.some(x => x.n === T.target && x.pocket === T.pocket), scratch = log.pots.some(x => x.n === 0);
+    if (made) {
+      this.audio.sfx('select'); this.tutorial.i++; this.tutorial.tries = 0;
+      if (scratch && this.tutorial.i < TUTORIAL.length) { this.say('It dropped! The cue ball went in too. In a real game that is a scratch, so try a little softer.', 2600); this.later(() => this.loadTutorialShot(), 2.4); return; }
+      if (this.tutorial.i >= TUTORIAL.length) { this.phase = 'over'; this.over = true; this.say('That\'s it. Three for three.', 0); this.later(() => { const done = this.tutorial.onDone; this.tutorial = null; this.stop(); done?.(); }, 1.6); return; }
+      this.say('Nice shot.', 1200); this.later(() => this.loadTutorialShot(), 1.2); return;
+    }
+    this.tutorial.tries++;
+    const hint = this.tutorial.tries > 1 ? T.help : 'Not quite. Line it up and try again.';
+    this.say(hint, 3500); this.later(() => this.loadTutorialShot(), 1.4);
   }
   stop() { this.active = false; this.group.visible = false; this.hud.classList.add('hide'); this.camera.up.set(0, 1, 0); }
   finish() { const r = this.result; this.stop(); this.onEnd?.(r); }
@@ -447,6 +493,7 @@ export class PoolGame {
   }
   updateCall() {
     const c = this.called, el = this.el.call; el.classList.remove('hide');
+    if (this.tutorial) { el.innerHTML = TUTORIAL[this.tutorial.i]?.tip || ''; return; }
     if (this.phase === 'place') { el.innerHTML = `Ball in hand${this.placeKitchen ? ' (behind the head string)' : ''}: move the cue ball, then press <kbd>Space</kbd> or click`; this.callRing.visible = false; return; }
     if (this.isBreak) { el.innerHTML = 'Break shot: hit the rack hard. Four balls must reach a cushion, or pot one.'; this.callRing.visible = false; return; }
     this.callRing.visible = false; el.classList.toggle('hide', !!this.tipsOff && (!c || c.legal));
@@ -490,6 +537,7 @@ export class PoolGame {
 
   /* ---- the rules (WPA eight-ball) ---- */
   endShot() {
+    if (this.tutorial) return this.tutorialEnd();
     const log = this.shotLog, p = this.cur(), opp = this.other(), cueDown = log.pots.some(x => x.n === 0);
     const potted = log.pots.filter(x => x.n !== 0), eightDown = potted.some(x => x.n === 8);
     const msg = [];
@@ -710,6 +758,7 @@ export class PoolGame {
   }
   updateHud() {
     const dots = (p) => { const grp = p.group; if (!grp) return ''; const nums = grp === 'solids' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15]; return nums.map(n => { const b = this.ball(n), col = COLORS[n > 8 ? n - 8 : n]; return `<i class="${b.on ? '' : 'gone'}" style="background:${n > 8 ? `linear-gradient(#f4f1e6 30%,${col} 30%,${col} 70%,#f4f1e6 70%)` : col}"></i>`; }).join('') + (this.onEight(p) ? '<i style="background:#111214;box-shadow:0 0 0 2px #C8A665"></i>' : ''); };
+    if (this.tutorial) { this.el.top.innerHTML = `<div class="pl on"><b>Rec center</b><small>Shot ${this.tutorial.i + 1} of ${TUTORIAL.length}</small></div>`; this.el.help.innerHTML = 'Aim: mouse or <kbd>A</kbd><kbd>D</kbd> · Shoot: hold and release <kbd>Space</kbd> · <kbd>V</kbd> overhead view'; this.updateCall(); return; }
     this.el.top.innerHTML = this.players.map((p, i) => `<div class="pl ${i === this.turn && !this.over ? 'on' : ''}"><b>${p.name}</b><small>${p.group ? p.group : this.isBreak ? 'to break' : 'open table'}${this.onEight(p) ? ' · on the 8' : ''}</small><div class="dots">${dots(p)}</div></div>`).join('');
     this.el.help.innerHTML = this.cur().ai ? `${this.cur().name} is thinking…` : `Aim: mouse or <kbd>A</kbd><kbd>D</kbd> (<kbd>Shift</kbd> fine) · Shoot: hold and release <kbd>Space</kbd> or the mouse button · Spin: arrow keys, or click the ball · <kbd>V</kbd> overhead view · <kbd>H</kbd> hide tips${this.practice ? ' · <kbd>R</kbd> re-rack' : ''} · <kbd>Esc</kbd> menu`;
     this.el.help.classList.toggle('hide', !!this.tipsOff);

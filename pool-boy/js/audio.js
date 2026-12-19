@@ -1,3 +1,4 @@
+import { MusicEngine } from './music.js';
 // Music, sound effects and ambience, each with its own volume.
 // Music: "Rise" on the title screen, a sunny loop outside, a calm loop indoors.
 // The loops were composed with tools/compose-loops.html and loop without a seam.
@@ -20,6 +21,7 @@ class Audio {
     for (const k of ['music', 'sfx', 'ambience']) { const g = ctx.createGain(); g.connect(this.master); this.bus[k] = g; }
     this.apply();
     const n = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = n;
+    this.gen = new MusicEngine(ctx, this.bus.music, this.noise);
     if (this.want) this.music(this.want, true);
     if (this.ambKind) this.ambience(this.ambKind, true);
   }
@@ -36,6 +38,9 @@ class Audio {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime, fade = 1.8;
     if (this.current) { const c = this.current; c.g.gain.cancelScheduledValues(t); c.g.gain.setValueAtTime(c.g.gain.value, t); c.g.gain.linearRampToValueAtTime(0, t + fade); c.src.stop(t + fade + .1); this.current = null; }
+    // gen:<style> = music composed live for that place (music.js)
+    if (name && name.startsWith('gen:')) { this.gen.start(name.slice(4)); return; }
+    this.gen.stop();
     if (!name) return;
     const buf = await this.load(name); if (!buf || this.want !== name || this.current) return;
     const tr = TRACKS[name], src = ctx.createBufferSource(), g = ctx.createGain();
@@ -69,6 +74,10 @@ class Audio {
     else if (kind === 'pocket') { env(noise(.25, 'lowpass', 300), .45, .06); env(tone(95, .2), .3, .07); env(noise(.3, 'bandpass', 1400, 1.5), .12, .06, .06); }
     else if (kind === 'cue') { const v = .1 + .4 * (opt.v || .5); env(noise(.05, 'bandpass', 1900, 1.6), v, .01); env(tone(420, .05), v * .3, .01); }
     else if (kind === 'talk') env(tone(520 + Math.random() * 120, .06, 'triangle'), .03, .02);
+    else if (kind === 'hoopBounce') { const v = .08 + .5 * (opt.v || .5); env(tone(105 + Math.random() * 15, .14), v, .045); env(noise(.06, 'lowpass', 900), v * .6, .02); }
+    else if (kind === 'rim') { const v = .06 + .32 * (opt.v || .5); [520, 1310, 2380].forEach((f, i) => env(tone(f * (1 + Math.random() * .02), .5, 'triangle'), v / (i + 1.4), .09 + i * .02)); env(noise(.04, 'bandpass', 3000, 2), v * .5, .01); }
+    else if (kind === 'board') { const v = .08 + .4 * (opt.v || .5); env(noise(.12, 'lowpass', 650), v, .04); env(tone(180, .1), v * .4, .03); }
+    else if (kind === 'swish') { const v = .1 + .22 * (opt.v ?? 1); env(noise(.35, 'bandpass', 2400, .8), v, .09, .02); env(noise(.25, 'highpass', 5000, .7), v * .4, .06, .03); }
   }
   // looping ambience beds: street air with birds, or room tone
   ambience(kind, force = false) {

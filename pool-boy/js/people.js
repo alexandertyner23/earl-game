@@ -3,11 +3,11 @@
 // These are placeholders until real modeled and rigged characters exist.
 import * as THREE from 'three';
 
-const SKIN = { fair: '#f1d3bd', light: '#e4bc9c', medium: '#c9976f', brown: '#9a6a47', darkBrown: '#6b4630' };
+const SKIN = { fair: '#f1d3bd', light: '#e4bc9c', medium: '#c9976f', tan: '#b98b62', brown: '#9a6a47', darkBrown: '#6b4630' };
 const HAIR = { black: '#141212', brown: '#4a3021', darkBrown: '#2e1f17', lightBrown: '#7a5638', blonde: '#d2b06a', auburn: '#7b3a22', gray: '#8f8c88' };
 export const COLORS = {
   cream: '#ece2cb', navy: '#1f2a44', black: '#1b1c1f', white: '#f3f3f1', orange: '#e0702b', blue: '#3e5f8f', gray: '#8a8f94',
-  teal: '#1f8a8a', darkGray: '#45484c', darkGreen: '#2d4a37', charcoal: '#36393d', red: '#b2342b', denim: '#3d5578', green: '#3b7d4f', yellow: '#d9b13b', purple: '#6a4a8f', pink: '#d77c9c',
+  teal: '#1f8a8a', darkGray: '#45484c', darkGreen: '#2d4a37', charcoal: '#36393d', red: '#b2342b', denim: '#3d5578', green: '#3b7d4f', yellow: '#d9b13b', purple: '#6a4a8f', pink: '#d77c9c', khaki: '#b5a27a', brown: '#6b4a2b', maroon: '#6e2430', gown: '#1d2a55',
 };
 const c = v => COLORS[v] || v;
 
@@ -24,7 +24,7 @@ export function makePerson(look) {
   const skin = mat(SKIN[L.skin] || L.skin, .6), hair = mat(HAIR[L.hair] || L.hair, .9), shirt = mat(c(L.shirt)), pants = mat(c(L.pants), .85), shoes = mat(c(L.shoes), .5);
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const s = L.height / 1.75; body.scale.setScalar(s);
-  const P = {};
+  const P = { body };
   // legs
   for (const side of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(side * .1, .9, 0); body.add(hip);
@@ -112,6 +112,25 @@ export class Person {
     if (this.pose === 'mop') { aR = -.4 + Math.sin(this.t * 2) * .25; eR = -.5; aL = -.5; eL = -.8; }
     if (this.pose === 'lean') { aL = .1; aR = .1; eL = -1.6; eR = -1.6; }
     if (this.pose === 'arms') { aL = -.5; aR = -.5; eL = -1.9; eR = -1.9; }
+    if (this.pose === 'sit' || this.pose === 'sitWrite' || this.pose === 'sitCheer' || this.pose === 'drive') { aL = -.35; aR = -.35; eL = -.9; eR = -.9; }
+    if (this.pose === 'sitWrite' || this.pose === 'write') { aR = -.75 + Math.sin(this.t * 6) * .05; eR = -1.0; aL = -.6; eL = -.9; }
+    if (this.pose === 'drive') { aL = -1.1; aR = -1.1; eL = -.4; eR = -.4; }
+    if (this.pose === 'cheer' || this.pose === 'sitCheer') { const c = Math.sin(this.t * 5); aL = -2.6 + c * .2; aR = -2.6 - c * .2; eL = -.2; eR = -.2; }
+    if (this.pose === 'raise') { aR = -2.9; eR = -.1; }
+    if (this.pose === 'clap') { const c = Math.abs(Math.sin(this.t * 9)); aL = -1.2; aR = -1.2; eL = -1.1 - c * .3; eR = -1.1 - c * .3; p.shL.rotation.z = .5; p.shR.rotation.z = -.5; }
+    if (this.pose === 'shoot') { aL = -2.5; aR = -2.7; eL = -.6; eR = -.4; }
+    if (this.pose === 'shootSet') { aL = -2.2; aR = -2.5; eL = -1.5; eR = -1.6; }   // ball set above the forehead
+    if (this.pose === 'ballHold') { aL = -.9; aR = -.9; eL = -1.1; eR = -1.1; }    // ball held at the chest
+    if (this.pose === 'dribble') { const d = Math.abs(Math.sin(this.dribbleT || 0)); aR = -.55 - (1 - d) * .25; eR = -.5 - d * .35; }
+    if (this.pose === 'laugh') { aL = -.3; aR = -.3; eL = -1.2; eR = -1.2; }
+    // the weight room and the offices (rep: 0 at the top of a rep, 1 at the bottom)
+    const rep = this.rep || 0;
+    if (this.pose === 'type') { aL = aR = -.75; eL = -.85 + Math.sin(this.t * 11) * .06; eR = -.85 + Math.sin(this.t * 13 + 1) * .06; }
+    if (this.pose === 'bench') { aL = aR = -1.57 + rep * .15; eL = eR = -1.5 * rep; }
+    if (this.pose === 'squat') { aL = aR = -2.85; eL = eR = -2.3; }
+    if (this.pose === 'curl') { aL = aR = -.08; eL = -.25 - 2 * rep; eR = -.25 - 2 * (this.rep2 ?? rep); }
+    if (this.pose === 'spot') { aL = aR = -1.1; eL = eR = -.5; }
+    if (this.pose === 'drink') { aL = -.2; eL = -.2; aR = -.6; eR = -2.4; }
     if (this.wave > 0) { this.wave -= dt; p.shR.rotation.z = lerp(p.shR.rotation.z, 2.6); eR = -.3 + Math.sin(this.t * 14) * .35; aR = 0; } else p.shR.rotation.z = lerp(p.shR.rotation.z, .06);
     p.shL.rotation.x = lerp(p.shL.rotation.x, aL); p.shR.rotation.x = lerp(p.shR.rotation.x, aR);
     p.elL.rotation.x = lerp(p.elL.rotation.x, eL); p.elR.rotation.x = lerp(p.elR.rotation.x, eR);
@@ -121,6 +140,15 @@ export class Person {
     p.torso.rotation.y = lerp(p.torso.rotation.y, moving ? sw * .08 * amp : 0);
     // head: a small nod while talking
     if (this.talk > 0) { this.talk -= dt; p.head.rotation.x = Math.sin(this.t * 7) * .05; } else p.head.rotation.x = lerp(p.head.rotation.x, 0);
+    // sitting: thighs forward, shins down (the caller lowers root.y to the seat)
+    if (this.pose === 'sit' || this.pose === 'sitWrite' || this.pose === 'sitCheer' || this.pose === 'drive') { p.hipL.rotation.x = p.hipR.rotation.x = -1.45; p.kneeL.rotation.x = p.kneeR.rotation.x = 1.45; }
+    if (this.pose === 'laugh') { p.torso.rotation.x = .12 + Math.abs(Math.sin(this.t * 8)) * .06; p.head.rotation.x = -.2 + Math.sin(this.t * 8) * .06; }
+    if (this.pose === 'type') { p.hipL.rotation.x = p.hipR.rotation.x = -1.45; p.kneeL.rotation.x = p.kneeR.rotation.x = 1.45; }
+    if (this.pose === 'bench') { p.hipL.rotation.x = p.hipR.rotation.x = -1.35; p.kneeL.rotation.x = p.kneeR.rotation.x = 1.45; }
+    if (this.pose === 'squat') { p.hipL.rotation.x = p.hipR.rotation.x = -1.25 * rep; p.kneeL.rotation.x = p.kneeR.rotation.x = 1.9 * rep; p.torso.rotation.x = .5 * rep; p.body.position.y = -.36 * rep; p.body.position.z = -.12 * rep; }
+    else if (p.body.position.y) { p.body.position.y = 0; p.body.position.z = 0; }
+    if (this.pose === 'spot') { p.torso.rotation.x = lerp(p.torso.rotation.x, .35); }
+    if (this.pose === 'bend') { p.torso.rotation.x = lerp(p.torso.rotation.x, .9); p.shL.rotation.x = p.shR.rotation.x = -1.2; }
     if (this.air) { p.hipL.rotation.x = lerp(p.hipL.rotation.x, -.5); p.kneeL.rotation.x = lerp(p.kneeL.rotation.x, .9); p.hipR.rotation.x = lerp(p.hipR.rotation.x, .2); }
   }
 }
