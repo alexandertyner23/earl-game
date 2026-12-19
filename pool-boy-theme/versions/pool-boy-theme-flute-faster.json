@@ -1,0 +1,53 @@
+{
+ "id": "pool-boy-theme-flute-faster",
+ "title": "Pool Boy Theme (flute, faster)",
+ "blurb": "A rolling piano figure that never stops, like a heartbeat. The theme climbs over it on cellos, then the whole orchestra, with the low strings and sub-bass pushing underneath.",
+ "bpm": 90,
+ "duration": 156.33333333333331,
+ "sections": [
+  {
+   "id": "intro",
+   "name": "Chalk up",
+   "note": "Rolling piano, and the first four bars of the theme, clear on top.",
+   "start": 0
+  },
+  {
+   "id": "a",
+   "name": "First shot",
+   "note": "Cellos sing the theme. The sub-bass starts to land on every downbeat.",
+   "start": 10.67
+  },
+  {
+   "id": "build",
+   "name": "Momentum",
+   "note": "Strings pulse in sixteenths, the drums wake up, and it pushes forward.",
+   "start": 32
+  },
+  {
+   "id": "rise",
+   "name": "Rise up",
+   "note": "Full orchestra and choir on the theme, with big drums and a heavy low end.",
+   "start": 53.33
+  },
+  {
+   "id": "breath",
+   "name": "Breathe",
+   "note": "Everything drops away to the piano, and a flute takes the falling notes.",
+   "start": 96
+  },
+  {
+   "id": "high",
+   "name": "Higher",
+   "note": "The theme returns a step higher, as big as it gets.",
+   "start": 106.67
+  },
+  {
+   "id": "home",
+   "name": "Home",
+   "note": "The piano plays the melody once more, at peace.",
+   "start": 138.67
+  }
+ ],
+ "bytes": 27577244,
+ "ms": 180933
+}

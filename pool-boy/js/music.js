@@ -57,6 +57,11 @@ const STYLES = {
     comp: 'pad', stab: 'brass', compRhythm: [grid('x...............')], stabRhythm: [grid('x..x..x...x..x..'), grid('x.x...x.x...x...')], bass: 'sub', bassStyle: 'trap', lead: ['synthLead', 'pluck'], leadRange: [64, 80],
     kit: { kick: grid('x...x...x...x...'), snare: grid('....x.......x...'), clap: grid('....x.......x..x'), hat: grid('..x...x...x...x.') }, reverb: .14, gain: .7,
   },
+  golf: { // a sunny afternoon on the course: nylon guitar, upright bass, brushes and a whistled tune
+    scales: ['major', 'mixo'], keys: [0, 2, 5, 7, 9], bpm: [92, 100], swing: .14, prog: [[0, 3, 4, 0], [0, 5, 3, 4], [3, 4, 0, 5], [0, 2, 3, 4]], sev: .6,
+    comp: 'nylon', compRhythm: [grid('x..x..x...x..x..')], bass: 'upright', bassStyle: 'pop', lead: ['whistle', 'flute', 'kalimba'], leadRange: [67, 84],
+    kit: { brush: grid('....x.......x...'), kick: grid('x.......x.......'), shaker: grid('x.x.x.x.x.x.x.x.') }, reverb: .3, gain: .62, softKick: true,
+  },
   lecture: { // soft and minimal, it's a classroom
     scales: ['major'], keys: [0, 5, 7], bpm: [66, 76], swing: 0, prog: [[0, 4, 5, 3], [0, 3, 0, 4]], sev: .3, barsPerChord: 2,
     comp: 'softPad', compRhythm: [grid('x...............')], bass: 'pianoBass', bassStyle: 'whole', lead: ['kalimba', 'piano'], leadRange: [67, 84], noDrums: true,

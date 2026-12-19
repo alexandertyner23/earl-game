@@ -9,6 +9,8 @@ import { makePerson } from './people.js';
 import { NPCS, QUEST, ITEMS, BAILEY, TIPS, TOUCH_TIPS } from './data.js';
 import { audio } from './audio.js';
 import { PoolGame } from './pool.js';
+import { GolfGame } from './golf.js';
+import { BballGame } from './bball.js';
 import { createHoops } from './hoops.js';
 import { createDetail } from './detail.js';
 
@@ -63,6 +65,7 @@ const LIGHTS = {
   room: { bg: '#0d0f12', fog: null, hemi: ['#fff1dc', '#3a3430', .9], sun: ['#fff1dc', .7], dir: [3, 20, 6], exposure: 1 },
   sunset: { bg: null, fog: ['#e8b88a', 80, 260], hemi: ['#ffd2a6', '#5a4a3a', .8], sun: ['#ff9a52', 2.2], dir: [-60, 18, 10], exposure: 1.05 },
   night: { bg: '#05070b', fog: null, hemi: ['#5a6a9a', '#141820', .45], sun: ['#9fb0ff', .25], dir: [10, 30, 10], exposure: 1 },
+  golf: { bg: null, fog: ['#cfe0ea', 160, 470], hemi: ['#d6e8ff', '#5d6b48', 1.05], sun: ['#ffe6c2', 2.6], dir: [-40, 60, 30], exposure: 1.02 },
   weights: { bg: '#14181c', fog: null, hemi: ['#ffffff', '#5a5f66', 1.5], sun: ['#ffffff', .8], dir: [4, 30, 8], exposure: 1.12 },
   gym: { bg: '#0d1114', fog: null, hemi: ['#ffffff', '#3b3f44', 1], sun: ['#ffffff', 1.4], dir: [4, 30, 8], exposure: 1.05 },
 };
@@ -103,14 +106,16 @@ async function boot() {
   requestAnimationFrame(loop);
   pool = new PoolGame({ scene, camera, renderer, audio, onEnd: poolEnded });
   director = new Director({ camera, areas, audio, showArea });
+  golf = new GolfGame({ scene, camera, audio, area: areas.golf, subtitle, isTouch: () => touch.on });
+  bball = new BballGame({ scene, camera, audio, area: areas.hsgym, subtitle });
   hoops = createHoops({ scene, areas, player, S, audio, camera, mode: () => mode, canShoot: () => story.allowShoot() && !storyCarry, onMake: (b) => story.onMake(b) });
   detail = createDetail({ scene, areas, player, hoops, S, camera, mode: () => mode, busyCourt: () => storyActive(S) && S.story.m === 'M03' });
   story = createStory({ S, areas, npcs, player, director, pool, audio, makeCar, hoops, mode: () => mode, save, updateHUD, toast, subtitle, showPlace,
-    playCine, startTutorial, teleport, startSenior, missionComplete, giveItem: (id) => { S.bag[id] = (S.bag[id] || 0) + 1; toast('Got: ' + ITEMS[id].name); }, carry: (on) => { storyCarry = on; } });
+    playCine, startTutorial, teleport, startSenior, missionComplete, startGolf, startBball, giveItem: (id) => { S.bag[id] = (S.bag[id] || 0) + 1; toast('Got: ' + ITEMS[id].name); }, carry: (on) => { storyCarry = on; } });
   pool.requestLeave = () => askLeavePool();
   pool.onOver = () => releaseLook();
   pool.onPlace = () => releaseLook(); // ball in hand: free the cursor so the cue ball can follow it // free the mouse so the result screen can be clicked
-  window.__game = { S, get mode() { return mode; }, player, areas, npcs, goArea, newGame, save, interact: () => interact(), openTalk, setCam: (y, p) => { camYaw = y; camPitch = p; }, renderer, get story() { return story; }, get hoops() { return hoops; }, get director() { return director; }, playCine: (q, cb) => playCine(q, cb), get pool() { return pool; }, startPool: (o) => G.startPool(o) };
+  window.__game = { S, get mode() { return mode; }, player, areas, npcs, goArea, newGame, save, interact: () => interact(), openTalk, setCam: (y, p) => { camYaw = y; camPitch = p; }, renderer, get story() { return story; }, get hoops() { return hoops; }, get director() { return director; }, playCine: (q, cb) => playCine(q, cb), get pool() { return pool; }, startPool: (o) => G.startPool(o), get golf() { return golf; }, startGolf: (o) => startGolf(o), get bball() { return bball; }, startBball: (o) => startBball(o) };
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
@@ -127,9 +132,9 @@ function setArea(id) {
   renderer.toneMappingExposure = L.exposure;
   areas.bowl.waterCase.visible = !!S.arenaWater;
 }
-const AREA_MUSIC = { outside: 'campus', arena: 'arena', bowl: 'arena', locker: 'arena', stadium: 'stadium', hall: 'pool', mart: 'mart', library: 'library', dorm: 'dorm', lecture: 'lecture', weights: 'gym', offices: 'library' };
+const AREA_MUSIC = { outside: 'campus', arena: 'arena', bowl: 'arena', locker: 'arena', stadium: 'stadium', hall: 'pool', mart: 'mart', library: 'library', dorm: 'dorm', lecture: 'lecture', weights: 'gym', offices: 'library', golf: 'golf', apartment: 'dorm' };
 function areaMusic(id) { return 'gen:' + (AREA_MUSIC[id] || 'campus'); } // a different style in every building, composed as you play
-function areaAmbience(id) { return id === 'outside' ? 'street' : id === 'arena' || id === 'bowl' ? 'arena' : id === 'stadium' ? 'street' : 'room'; }
+function areaAmbience(id) { return id === 'golf' ? 'park' : id === 'outside' ? 'street' : id === 'arena' || id === 'bowl' ? 'arena' : id === 'stadium' ? 'street' : 'room'; }
 let transitioning = false;
 function goArea(to, spawnKey) {
   if (transitioning) return; transitioning = true;
@@ -196,6 +201,7 @@ const G = {
   arenaWater(v) { S.arenaWater = v; areas.bowl.waterCase.visible = v; },
   openShop: () => { closeTalk(false); openShop(); },
   startPool(opts) { closeTalk(false); startPool(opts); },
+  startGolf(opts) { startGolf(opts); },
   completeQuest() { S.quest.done = true; save(true); updateHUD(); audio.sfx('quest'); showPlace(QUEST.title, 'QUEST COMPLETE', 4200); setTimeout(() => { if (!story.nextSeniorMission()) toast('Free roam: talk to anyone, or explore Stillwater'); }, 5200); },
 };
 
@@ -230,12 +236,37 @@ function startSenior() { // after M03: the senior-year game opens, starting with
   showPlace('Senior year', 'GALLAGHER-IBA ARENA · STILLWATER', 4200);
   updateHUD(); save(true);
 }
+// a round at Lakeside with Alex (the front nine by default)
+function startGolf({ holes = [1, 2, 3, 4, 5, 6, 7, 8, 9], onEnd } = {}) {
+  closeTalk(false); if (S.area !== 'golf') setArea('golf');
+  $('hud').classList.add('hide'); $('prompt').classList.add('hide'); marker.visible = false; player.person.root.visible = false;
+  for (const n of npcs) if (n.def.id === 'alexg') n.person.root.visible = false;
+  audio.music(areaMusic('golf')); audio.ambience('park');
+  golf.start({ holes, partnerLook: NPCS.find(n => n.id === 'alex').look, baileyLook: BAILEY, onEnd: (res) => {
+    setMode('play'); $('hud').classList.remove('hide'); const sp = areas.golf.spawns.porch; placePlayer(sp.x, sp.z, sp.yaw); camYaw = sp.yaw; updateHUD();
+    S.golf = S.golf || { rounds: 0, best: null }; S.golf.rounds++; S.golf.best = S.golf.best == null ? res.bailey : Math.min(S.golf.best, res.bailey); save(true);
+    showPlace(`${res.bailey} (${res.bailey - res.par === 0 ? 'E' : (res.bailey > res.par ? '+' : '') + (res.bailey - res.par)})`, `FRONT NINE · ALEX SHOT ${res.alex}`, 4200);
+    onEnd?.(res); requestLook();
+  } });
+  setMode('golf'); requestLook();
+}
+// Alex's flashback: the state championship, played as Alex
+function startBball({ onEnd } = {}) {
+  closeTalk(false); setArea('hsgym');
+  $('hud').classList.add('hide'); $('prompt').classList.add('hide'); marker.visible = false; player.person.root.visible = false;
+  audio.music(null); audio.ambience('arena');
+  bball.start({ alexLook: NPCS.find(n => n.id === 'alex').look, onEnd: (res) => {
+    setMode('play'); $('hud').classList.remove('hide'); setArea('golf'); const sp = areas.golf.spawns.porch; placePlayer(sp.x, sp.z, sp.yaw); camYaw = sp.yaw;
+    audio.music(areaMusic('golf')); audio.ambience('park'); updateHUD(); onEnd?.(res);
+  } });
+  setMode('bball'); releaseLook();
+}
 function missionComplete(m) { audio.sfx('quest'); showPlace(m.title, `${m.id} · MISSION COMPLETE`, 3600); }
 const npcShown = (n) => !n.def.when || n.def.when(S);
 const prologueStory = () => storyActive(S) && ['M01', 'M02', 'M03'].includes(S.story.m); // the playable prologue, before senior year
 
 /* ---------------- pool ---------------- */
-let pool = null, poolCtx = null;
+let pool = null, poolCtx = null, golf = null, bball = null;
 const OPPONENTS = { alex: { id: 'alex', name: 'Alex', skill: .5 } };
 function startPool({ table = 0, opponent = null, practice = false } = {}) {
   const H = areas.hall, t = H.tables[table]; if (!t) return;
@@ -270,6 +301,15 @@ function bindInput() {
     if (!audio.ctx && mode === 'title') { audio.init(); audio.music('theme'); }
     keys[e.code] = true;
     if (mode === 'cine') { if (e.code === 'Escape' || e.code === 'KeyP') director.pause(!director.paused); if (e.code === 'Space') e.preventDefault(); return; }
+    if (mode === 'bball') {
+      if (e.code === 'Escape' || e.code === 'KeyP') { if (performance.now() - lockLostAt > 400) openPause(); return; }
+      if (!e.repeat && bball.key(e.code, true)) e.preventDefault(); return;
+    }
+    if (mode === 'golf') {
+      if (e.code === 'Escape' || e.code === 'KeyP') { if (performance.now() - lockLostAt > 400) openPause(); return; }
+      if (!e.repeat || /Key[AD]|Arrow(Left|Right)/.test(e.code)) { if (golf.key(e.code, true)) e.preventDefault(); }
+      return;
+    }
     if (mode === 'pool') {
       if (e.code === 'Escape' || e.code === 'KeyP') { if (performance.now() - lockLostAt > 400) openPause(); return; }
       if (pool.key(e.code, true) || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -288,12 +328,13 @@ function bindInput() {
     else if (mode === 'map' && e.code === 'KeyM') back();
     if (mode !== 'play' && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) { moveFocus(e.code === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
   });
-  addEventListener('keyup', e => { keys[e.code] = false; if (mode === 'pool') pool.key(e.code, false); if (e.code === 'KeyF' && mode === 'play') hoops.press(false); });
+  addEventListener('keyup', e => { keys[e.code] = false; if (mode === 'bball') bball.key(e.code, false); if (mode === 'golf') golf.key(e.code, false); if (mode === 'pool') pool.key(e.code, false); if (e.code === 'KeyF' && mode === 'play') hoops.press(false); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-  canvas.addEventListener('mousedown', e => { canvas.focus(); if (mode === 'pool' && !touch.on && e.button === 0) { if (pool.phase === 'place') { pool.pointer(...ndc(e), 'move'); pool.press(true); return; } if (!locked && lockSupported) { requestLook(); return; } pool.press(true); return; } if (mode !== 'play' || touch.on) return; if (e.button === 0 && story.lifting()) { interact(); return; } if (locked && e.button === 0 && hoops.holding()) { hoops.press(true); return; } if (!locked) { requestLook(); dragging = true; } });
+  canvas.addEventListener('mousedown', e => { canvas.focus(); if (mode === 'bball' && e.button === 0) { bball.press(true); return; } if (mode === 'golf' && e.button === 0) { if (!locked && lockSupported && !touch.on) requestLook(); golf.press(true); return; } if (mode === 'pool' && !touch.on && e.button === 0) { if (pool.phase === 'place') { pool.pointer(...ndc(e), 'move'); pool.press(true); return; } if (!locked && lockSupported) { requestLook(); return; } pool.press(true); return; } if (mode !== 'play' || touch.on) return; if (e.button === 0 && story.lifting()) { interact(); return; } if (locked && e.button === 0 && hoops.holding()) { hoops.press(true); return; } if (!locked) { requestLook(); dragging = true; } });
   bindTouch();
-  addEventListener('mouseup', e => { dragging = false; if (mode === 'play' && e.button === 0) hoops.press(false); if (mode === 'pool' && !touch.on && e.button === 0) pool.press(false); });
+  addEventListener('mouseup', e => { dragging = false; if (mode === 'bball' && e.button === 0) bball.press(false); if (mode === 'play' && e.button === 0) hoops.press(false); if (mode === 'pool' && !touch.on && e.button === 0) pool.press(false); });
   addEventListener('mousemove', e => {
+    if (mode === 'golf') { if (locked) golf.look(e.movementX * settings.sens); return; }
     if (mode === 'pool' && !touch.on) { if (pool.phase === 'place' && !locked) { pool.pointer(...ndc(e), 'move'); return; } if (!locked && lockSupported) return; pool.look(e.movementX * settings.sens, e.movementY * settings.sens, keys.ShiftLeft || keys.ShiftRight); return; }
     if (mode !== 'play' || !(locked || dragging)) return;
     const s = .0024 * settings.sens;
@@ -303,7 +344,7 @@ function bindInput() {
   document.addEventListener('pointerlockchange', () => {
     locked = document.pointerLockElement === canvas;
     lookBtn();
-    if (!locked && (mode === 'play' || mode === 'pool') && !wantLock) { lockLostAt = performance.now(); openPause(); }
+    if (!locked && (mode === 'play' || mode === 'pool' || mode === 'golf') && !wantLock) { lockLostAt = performance.now(); openPause(); }
     wantLock = false;
   });
   document.addEventListener('pointerlockerror', () => lookBtn()); // often just too soon after Esc: keep the lock available and show the button
@@ -328,7 +369,10 @@ function pollPad(dt) {
   const dz = v => Math.abs(v) < .18 ? 0 : (v - Math.sign(v) * .18) / .82;
   pad.axes = [dz(gp.axes[0] || 0), dz(gp.axes[1] || 0), dz(gp.axes[2] || 0), dz(gp.axes[3] || 0)];
   const btn = i => !!gp.buttons[i]?.pressed, down = i => btn(i) && !pad.prev[i];
-  if (mode === 'pool') {
+  if (mode === 'golf') {
+    golf.turning = Math.abs(pad.axes[0]) > .3 ? -Math.sign(pad.axes[0]) * Math.min(1, Math.abs(pad.axes[0]) * 1.4) : (golf.turning && !keys.KeyA && !keys.KeyD ? 0 : golf.turning);
+    if (down(0)) golf.press(true); if (down(4)) golf.club(-1); if (down(5)) golf.club(1); if (down(3)) golf.showCard(false); if (down(9)) openPause();
+  } else if (mode === 'pool') {
     pool.pad(pad.axes, gp.buttons.map(b => b.pressed), dt);
     if (down(9)) openPause();
     if (down(3)) pool.toggleView(); if (down(2)) pool.toggleTips();
@@ -613,7 +657,7 @@ function showTitle() {
   audio.music('theme'); audio.ambience(null);
 }
 function openPause() {
-  if (mode !== 'play' && mode !== 'pool') return; pauseFrom = mode; releaseLook(); setMode('pause');
+  if (mode !== 'play' && mode !== 'pool' && mode !== 'golf' && mode !== 'bball') return; pauseFrom = mode; releaseLook(); setMode('pause');
   $('pause').querySelector('[data-act=leavepool]').classList.toggle('hide', pauseFrom !== 'pool' || !poolCtx);
   const st = QUEST.steps[S.quest.step];
   $('pauseInfo').textContent = `${areas[S.area].name} · $${S.cash} · ${S.quest.done ? 'Quest complete' : st.text} · played ${Math.floor(S.playtime / 60)} min`;
@@ -621,7 +665,7 @@ function openPause() {
 }
 function back() {
   audio.sfx('ui');
-  if (mode === 'pause') { setMode(pauseFrom === 'pool' && pool.active ? 'pool' : 'play'); requestLook(); }
+  if (mode === 'pause') { setMode(pauseFrom === 'pool' && pool.active ? 'pool' : pauseFrom === 'golf' && golf.active ? 'golf' : pauseFrom === 'bball' && bball.active ? 'bball' : 'play'); requestLook(); }
   else if (mode === 'map') { if (prevMode === 'pause') { setMode('pause'); $('pause').querySelector('[data-act=map]').focus(); } else { setMode('play'); requestLook(); } }
   else if (mode === 'sheet') { $('sheetView').classList.add('hide'); if (sheetBack === 'title') showTitle(); else if (sheetBack === 'play') { setMode('play'); requestLook(); } else { setMode('pause'); $('pause').querySelector('[data-act=resume]').focus(); } }
   else if (mode === 'confirm') { setMode(confirmBack); }
@@ -830,14 +874,16 @@ function frame(dt, now) {
     sky.position.copy(camera.position); { const c = camera.position, d = sun.userData.dir || [-40, 55, 30]; sun.position.set(c.x + d[0], d[1], c.z + d[2]); sun.target.position.set(c.x, 0, c.z); }
     for (const a of Object.values(areas)) if (a.group.visible) for (const n of npcs) if (n.area === a) n.person.root.visible = false;
   } else if (mode !== 'loading') {
-    player.person.root.visible = !pool.active;
+    player.person.root.visible = !pool.active && !golf.active && !bball.active;
+    if (mode === 'bball') { bball.update(dt, keys); S.playtime = (S.playtime || 0) + dt; }
     if (mode === 'pool') { lookBtn(); pool.update(dt, keys); S.playtime = (S.playtime || 0) + dt; }
+    if (mode === 'golf') { golf.update(dt, keys); S.playtime = (S.playtime || 0) + dt; sky.position.copy(camera.position); const c = camera.position, d = sun.userData.dir || [-40, 55, 30]; sun.position.set(c.x + d[0], d[1], c.z + d[2]); sun.target.position.set(c.x, 0, c.z); }
     if (mode === 'play') { updatePlayer(dt); story.update(dt); S.playtime = (S.playtime || 0) + dt; }
     else player.person.speed = 0;
     hoops.update(dt); detail.update(dt);
     player.person.update(dt);
     updateNPCs(dt);
-    if (!pool.active) { updateCamera(dt); tickHUD(dt, now); }
+    if (!pool.active && !golf.active && !bball.active) { updateCamera(dt); tickHUD(dt, now); }
   }
 }
 

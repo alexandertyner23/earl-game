@@ -5,7 +5,7 @@ import { MusicEngine } from './music.js';
 // Sound effects and ambience are synthesized here, so no audio files are needed for them.
 
 const TRACKS = {
-  theme: { url: 'music/break-point.mp3', gain: .85, loop: true }, // main theme: Break Point
+  theme: { url: 'music/pool-boy-theme.mp3', gain: .85, loop: true }, // main theme: Pool Boy Theme
   outside: { url: 'music/outside.mp3', gain: .8, loop: true, length: 80 },
   inside: { url: 'music/inside.mp3', gain: .6, loop: true, length: 109.7143 },
 };
@@ -77,6 +77,12 @@ class Audio {
     else if (kind === 'hoopBounce') { const v = .08 + .5 * (opt.v || .5); env(tone(105 + Math.random() * 15, .14), v, .045); env(noise(.06, 'lowpass', 900), v * .6, .02); }
     else if (kind === 'rim') { const v = .06 + .32 * (opt.v || .5); [520, 1310, 2380].forEach((f, i) => env(tone(f * (1 + Math.random() * .02), .5, 'triangle'), v / (i + 1.4), .09 + i * .02)); env(noise(.04, 'bandpass', 3000, 2), v * .5, .01); }
     else if (kind === 'board') { const v = .08 + .4 * (opt.v || .5); env(noise(.12, 'lowpass', 650), v, .04); env(tone(180, .1), v * .4, .03); }
+    else if (kind === 'buzzer') { for (const f of [220, 223]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.setValueAtTime(.12, t + 1.4); g.gain.linearRampToValueAtTime(0, t + 1.5); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; o.connect(lp); lp.connect(g); g.connect(out); o.start(t); o.stop(t + 1.6); } }
+    else if (kind === 'golfHit') { const v = .25 + .4 * (opt.v ?? 1); env(noise(.06, 'highpass', 3200, .7), v * .9, .012); env(tone(1800 + Math.random() * 300, .05, 'triangle'), v * .5, .01); env(tone(160, .08), v * .5, .02); }
+    else if (kind === 'putt') { const v = .15 + .3 * (opt.v ?? 1); env(tone(2400, .04, 'triangle'), v * .5, .008); env(noise(.03, 'bandpass', 3000, 2), v * .4, .008); }
+    else if (kind === 'cup') { for (let k = 0; k < 3; k++) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 1300 - k * 200; const g = ctx.createGain(); g.gain.setValueAtTime(0, t + k * .07); g.gain.linearRampToValueAtTime(.18 - k * .04, t + k * .07 + .003); g.gain.setTargetAtTime(0, t + k * .07 + .005, .03); o.connect(g); g.connect(out); o.start(t + k * .07); o.stop(t + k * .07 + .2); } }
+    else if (kind === 'splash') { env(noise(.8, 'lowpass', 1400, .6), .4, .25, .02); env(noise(.4, 'bandpass', 3400, .8), .15, .12, .01); }
+    else if (kind === 'golfLand') { const v = .1 + .25 * (opt.v ?? 1); env(noise(.08, 'lowpass', opt.sand ? 2500 : 600, .8), v, .03); }
     else if (kind === 'swish') { const v = .1 + .22 * (opt.v ?? 1); env(noise(.35, 'bandpass', 2400, .8), v, .09, .02); env(noise(.25, 'highpass', 5000, .7), v * .4, .06, .03); }
   }
   // looping ambience beds: street air with birds, or room tone
@@ -92,6 +98,9 @@ class Audio {
     if (kind === 'street') {
       bed('lowpass', 380, .5, .16); bed('bandpass', 1800, .4, .015);
       timer = setInterval(() => { if (Math.random() < .35) this.bird(g); }, 1500);
+    } else if (kind === 'park') { // the golf course: a soft breeze in the trees and a lot of birds
+      bed('lowpass', 520, .4, .09); bed('bandpass', 2600, .3, .01);
+      timer = setInterval(() => { if (Math.random() < .55) this.bird(g); }, 1100);
     } else if (kind === 'arena') { bed('lowpass', 220, .6, .14); bed('bandpass', 700, 2, .02); }
     else { bed('lowpass', 160, .6, .1); const hum = ctx.createOscillator(); hum.frequency.value = 60; const hg = ctx.createGain(); hg.gain.value = .006; hum.connect(hg); hg.connect(g); hum.start(); nodes.push(hum); }
     this.amb = { g, nodes, timer };

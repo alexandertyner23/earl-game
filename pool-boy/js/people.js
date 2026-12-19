@@ -130,6 +130,10 @@ export class Person {
     if (this.pose === 'squat') { aL = aR = -2.85; eL = eR = -2.3; }
     if (this.pose === 'curl') { aL = aR = -.08; eL = -.25 - 2 * rep; eR = -.25 - 2 * (this.rep2 ?? rep); }
     if (this.pose === 'spot') { aL = aR = -1.1; eL = eR = -.5; }
+    // golf: address (swing 0), backswing (toward -1), follow-through (toward 1)
+    const gb = Math.max(0, -(this.swing || 0)), gf = Math.max(0, this.swing || 0);
+    if (this.pose === 'hurt') { aL = aR = -1.35; eL = eR = -.9; } // on the floor, holding his knee
+    if (this.pose === 'golf') { aL = aR = -.5 - 1.55 * gb - 1.75 * gf; eL = eR = -.12 - .5 * gb - .3 * gf; }
     if (this.pose === 'drink') { aL = -.2; eL = -.2; aR = -.6; eR = -2.4; }
     if (this.wave > 0) { this.wave -= dt; p.shR.rotation.z = lerp(p.shR.rotation.z, 2.6); eR = -.3 + Math.sin(this.t * 14) * .35; aR = 0; } else p.shR.rotation.z = lerp(p.shR.rotation.z, .06);
     p.shL.rotation.x = lerp(p.shL.rotation.x, aL); p.shR.rotation.x = lerp(p.shR.rotation.x, aR);
@@ -148,6 +152,8 @@ export class Person {
     if (this.pose === 'squat') { p.hipL.rotation.x = p.hipR.rotation.x = -1.25 * rep; p.kneeL.rotation.x = p.kneeR.rotation.x = 1.9 * rep; p.torso.rotation.x = .5 * rep; p.body.position.y = -.36 * rep; p.body.position.z = -.12 * rep; }
     else if (p.body.position.y) { p.body.position.y = 0; p.body.position.z = 0; }
     if (this.pose === 'spot') { p.torso.rotation.x = lerp(p.torso.rotation.x, .35); }
+    if (this.pose === 'hurt') { p.hipR.rotation.x = -1.3; p.kneeR.rotation.x = 1.9; p.hipL.rotation.x = -.15; p.kneeL.rotation.x = .2; p.torso.rotation.x = .35 + Math.sin(this.t * 3) * .05; p.head.rotation.x = .3; }
+    if (this.pose === 'golf') { p.torso.rotation.x = .32 - .12 * gf; p.torso.rotation.y = -1.25 * gb + 1.35 * gf; p.kneeL.rotation.x = p.kneeR.rotation.x = .22; p.hipL.rotation.x = p.hipR.rotation.x = -.12; p.head.rotation.x = .35 - .3 * gf; }
     if (this.pose === 'bend') { p.torso.rotation.x = lerp(p.torso.rotation.x, .9); p.shL.rotation.x = p.shR.rotation.x = -1.2; }
     if (this.air) { p.hipL.rotation.x = lerp(p.hipL.rotation.x, -.5); p.kneeL.rotation.x = lerp(p.kneeL.rotation.x, .9); p.hipR.rotation.x = lerp(p.hipR.rotation.x, .2); }
   }

@@ -290,6 +290,29 @@ const OFFICE = [
   ['sutton', 'Scott Sutton', 'Special assistant to the head coach', 19.85, -59.6, 0, { skin: 'light', hair: 'brown', hairStyle: 'short', shirt: 'gray' },
     'Bailey. Come on in. What can I do for you?', 'Door\'s open. Always.', [['What do you do here?', 'A little of everything for Coach. Scheduling, projects, the stuff that keeps the machine running.']]],
 ].map(([id, name, role, x, z, yaw, look, a, b, t]) => { const [cx, cz] = seatAt(x, z, yaw, { miller: .8, lutz: .85, pam: 1.32, sutton: .82 }[id] ?? .7); return desk(id, name, role, cx, cz, yaw, look, a, b, t); });
+const golfDone = (s) => (s.story?.completed || []).includes('GOLF');
+NPCS.push({
+  id: 'pat', name: 'Pat', role: 'Golf pro, Lakeside Memorial', area: 'golf', x: -8, z: 4.3, yaw: Math.PI,
+  look: { skin: 'brown', hair: 'black', hairStyle: 'short', shirt: 'darkGreen', pants: 'navy', shoes: 'brown', height: 1.78 },
+  talk(s) {
+    const opts = [
+      { label: 'Tell me about the course.', next: () => ({ text: 'Lakeside opened in 1945. Labron Harris laid it out, the old Oklahoma State golf coach, and Tripp Davis redid it in 1998. Par 70, sixty-seven fifty from the tips. Narrow and wooded, so keep it in the short grass.', options: [{ label: 'Any advice?', next: () => ({ text: 'Number three is six-ten and plays every yard of it. Eight is all carry over the water. And the greens are quicker than they look.', options: [{ label: 'Thanks, Pat.' }] }) }] }) },
+      { label: 'What about the back nine?', next: () => ({ text: 'Open and beautiful, but we\'re aerating the greens this week, so nobody plays it. Walk it if you want, it\'s all there. Front nine only for rounds.', options: [{ label: 'Got it.' }] }) },
+    ];
+    if (golfDone(s)) opts.unshift({ label: 'Can Alex and I play the front nine?', run: (s, g) => g.startGolf({}) });
+    opts.push({ label: 'See you, Pat.' });
+    return { text: greet(s, 'pat', 'Welcome to Lakeside. Range balls are on the porch side, the putting green is out front. Tee times off one and ten.', golfDone(s) ? (s.golf?.best ? `Back again! Your best front nine is ${s.golf.best}. Alex keeps telling everyone it was luck.` : 'Back again? First tee\'s open.') : 'Good to see you. First tee\'s open.'), options: opts };
+  },
+}, {
+  id: 'alexg', name: 'Alex', role: 'Manager, your best friend', area: 'golf', x: -2, z: -11.2, yaw: Math.PI, pose: 'arms', when: (s) => golfDone(s) || (s.story?.m === 'GOLF' && !s.story.done && s.story.step === 'checkin'),
+  look: { skin: 'light', hair: 'darkBrown', hairStyle: 'shaggy', shirt: 'orange', hoodie: true, pants: 'black', shoes: 'white' },
+  talk(s) {
+    return { text: ['Another nine? I want my revenge on number three.', 'You hit it so straight. It\'s honestly rude.', 'Loser buys at the grill. That\'s the rule. I just made the rule.'][Math.floor(Math.random() * 3)], options: [
+      { label: 'Let\'s play the front nine.', run: (s, g) => g.startGolf({}) },
+      { label: 'Ride home?', next: () => ({ text: 'Car\'s in the lot. Whenever you\'re ready, I\'m parked by the walk.', options: [{ label: 'Cool.' }] }) },
+      { label: 'Later, man.' }] };
+  },
+});
 NPCS.push(...OFFICE, {
   id: 'gavin', name: 'Gavin Roberts', role: 'Strength and conditioning coach', area: 'weights', x: 10.6, z: 12.5, yaw: Math.PI, pose: 'arms',
   look: { skin: 'fair', hair: 'brown', hairStyle: 'short', shirt: 'navy', pants: 'charcoal', shoes: 'black', height: 1.8 },

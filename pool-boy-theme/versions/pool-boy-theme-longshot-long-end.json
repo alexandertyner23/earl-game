@@ -1,0 +1,53 @@
+{
+ "id": "pool-boy-theme-longshot-long-end",
+ "title": "Pool Boy Theme (The Long Shot, longer ending)",
+ "blurb": "Faster and braver. Strings gallop from the first second, the drums drive it forward, and a horn calls out the theme like a dare to go for it.",
+ "bpm": 96,
+ "duration": 167,
+ "sections": [
+  {
+   "id": "intro",
+   "name": "Line it up",
+   "note": "Galloping strings and pool-ball clicks, a deep pulse underneath.",
+   "start": 0
+  },
+  {
+   "id": "a",
+   "name": "Call it",
+   "note": "A horn calls out the theme over the galloping strings.",
+   "start": 20
+  },
+  {
+   "id": "build",
+   "name": "Go for it",
+   "note": "The strings climb, the drums roll, and it all leans forward.",
+   "start": 40
+  },
+  {
+   "id": "rise",
+   "name": "All in",
+   "note": "Full orchestra, choir and galloping drums.",
+   "start": 60
+  },
+  {
+   "id": "breath",
+   "name": "Steady",
+   "note": "A quick breath: piano and clicks, then a drum roll back in.",
+   "start": 100
+  },
+  {
+   "id": "high",
+   "name": "Run out",
+   "note": "Up a step for the final run, everything at full force.",
+   "start": 110
+  },
+  {
+   "id": "home",
+   "name": "Sunk",
+   "note": "The piano finishes the theme, quiet and proud.",
+   "start": 140
+  }
+ ],
+ "bytes": 29458844,
+ "ms": 109587
+}

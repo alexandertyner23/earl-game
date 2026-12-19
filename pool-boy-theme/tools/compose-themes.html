@@ -14,17 +14,17 @@ const inRange = (m, lo) => { while (m < lo) m += 12; while (m >= lo + 12) m -= 1
 // Each section: chords (one per bar), a style (which instruments play and how loud), and a melody (one [midi|null, beats] list per bar).
 const SONGS = [];
 
-/* ---- 1. Break Point: C major, 72 BPM. A rolling piano ostinato under a long, patient climb. ---- */
+/* ---- 1. Pool Boy Theme (first called Break Point): C major, 84 BPM. A rolling piano ostinato under a long, patient climb. ---- */
 {
   const CH = { Am: [57, 'm'], F: [53, 'M'], C: [48, 'M'], G: [55, 'M'], Em: [52, 'm'], Dm: [50, 'm'] };
   const A = [[[76, 2], [74, 1], [72, 1]], [[72, 3], [69, 1]], [[67, 2], [72, 1], [74, 1]], [[74, 4]], [[76, 2], [79, 1], [76, 1]], [[77, 2], [76, 1], [74, 1]], [[72, 2], [76, 1], [79, 1]], [[79, 3], [74, 1]]];
   const B = [[[81, 2], [79, 1], [77, 1]], [[79, 2], [74, 2]], [[76, 2], [79, 1], [83, 1]], [[81, 4]], [[81, 1], [83, 1], [84, 2]], [[83, 2], [79, 1], [83, 1]], [[84, 4]], []];
   const PA = ['Am', 'F', 'C', 'G'], PB = ['F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'C'];
   SONGS.push({
-    id: 'break-point', title: 'Break Point', bpm: 72, CH, seed: 11,
+    id: 'break-point', title: 'Pool Boy Theme', bpm: 84, CH, seed: 11, noCymbals: true, lead: 1,
     blurb: 'A rolling piano figure that never stops, like a heartbeat. The theme climbs over it on cellos, then the whole orchestra, with the low strings and sub-bass pushing underneath.',
     sections: [
-      { id: 'intro', name: 'Chalk up', note: 'Rolling piano alone, a low drone underneath.', chords: [...PA], dyn: .45, style: { pianoOst: .38, drone: .3, drops: .35 } },
+      { id: 'intro', name: 'Chalk up', note: 'Rolling piano, and the first four bars of the theme, clear on top.', chords: [...PA], dyn: .5, style: { pianoOst: .34, drone: .3, drops: .25 }, mel: { notes: A.slice(0, 4), inst: 'piano' } },
       { id: 'a', name: 'First shot', note: 'Cellos sing the theme. The sub-bass starts to land on every downbeat.', chords: [...PA, ...PA], dyn: .6, style: { pianoOst: .34, pad: [.45, 1500], bass: .6, sub: .55, lowOst: .35 }, mel: { notes: A, inst: 'cello' } },
       { id: 'build', name: 'Momentum', note: 'Strings pulse in sixteenths, the drums wake up, and it pushes forward.', chords: PB, dyn: .7, ramp: .95, style: { pianoOst: .3, pad: [.6, 2200], bass: .75, sub: .7, lowOst: .6, spicc: [.35, .85], lowbr: .4, taikoBuild: true, riserEnd: true }, mel: { notes: B, inst: 'horn' } },
       { id: 'rise', name: 'Rise up', note: 'Full orchestra and choir on the theme, with big drums and a heavy low end.', chords: [...PA, ...PA, ...PB], dyn: 1, style: { pad: [.75, 3000], hi: .4, bass: 1, sub: 1, lowOst: .85, spicc: [.85, .85], lowbr: .6, choir: .5, taiko: 'march' }, mel: { notes: [...A, ...B], inst: 'tutti' }, braam: [0, 8] },
@@ -78,6 +78,37 @@ const SONGS = [];
 }
 
 /* ============================ arranging ============================ */
+{ const base = SONGS[0], flutey = (id, title, bpm) => ({ ...base, id, title, bpm, sections: base.sections.map(s => s.id === 'breath' ? { ...s, note: 'Everything drops away to the piano, and a flute takes the falling notes.', style: { ...s.style, dropsInst: 'flute', drops: .45 } } : s) });
+  SONGS.push(flutey('pool-boy-theme-flute', 'Pool Boy Theme (flute)', 84), flutey('pool-boy-theme-flute-faster', 'Pool Boy Theme (flute, faster)', 90), flutey('pool-boy-theme-flute-96', 'Pool Boy Theme (flute, 96 BPM)', 96));
+  // auditions for the Breathe section at 96 BPM: three plucked instruments, and a cello playing the start of the theme
+  const v96 = (id, title, patch, mel) => ({ ...base, id, title, bpm: 96, sections: base.sections.map(s => s.id === 'breath' ? { ...s, style: { ...s.style, ...patch }, ...(mel ? { mel } : {}) } : s) });
+  SONGS.push(v96('pool-boy-theme-harp-96', 'Pool Boy Theme (harp, 96 BPM)', { dropsInst: 'harp', drops: .45 }), v96('pool-boy-theme-guitar-96', 'Pool Boy Theme (nylon guitar, 96 BPM)', { dropsInst: 'guitar', drops: .4 }),
+    v96('pool-boy-theme-pizz-96', 'Pool Boy Theme (pizzicato strings, 96 BPM)', { dropsInst: 'pizz', drops: .5 }), v96('pool-boy-theme-cello-96', 'Pool Boy Theme (cello theme, 96 BPM)', { drops: 0 }, { notes: base.sections[1].mel.notes.slice(0, 4), inst: 'cello' }));
+  SONGS.push({ ...base, id: 'pool-boy-theme-guitar-104', title: 'Pool Boy Theme (nylon guitar, 104 BPM)', bpm: 104, sections: base.sections.map(s => s.id === 'breath' ? { ...s, style: { ...s.style, dropsInst: 'guitar', drops: .4 } } : s.id === 'home' ? { ...s, style: { ...s.style, dropsInst: 'guitar', drops: .4 } } : s) }); 
+  // faster still, with the horns bringing it home before the quiet ending
+  SONGS.push({ ...base, id: 'pool-boy-theme-112', title: 'Pool Boy Theme (horns finish, 112 BPM)', bpm: 112, sections: base.sections.map(s => s.id === 'breath' || s.id === 'home' ? { ...s, style: { ...s.style, dropsInst: 'guitar', drops: .4 } } : s.id === 'high' ? { ...s, style: { ...s.style, hornHits: true } } : s) }); 
+  // version 2: less hymn, more drive. Same melody with a bouncier rhythm, a drum groove, trumpets, no choir
+  const bounce = (bars) => bars.map(bar => bar.flatMap(([m, len], i) => len >= 2 && m != null ? [[m, len - .5], [m, .5]] : len === 1 && i === 0 ? [[m, .75], [m, .25]] : [[m, len]]));
+  SONGS.push({ ...base, id: 'pool-boy-theme-v2', title: 'Pool Boy Theme (v2: drums and trumpets, 112 BPM)', bpm: 112, sections: base.sections.map(s => {
+    const st = { ...s.style };
+    if (s.id === 'breath' || s.id === 'home') { st.dropsInst = 'guitar'; st.drops = .4; }
+    if (s.id === 'a') { st.groove = .55; st.pad = [.3, 1800]; }
+    if (s.id === 'build') { st.groove = .7; st.pad = [.35, 2200]; st.gallop = true; }
+    if (s.id === 'rise' || s.id === 'high') { st.groove = 1; st.choir = 0; st.pad = [.35, 2600]; st.hi = .15; st.gallop = true; st.trumpetFills = true; st.taiko = 'light'; }
+    if (s.id === 'high') { st.fanfare = true; }
+    const mel = s.mel && (s.id === 'rise' || s.id === 'high' || s.id === 'build') ? { ...s.mel, notes: bounce(s.mel.notes), inst: s.id === 'build' ? 'pop' : 'pop' } : s.mel;
+    return { ...s, style: st, mel, braam: s.id === 'rise' ? [0] : s.braam };
+  }) }); 
+  // The Long Shot becomes the Pool Boy Theme: no crashes or risers, and the nylon guitar in the opening, the quiet middle and the quiet ending
+  { const ls = SONGS.find(x => x.id === 'long-shot');
+    SONGS.push({ ...ls, id: 'pool-boy-theme-longshot', title: 'Pool Boy Theme (The Long Shot)', noCymbals: true, sections: ls.sections.map(s => ['intro', 'breath', 'home'].includes(s.id) ? { ...s, style: { ...s.style, dropsInst: 'guitar' } } : s) });
+    // the same, with the quiet ending twice as long: the piano plays more of the theme over the guitar before the last note
+    const A0 = ls.sections.find(x => x.id === 'a').mel.notes;
+    const longEnd = (sec) => sec.id === 'home' ? { ...sec, chords: ['E', 'B', 'Csm', 'A', 'E', 'B', 'A', 'E'], style: { ...sec.style, dropsInst: 'guitar', drops: .35 }, mel: { notes: [A0[0], A0[1], A0[2], A0[3], A0[4], A0[5], [[73, 2], [71, 2]], [[68, 8]]], inst: 'piano' } } : ['intro', 'breath'].includes(sec.id) ? { ...sec, style: { ...sec.style, dropsInst: 'guitar' } } : sec;
+    // a separate version: a big choir singing the melody in harmony through all the big parts, and fuller choir chords under it
+    SONGS.push({ ...ls, id: 'pool-boy-theme-longshot-choir', title: 'Pool Boy Theme', noCymbals: true, bigChoir: true, key: 4, sections: ls.sections.map(s => { const x = longEnd(s); return ['rise', 'high'].includes(x.id) ? { ...x, style: { ...x.style, choir: (x.style.choir || .5) * 1.4 } } : x; }) });
+    SONGS.push({ ...ls, id: 'pool-boy-theme-longshot-long-end', title: 'Pool Boy Theme (The Long Shot, longer ending)', noCymbals: true, sections: ls.sections.map(s => s.id === 'home' ? { ...s, chords: ['E', 'B', 'Csm', 'A', 'E', 'B', 'A', 'E'], style: { ...s.style, dropsInst: 'guitar', drops: .35 }, mel: { notes: [A0[0], A0[1], A0[2], A0[3], A0[4], A0[5], [[73, 2], [71, 2]], [[68, 8]]], inst: 'piano' } } : ['intro', 'breath'].includes(s.id) ? { ...s, style: { ...s.style, dropsInst: 'guitar' } } : s) }); }
+} // the pick: nylon guitar in the Breathe section and the ending, 104 BPM
 function arrange(song) {
   const BEAT = 60 / song.bpm, BAR = BEAT * 4, TAIL = 7;
   const bars = [];
@@ -85,7 +116,7 @@ function arrange(song) {
   const TOTAL = bars.length * BAR + TAIL;
   const Q = [], r = rng(song.seed), H = () => r() * .012;
   const q = name => (...a) => Q.push([a[0], name, a]);
-  const piano = q('piano'), pad = q('pad'), spicc = q('spicc'), brass = q('brass'), bass = q('bass'), choir = q('choir'), riser = q('riser'), swell = q('swell'), taiko = q('taiko'), drop = q('drop'), crash = q('crash'), braam = q('braam'), sub = q('sub'), organ = q('organ'), pulse = q('pulse');
+  const none = () => { }, piano = q('piano'), pad = q('pad'), spicc = q('spicc'), brass = q('brass'), bass = q('bass'), choir = q('choir'), riser = song.noCymbals ? none : q('riser'), swell = song.noCymbals ? none : q('swell'), taiko = q('taiko'), drop = q('drop'), crash = song.noCymbals ? none : q('crash'), lead = q('lead'), flute = q('flute'), harp = q('harp'), pizz = q('pizz'), guitar = q('guitar'), trumpet = q('trumpet'), kick = q('kick'), snare = q('snare'), voices = q('voices'), braam = q('braam'), sub = q('sub'), organ = q('organ'), pulse = q('pulse');
   const triad = b => [0, b.q === 'm' ? 3 : 4, 7].map(x => x + b.root);
   const voice = (b, lo) => triad(b).map(m => inRange(m, lo)).sort((x, y) => x - y);
   let barIndex = 0;
@@ -108,6 +139,7 @@ function arrange(song) {
     if (c.choir) voice(b, 62).forEach((m, j) => choir(t, m, hold, c.choir, (j - 1) * .6));
     if (c.lowbr) voice(b, 48).forEach((m, j) => brass(t + H(), m, hold - .05, c.lowbr, (j - 1) * .3));
     if (last2) voice(b, 60).forEach((m, j) => brass(t, m, BAR * 2, .8, (j - 1) * .4));
+    if (last2 && c.hornHits) { voice(b, 48).forEach((m, j) => brass(t, m, BAR * 2, .85, (j - 1) * .3)); voice(b, 72).forEach((m, j) => brass(t, m, BAR * 2, .6, (1 - j) * .4)); voice(b, 64).forEach((m, j) => choir(t, m, BAR * 2, .45, (j - 1) * .5)); brass(t, inRange(b.root, 31), BAR * 2, .8, 0); sub(t, inRange(b.root, 28), 1.3); } // the big finish before it goes quiet
     if (c.spicc) {
       const [a, z] = c.spicc, rr = inRange(b.root, 50);
       if (c.gallop) { // da-da-DUM gallop: eighth, two sixteenths
@@ -119,7 +151,7 @@ function arrange(song) {
     }
     if (c.pianoOst) { const rr = inRange(b.root, 57), pat = [0, 7, third + 12, 7, 12, 7, third + 12, 7]; pat.forEach((x, s) => piano(t + s * BEAT / 2 + H(), rr + x - 12, BEAT * .9, c.pianoOst * (s === 0 ? 1.15 : .8), s % 2 ? .25 : -.25)); }
     if (c.arp) { const rr = inRange(b.root, 50), pat = [0, 7, 12, third + 12, 19, third + 12, 12, 7]; pat.forEach((x, s) => piano(t + s * BEAT / 2 + H(), rr + x, BEAT * .9, c.arp * (s === 0 ? 1.2 : .85), s % 2 ? .3 : -.3)); }
-    if (c.drops) { const tones = [0, third, 7, 12, third + 12]; for (let s = 0; s < 8; s++) if (r() < c.drops * (c.end ? 1 - prog * .6 : 1)) drop(t + s * BEAT / 2 + (r() - .5) * .05, b.root + 24 + tones[Math.floor(r() * tones.length)], .5 + r() * .5, (r() * 2 - 1) * .7); }
+    if (c.drops) { const tones = [0, third, 7, 12, third + 12]; for (let s = 0; s < 8; s++) if (r() < c.drops * (c.end ? 1 - prog * .6 : 1)) { const tm = t + s * BEAT / 2 + (r() - .5) * .05, m = b.root + 24 + tones[Math.floor(r() * tones.length)], v = .5 + r() * .5, pp = (r() * 2 - 1) * .7; if (c.dropsInst === 'flute') flute(tm, m - 12, BEAT * .95, v, pp * .5); else if (c.dropsInst === 'harp') harp(tm, m - 12, v, pp * .6); else if (c.dropsInst === 'pizz') pizz(tm, m - 12, v, pp * .6); else if (c.dropsInst === 'guitar') guitar(tm, m - 24, v, pp * .4); else drop(tm, m, v, pp); } }
     if (c.tick) for (let s = 0; s < 8; s++) drop(t + s * BEAT / 2, b.root + 36 + (s % 2 ? 7 : 0), c.tick * (s % 2 ? .55 : .9), s % 2 ? .3 : -.3);
     // drums
     const TP = { march: [[0, 1], [1.5, .45], [2, .75], [2.75, .4], [3, .6], [3.5, .8]], gallop: [[0, 1], [.5, .45], [.75, .55], [1, .7], [1.5, .45], [1.75, .55], [2, .85], [2.5, .45], [2.75, .55], [3, .7], [3.5, .6], [3.75, .7]], slow: [[0, 1], [2, .8], [3, .45], [3.5, .6]], light: [[0, .6], [2, .5]] };
@@ -130,7 +162,19 @@ function arrange(song) {
     if (c.buildOut && k === 0) { taiko(t, .85, true); crash(t, .22); }
     if (c.buildOut && k === b.n - 1) { for (let s = 8; s < 16; s++) taiko(t + s * BEAT / 4, .25 + .08 * (s - 8), false, s % 2 ? .2 : -.2); riser(t, BAR, .35); swell(t + BAR / 2, BAR / 2, .3); }
     if (last2) { taiko(t, 1, true); taiko(t, .9); crash(t, .5); }
-    if (c.cadence && k === b.n - 3) for (let s = 0; s < 16; s++) taiko(t + s * BEAT / 4, .25 + .7 * s / 15, false, s % 2 ? .25 : -.25);
+    if (c.cadence && k === b.n - 3 && c.hornHits) { // bum, bum, bum, bum: the whole brass section in harmony, a drum on every hit, each one bigger
+      for (let bt = 0; bt < 4; bt++) { const tt = t + bt * BEAT, v = .75 + bt * .12;
+        voice(b, 60).forEach((m, j) => brass(tt, m, BEAT * .5, v, (j - 1) * .45)); voice(b, 67).forEach((m, j) => brass(tt, m, BEAT * .5, v * .7, (1 - j) * .4));
+        brass(tt, inRange(b.root, 43), BEAT * .5, v * .9, 0); brass(tt, inRange(b.root, 31), BEAT * .5, v * .7, 0); taiko(tt, .75 + bt * .07, bt === 3, bt % 2 ? .2 : -.2); sub(tt, inRange(b.root, 28), .5 + bt * .1); } }
+    else if (c.cadence && k === b.n - 3) for (let s = 0; s < 16; s++) taiko(t + s * BEAT / 4, .25 + .7 * s / 15, false, s % 2 ? .25 : -.25);
+    // a real drum groove: kick and a snare backbeat (no cymbals), with a pickup into every fourth bar
+    if (c.groove) { const G = c.groove; [[0, 1], [1.5, .7], [2, .9], [3.5, .5]].forEach(([x, v]) => kick(t + x * BEAT, v * G)); [1, 3].forEach(x => snare(t + x * BEAT, .9 * G)); if (k % 4 === 3) [3.25, 3.5, 3.75].forEach((x, j) => snare(t + x * BEAT, (.35 + j * .15) * G)); }
+    // trumpets answer the melody: a short lick at the end of every other bar, in thirds
+    if (c.trumpetFills && k % 2 === 1 && !(c.cadence && k >= b.n - 3)) { const r1 = inRange(b.root + 12, 67), tones = [0, third, 7], harm = [third, 7, 12]; [2.5, 3, 3.5].forEach((x, j) => { trumpet(t + x * BEAT, r1 + tones[j], BEAT * .42, .7, -.2); trumpet(t + x * BEAT, r1 + harm[j], BEAT * .42, .55, .25); }); }
+    // the fanfare into the big finish: da-da-da DAAA, climbing, three trumpets in harmony
+    if (c.cadence && k === b.n - 3 && c.fanfare) { const r = inRange(b.root, 62), line = [[0, 0, .5], [.5, 0, .5], [1, 0, .5], [1.5, 4, .5], [2, 7, 1], [3, 9, .5], [3.5, 11, .5]];
+      line.forEach(([x, st, len], j) => { const tt = t + x * BEAT, v = .75 + j * .04; trumpet(tt, r + st, BEAT * len * .9, v, -.3); trumpet(tt, r + st + 4, BEAT * len * .9, v * .85, 0); trumpet(tt, r + st + 7, BEAT * len * .9, v * .75, .3); if (x % 1 === 0) { kick(tt, .9); snare(tt, .8); } brass(tt, inRange(b.root, 43), BEAT * len * .8, .55, 0); }); }
+    if (last2 && c.fanfare) { const r = inRange(b.root + 12, 66); [0, 4, 7, 12].forEach((st, j) => trumpet(t, r + st, BAR * 2 - .1, .9 - j * .06, (j - 1.5) * .3)); voice(b, 48).forEach((m, j) => brass(t, m, BAR * 2, .8, (j - 1) * .3)); brass(t, inRange(b.root, 31), BAR * 2, .8, 0); sub(t, inRange(b.root, 28), 1.3); kick(t, 1); snare(t, 1); }
     barIndex++;
   });
   // braams and crashes at section starts
@@ -142,12 +186,18 @@ function arrange(song) {
     for (const [m0, len] of notes) {
       if (m0 !== null) {
         const t = i * BAR + beat * BEAT, m = m0 + (b.sec.tr || 0), d = len * BEAT;
-        if (mel.inst === 'piano') piano(t + H(), m, d, .42, .1);
+        if (song.lead) lead(t, m, d, (mel.inst === 'piano' ? .75 : 1) * song.lead, 0);
+        if (mel.inst === 'pop') { trumpet(t, m - 12, d * .92, .8, -.15); spicc(t, m, .55, .3); if (d > BEAT * 1.2) spicc(t + BEAT / 2, m, .4, .3); beat += len; continue; }
+        if (mel.inst === 'piano') piano(t + H(), m, d, .62, .1);
         else if (mel.inst === 'horn') { brass(t, m - 12, d, .55, .15); }
         else if (mel.inst === 'lowhorn') { brass(t, m - 12, d, .6, .1); brass(t, m - 24, d, .45, -.15); }
         else if (mel.inst === 'cello') { pad(t, m - 12, d, .9, .1, 2400, .2, .6); pad(t, m - 24, d, .55, -.1, 1500, .2, .6); }
         else if (mel.inst === 'strings') { pad(t, m, d, .8, .15, 3200, .18, .5); brass(t, m - 12, d, .35, -.1); }
-        else { brass(t, m, d, .95, .1); brass(t, m - 12, d, .7, -.15); pad(t, m + 12, d, .6, .3, 3800, .12, .5); if (b.sec.style.choir) choir(t, m + 12, d, .32, 0); }
+        else { brass(t, m, d, .95, .1); brass(t, m - 12, d, .7, -.15); pad(t, m + 12, d, .6, .3, 3800, .12, .5); if (b.sec.style.choir) choir(t, m + 12, d, .32, 0);
+          if (song.bigChoir) { const key = (song.key + (b.sec.tr || 0)) % 12, sc = [0, 2, 4, 5, 7, 9, 11].map(x => (x + key) % 12);
+            const down = (n, steps) => { let x = n; for (let k = 0; k < steps; k++) { x--; while (!sc.includes(((x % 12) + 12) % 12)) x--; } return x; };
+            const parts = [[m, .95], [down(m, 2), .8], [m - 12, .7], [down(m - 12, 4), .65]]; // soprano, alto (a third under), tenor (an octave down), bass (a sixth under that)
+            parts.forEach(([n, v], j) => { for (let s2 = 0; s2 < 2; s2++) voices(t + s2 * .012, n, d, v * .55, (j - 1.5) * .35 + (s2 ? .2 : -.2)); }); } }
       }
       beat += len;
     }
@@ -173,7 +223,7 @@ async function render(song) {
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < irLen; i++) { const t = i / SR, a = .25 + .7 * Math.min(1, t / 3); lp = lp * a + (r0() * 2 - 1) * (1 - a); d[i] = (t < .02 ? 0 : lp * Math.exp(-t * 1.7)) * 2.2; } }
   const verb = ctx.createConvolver(); verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = .55; verb.connect(wet); wet.connect(cond);
   const bus = (g, send) => { const n = ctx.createGain(); n.gain.value = g; n.connect(cond); const s = ctx.createGain(); s.gain.value = send; n.connect(s); s.connect(verb); return n; };
-  const B = { piano: bus(.9, .45), pad: bus(.75, .5), spicc: bus(.5, .28), lowspicc: bus(.75, .15), brass: bus(.8, .38), bass: bus(1.35, .1), sub: bus(1.25, 0), choir: bus(.8, .6), taiko: bus(1.05, .3), drop: bus(.55, .7), fx: bus(.45, .55), braam: bus(.85, .3), organ: bus(.55, .6), pulse: bus(.8, .12) };
+  const B = { lead: bus(1.6, .22), flute: bus(1.1, .5), pluck: bus(1.2, .55), trumpet: bus(1.35, .3), drums: bus(1.15, .12), voices: bus(1.25, .7), piano: bus(.9, .45), pad: bus(.75, .5), spicc: bus(.5, .28), lowspicc: bus(.75, .15), brass: bus(.8, .38), bass: bus(1.35, .1), sub: bus(1.25, 0), choir: bus(.8, .6), taiko: bus(1.05, .3), drop: bus(.55, .7), fx: bus(.45, .55), braam: bus(.85, .3), organ: bus(.55, .6), pulse: bus(.8, .12) };
   const noise = ctx.createBuffer(1, SR * 2, SR); { const d = noise.getChannelData(0), r = rng(3); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; }
   const pan = (node, p, out) => { const s = ctx.createStereoPanner(); s.pan.value = Math.max(-1, Math.min(1, p)); node.connect(s); s.connect(out); return s; };
   const O = (type, f, t0, t1, det = 0) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.start(t0); o.stop(t1); return o; };
@@ -196,6 +246,31 @@ async function render(song) {
     drop(t, m, v, p) { const f = mtof(m); const g = ctx.createGain(); g.gain.value = 1; pan(g, p, B.drop); const o = O('sine', f, t, t + .45), og = ctx.createGain(); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(v * .24, t + .002); og.gain.setTargetAtTime(0, t + .004, .07); o.connect(og); og.connect(g); const o2 = O('sine', f * 2.76, t, t + .2), g2 = ctx.createGain(); g2.gain.setValueAtTime(v * .07, t); g2.gain.setTargetAtTime(0, t, .018); o2.connect(g2); g2.connect(g); const n = N(t, t + .05), bp = LP(3400, 1.4, 'bandpass'), ng = ctx.createGain(); ng.gain.setValueAtTime(v * .5, t); ng.gain.setTargetAtTime(0, t, .005); n.connect(bp); bp.connect(ng); ng.connect(g); },
     riser(t, dur, v) { const n = N(t, t + dur + .1), bp = LP(300, 2.2, 'bandpass'); bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(7500, t + dur); const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + .05); n.connect(bp); bp.connect(g); g.connect(B.fx); },
     swell(t, dur, v) { const n = N(t, t + dur + .1), hp = LP(4500, .7, 'highpass'); const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + .04); n.connect(hp); hp.connect(g); g.connect(B.fx); },
+    // the theme's voice: a bright, singing lead (two detuned saws and a soft octave, gentle vibrato) that sits on top of the mix
+    lead(t, m, dur, v, p = 0) { const f = mtof(m), end = t + dur + 1.2; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .2, t + .025); g.gain.setTargetAtTime(v * .15, t + .04, .25); g.gain.setValueAtTime(v * .15, t + dur); g.gain.setTargetAtTime(0, t + dur, .18);
+      const fl = LP(2900, .8); fl.frequency.setValueAtTime(4200, t); fl.frequency.setTargetAtTime(2600, t + .03, .4); const os = [O('sawtooth', f, t, end, -5), O('sawtooth', f, t, end, 5), O('triangle', f * 2, t, end)]; vib(t, end, 5.3, 8, os, .3);
+      os.forEach((o, i) => { const gg = ctx.createGain(); gg.gain.value = i === 2 ? .3 : .5; o.connect(gg); gg.connect(fl); }); fl.connect(g); pan(g, p, B.lead); },
+    // a soft flute: a sine with a little breath noise and a slow vibrato, rounded attack and release
+    flute(t, m, dur, v, p = 0) { const f = mtof(m), end = t + dur + .9; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .16, t + .07); g.gain.setTargetAtTime(v * .12, t + .08, .3); g.gain.setValueAtTime(v * .12, t + dur); g.gain.setTargetAtTime(0, t + dur, .14);
+      const o = O('sine', f, t, end), o2 = O('triangle', f * 2, t, end); vib(t, end, 5, 9, [o, o2], .25); const g2 = ctx.createGain(); g2.gain.value = .18; o2.connect(g2); const fl = LP(3600, .7); o.connect(fl); g2.connect(fl);
+      const n = N(t, t + .12), nb = LP(f * 2, 1.2, 'bandpass'), ng = ctx.createGain(); ng.gain.setValueAtTime(v * .05, t); ng.gain.setTargetAtTime(0, t + .02, .05); n.connect(nb); nb.connect(ng); ng.connect(g); fl.connect(g); pan(g, p, B.flute); },
+    // three plucked voices to audition in the Breathe section
+    harp(t, m, v, p = 0) { const f = mtof(m), end = t + 3.2; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .2, t + .004); g.gain.setTargetAtTime(0, t + .006, .75);
+      [[1, 1], [2, .35], [3, .12], [4.02, .05]].forEach(([h, a]) => { const o = O(h === 1 ? 'triangle' : 'sine', f * h, t, end), ga = ctx.createGain(); ga.gain.value = a; o.connect(ga); ga.connect(g); }); pan(g, p, B.pluck); },
+    pizz(t, m, v, p = 0) { const f = mtof(m), end = t + .7; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .24, t + .006); g.gain.setTargetAtTime(0, t + .01, .13);
+      const fl = LP(f * 3, 1.2); fl.frequency.setValueAtTime(f * 6, t); fl.frequency.setTargetAtTime(f * 1.5, t + .01, .08); O('sawtooth', f, t, end).connect(fl); O('sawtooth', f, t, end, 7).connect(fl); fl.connect(g); pan(g, p, B.pluck); },
+    guitar(t, m, v, p = 0) { const f = mtof(m), end = t + 2.4; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .26, t + .005); g.gain.setTargetAtTime(v * .08, t + .01, .12); g.gain.setTargetAtTime(0, t + .3, .5);
+      const fl = LP(f * 4, .8); fl.frequency.setValueAtTime(f * 7, t); fl.frequency.setTargetAtTime(f * 2, t + .01, .25); const body = LP(240, 2.5, 'peaking'); body.gain.value = 5; O('triangle', f, t, end).connect(fl); const o2 = O('sawtooth', f, t, end, 4), g2 = ctx.createGain(); g2.gain.value = .35; o2.connect(g2); g2.connect(fl); fl.connect(body); body.connect(g); pan(g, p, B.pluck); },
+    // a trumpet: a bright, buzzy saw through a brass formant, a little scoop up into the note, vibrato that comes in late
+    trumpet(t, m, dur, v, p = 0) { const f = mtof(m), end = t + dur + .5; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .2, t + .025); g.gain.setTargetAtTime(v * .15, t + .04, .12); g.gain.setValueAtTime(v * .15, t + dur); g.gain.setTargetAtTime(0, t + dur, .07);
+      const os = [O('sawtooth', f, t, end, -4), O('sawtooth', f, t, end, 5)]; os.forEach(o => { o.frequency.setValueAtTime(f * .94, t); o.frequency.exponentialRampToValueAtTime(f, t + .05); }); vib(t, end, 5.6, 14, os, Math.min(.5, dur * .6));
+      const fl = LP(1400, 1.6); fl.frequency.setValueAtTime(900, t); fl.frequency.linearRampToValueAtTime(3200 + v * 1500, t + .05); fl.frequency.setTargetAtTime(2200 + v * 800, t + .08, .2); const pk = LP(1300, 2.2, 'peaking'); pk.gain.value = 7;
+      os.forEach(o => o.connect(fl)); fl.connect(pk); pk.connect(g); pan(g, p, B.trumpet); },
+    kick(t, v) { const o = O('sine', 120, t, t + .45); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .12); const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .9, t + .003); g.gain.setTargetAtTime(0, t + .01, .11); o.connect(g); g.connect(B.drums); },
+    snare(t, v) { const n = N(t, t + .3), bp = LP(1800, .8, 'bandpass'), g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .55, t + .002); g.gain.setTargetAtTime(0, t + .005, .07); n.connect(bp); bp.connect(g); const o = O('triangle', 200, t, t + .15), og = ctx.createGain(); og.gain.setValueAtTime(v * .35, t); og.gain.setTargetAtTime(0, t + .005, .04); o.connect(og); og.connect(B.drums); g.connect(B.drums); },
+    voices(t, m, dur, v, p = 0) { const f = mtof(m), end = t + dur + 1.6; const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * .5, t + Math.min(.16, dur * .4)); g.gain.setValueAtTime(v * .5, t + Math.max(dur, .17)); g.gain.setTargetAtTime(0, t + Math.max(dur, .17), .22);
+      const os = [O('sawtooth', f, t, end, -11), O('sawtooth', f, t, end, 0), O('sawtooth', f, t, end, 12)]; vib(t, end, 5.1, 12, os, .2);
+      [[800, 6, 1], [1150, 7, .55], [2900, 10, .22], [3400, 11, .1]].forEach(([fr, qq, a]) => { const bp = LP(fr, qq, 'bandpass'); const ga = ctx.createGain(); ga.gain.value = a; os.forEach(o => o.connect(bp)); bp.connect(ga); ga.connect(g); }); pan(g, p, B.voices); },
     crash(t, v) { const n = N(t, t + 5), hp = LP(5200, .7, 'highpass'); const g = ctx.createGain(); g.gain.setValueAtTime(v, t); g.gain.setTargetAtTime(0, t, 1); n.connect(hp); hp.connect(g); pan(g, .25, B.fx); },
   };
   const shaper = ctx.createWaveShaper(); { const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(2.6 * x); } shaper.curve = c; } shaper.connect(B.braam);

@@ -61,6 +61,16 @@ export const MISSIONS = [
       { id: 'workout', text: 'Optional: lift with Jaxon. One set at each station', count: 3, chore: 'workout' },
       { id: 'c06', cine: 'C06', text: 'Watch: the difference' },
     ] },
+  { id: 'GOLF', title: 'Front Nine', act: 'Act I · Identity', blurb: 'Senior year. Alex picks Bailey up for nine holes at Lakeside Memorial.', senior: true,
+    steps: [
+      { id: 'goHome', text: 'Alex texted about golf. Head home to Prime Place on Elm (south of Main Street)', spot: { area: 'apartment', x: -4.6, z: 3.4, r: 3.2 }, arrive: ['Alex', '(text) Outside in five. Bring your shoes, we\'re playing Lakeside.'] },
+      { id: 'g01', cine: 'G01', text: 'Watch: Alex picks you up' },
+      { id: 'checkin', text: 'Check in with Pat in the pro shop', npc: 'pat' },
+      { id: 'front9', text: 'Play the front nine with Alex', golf: true },
+      { id: 'g02', cine: 'G02', text: 'Watch: the porch' },
+      { id: 'flashback', text: 'Play as Alex: the state championship', bball: true },
+      { id: 'g03', cine: 'G03', text: 'Watch: "And I got hurt."' },
+    ] },
 ];
 export const storyActive = (S) => !!S.story && !S.story.done;
 export const missionOf = (S) => MISSIONS.find(m => m.id === S.story?.m);
@@ -251,6 +261,46 @@ function sequences(api) {
       update: (c) => { const j = c.actor('Jaxon'); if (j && c.t > 2.2 && c.t < 2.4) j.p.talk = 2; },
       lines: [{ at: .3, who: 'Bailey', text: 'I do. Mostly because you\'re loud.' }, { at: 2.4, who: 'Jaxon', text: '(laughing) Fair. That\'s fair.' }, { at: 4.8, who: 'Jaxon', text: 'Come on. Last set, then practice. You\'re spotting me this time.' }, { at: 7.6, who: 'Bailey', text: 'I got you.' }], fadeOut: .6 },
   ] };
+  /* G01: Alex picks Bailey up at Prime Place and they drive out to Lakeside Memorial */
+  S.G01 = { id: 'G01', shots: [
+    { area: 'outside', lights: 'outside', sky: true, dur: 11, cam: { from: [20, 1.7, 44], to: [21, 1.65, 44.6], look: [28, 1.1, 49], lookTo: [30, 1, 47.5] },
+      setup: (c) => { c.car = c.add(new THREE.Group()); c.car.add(api.makeCar('#2d5fb5')); c.car.position.set(76, 0, 47); },
+      update: (c) => { const t = Math.min(1, c.t / 3.6); c.car.position.x = 76 - 44 * (1 - (1 - t) * (1 - t)); },
+      actors: [{ id: 'Bailey', look: BAILEY, pos: [27, 51.6], yaw: Math.PI, path: [[28.4, 49.2]], start: 4.4, speed: 1.1 }],
+      lines: [{ at: 3.2, who: '', text: '(a car horn, twice)' }, { at: 4.8, who: 'Alex', text: 'Let\'s go, let\'s go! Four o\'clock tee time!' }, { at: 7.4, who: 'Bailey', text: 'Since when do you golf?' }, { at: 9.2, who: 'Alex', text: 'Since my dad gave me his old clubs. Get in.' }], fadeOut: .5 },
+    { area: 'sets', lights: 'outside', sky: true, dur: 13, cam: { from: [578, 2, 6], to: [700, 2, 6], look: [588, 1, -1.8], lookTo: [710, 1, -1.8], time: 13 },
+      setup: (c) => { c.car = api.areas.sets.sets.road.car; c.car.position.set(586, 0, -1.8); },
+      update: (c) => { c.car.position.x = 586 + c.t * 9.4; },
+      lines: [{ at: .6, who: 'Alex', text: 'When\'s the last time you did something that wasn\'t basketball?' }, { at: 3.6, who: 'Bailey', text: 'Pool counts.' }, { at: 5.2, who: 'Alex', text: 'Pool is basically basketball for you at this point.' }, { at: 8, who: 'Alex', text: 'My dad used to take me to Lakeside on Sundays. I was terrible.' }, { at: 10.6, who: 'Bailey', text: 'Was?' }, { at: 11.6, who: 'Alex', text: 'Am. I am terrible. You\'ll see.' }], fadeOut: .6 },
+    { area: 'golf', lights: 'golf', sky: true, dur: 10, card: { at: .4, title: 'LAKESIDE MEMORIAL', sub: 'GOLF COURSE · STILLWATER · EST. 1945', dur: 3.6 },
+      cam: { from: [9, 2.2, 182], to: [6, 2, 150], look: [0, 1.6, 120], lookTo: [-4, 2.2, 20] },
+      setup: (c) => { c.car = c.add(new THREE.Group()); c.car.add(api.makeCar('#2d5fb5')); c.car.rotation.y = Math.PI / 2; c.car.position.set(0, 0, 230); },
+      update: (c) => { const t = Math.min(1, c.t / 4.5); c.car.position.set(-8 * t * t, 0, 230 - 122 * (1 - (1 - t) * (1 - t))); },
+      actors: [{ id: 'Bailey', look: BAILEY, pos: [-6.5, 105], yaw: Math.PI, path: [[-6, 80], [-6, 30]], start: 5.2, speed: 1.4 }, { id: 'Alex', look: ALEX, pos: [-8.5, 106], yaw: Math.PI, path: [[-7.6, 80], [-7.6, 30]], start: 5.4, speed: 1.4 }],
+      lines: [{ at: 5.6, who: 'Bailey', text: 'This place is huge.' }, { at: 7.4, who: 'Alex', text: 'Eighteen holes. We\'re playing nine. I\'m not a hero.' }], fadeOut: .5 },
+  ] };
+  /* G02: after the round, rocking chairs on the clubhouse porch. Alex won, of course. Then his past comes up. */
+  const chairs = (byaw = Math.PI, ayaw = Math.PI) => [{ id: 'Bailey', look: BAILEY, pos: [-6.6, -9.6], y: seat(BAILEY, .48), yaw: byaw, pose: 'sit' }, { id: 'Alex', look: ALEX, pos: [-8.8, -9.6], y: seat(ALEX, .48), yaw: ayaw, pose: 'sit' }];
+  S.G02 = { id: 'G02', shots: [
+    { area: 'golf', lights: 'sunset', sky: true, dur: 13, cam: { from: [-7.7, 1.35, -14.2], to: [-7.7, 1.3, -13.4], look: [-7.7, 1, -9.6] }, actors: chairs(),
+      lines: [{ at: .5, who: 'Alex', text: 'Good round, man. You almost had me on eight.' }, { at: 3.4, who: 'Bailey', text: 'Almost. You don\'t miss. At anything. Golf, pickup, ping-pong...' }, { at: 7.4, who: 'Alex', text: '(laughs) Always been like that. Give me any ball, I\'ll figure it out.' }, { at: 10.8, who: 'Bailey', text: 'Did you ever play? Like, for real?' }] },
+    { area: 'golf', lights: 'sunset', sky: true, dur: 15, cam: { from: [-9.6, 1.35, -11.6], to: [-9.4, 1.35, -11.9], look: [-8.8, 1.1, -9.6] }, actors: chairs(Math.PI - .3, Math.PI + .3),
+      lines: [{ at: .4, who: 'Alex', text: '...Yeah. I did. Senior year of high school I was a five-star. One of the best in the country.' }, { at: 5, who: 'Bailey', text: 'Wait. Seriously?' }, { at: 6.6, who: 'Alex', text: 'Every big program called. My phone didn\'t stop for a year. I could dunk from the dotted line.' }, { at: 11.2, who: 'Alex', text: 'We made the state championship. Packed gym. I was having the best game of my life.' }] },
+    { area: 'golf', lights: 'sunset', sky: true, dur: 5.5, cam: { from: [-8.4, 1.25, -11.2], to: [-8.55, 1.22, -10.9], look: [-8.8, 1.15, -9.6] }, actors: chairs(Math.PI - .3, Math.PI + .5),
+      lines: [{ at: .5, who: 'Alex', text: 'Let me tell you about that night.' }], fadeOut: 1.2 },
+  ] };
+  /* G03: back on the porch after the flashback. "And I got hurt." */
+  const g03a = { area: 'golf', lights: 'sunset', sky: true, dur: 16, cam: { from: [-8.4, 1.25, -11.2], to: [-8.5, 1.24, -11], look: [-8.8, 1.15, -9.6] }, actors: chairs(Math.PI - .3, Math.PI + .5), black: true, reveal: .3,
+    lines: [{ at: 1.2, who: 'Alex', text: 'And I got hurt.' }, { at: 4, who: 'Bailey', text: 'What happened?' }, { at: 5.4, who: 'Alex', text: 'Came down on a guy\'s foot. Tore my ACL, my MCL and my meniscus. All in one play.' }, { at: 10, who: 'Alex', text: '' }],
+    setup: () => { const st = api.S.story?.flags?.alexHS; g03a.lines[3].text = st ? `I had ${st.pts} points and ${st.reb} rebounds at the half. Didn't matter. Never played another high school game.` : 'I was having the game of my life at the half. Didn\'t matter. Never played another high school game.'; } };
+  S.G03 = { id: 'G03', shots: [ g03a,
+    { area: 'golf', lights: 'sunset', sky: true, dur: 17, cam: { from: [-7.7, 1.35, -14.2], to: [-7.7, 1.3, -13.6], look: [-7.7, 1, -9.6] }, actors: chairs(Math.PI - .25, Math.PI + .35),
+      lines: [{ at: .4, who: 'Alex', text: 'The offers went away one at a time. Nobody wants a guy who can\'t jump anymore.' }, { at: 5, who: 'Bailey', text: 'Man. I\'m sorry.' }, { at: 6.8, who: 'Alex', text: 'I wasn\'t the same after that. I got angry at everybody. Stopped going to rehab, stopped going to class, hung around people I shouldn\'t have.' }, { at: 13.4, who: 'Alex', text: 'It was a dark couple of years.' }] },
+    { area: 'golf', lights: 'sunset', sky: true, dur: 20, cam: { from: [-9.6, 1.35, -11.6], to: [-9.3, 1.35, -11.9], look: [-7.7, 1.1, -9.6] }, actors: chairs(Math.PI - .3, Math.PI + .3),
+      lines: [{ at: .4, who: 'Bailey', text: 'What turned it around?' }, { at: 2.2, who: 'Alex', text: 'My mom, mostly. She never gave up on me. And my old coach kept calling, even when I didn\'t pick up. One day I picked up.' }, { at: 8.6, who: 'Alex', text: 'I did the rehab. All of it. Got my grades back. Came here.' }, { at: 12.4, who: 'Alex', text: 'When I heard the team needed managers, I figured if I couldn\'t play, I could still be around it. Help guys the way people helped me.' }] },
+    { area: 'golf', lights: 'sunset', sky: true, dur: 12, cam: { from: [-7.7, 2.05, -8.45], to: [-7.7, 2.25, -8.6], look: [-30, 1.4, -120], lookTo: [-40, 3, -200] }, actors: chairs(),
+      lines: [{ at: .6, who: 'Bailey', text: 'You know you\'re the best one we\'ve got, right?' }, { at: 3.6, who: 'Alex', text: '(smiling) Don\'t tell JJ.' }, { at: 6, who: 'Alex', text: 'Come on. Loser buys at the grill. That\'s you.' }, { at: 9, who: 'Bailey', text: 'Yeah, yeah.' }], fadeOut: .9 },
+  ] };
   return S;
 }
 
@@ -281,6 +331,8 @@ export function createStory(api) {
     api.save(true); api.updateHUD();
     if (sp.cine) return api.playCine(SEQ[sp.cine], () => { onCineEnd(sp.cine); advance(); });
     if (sp.pool) return api.startTutorial(() => advance());
+    if (sp.bball) { return api.startBball({ onEnd: (res) => { st().flags.alexHS = res.stats; advance(); } }); }
+    if (sp.golf) { if (!resumed) api.toast('New objective: ' + sp.text); return api.startGolf({ onEnd: () => advance() }); }
     // world objectives
     if (!resumed) api.toast('New objective: ' + sp.text);
     setupStep(sp);
@@ -306,7 +358,9 @@ export function createStory(api) {
   function onCineEnd(id) {
     const ch = C();
     if (id === 'C04') { const r = ch.racks[0]; r.rotation.set(0, 0, 0); r.position.set(ch.rackSpots[0][0], 0, ch.rackSpots[0][1]); }
-    if (id === 'C02') { const car = api.areas.sets.sets.road.car; car.position.set(560, 0, -1.8); }
+    if (id === 'C02' || id === 'G01') { const car = api.areas.sets.sets.road.car; car.position.set(560, 0, -1.8); }
+    if (id === 'G01') api.teleport('golf', -6, 103, Math.PI);
+    if (id === 'G03') api.teleport('golf', -6, -10, Math.PI);
   }
   function advance() {
     const s = st(), m = missionOf(api.S), i = m.steps.findIndex(x => x.id === s.step);
@@ -331,7 +385,7 @@ export function createStory(api) {
       run(); return;
     }
     const was = s.m; s.done = true; api.save(true);
-    if (was === 'M03') api.startSenior(); else setTimeout(() => api.toast('Free roam: talk to anyone, or explore Stillwater'), 3800);
+    if (was === 'M03') api.startSenior(); else setTimeout(() => { if (!nextSeniorMission()) api.toast('Free roam: talk to anyone, or explore Stillwater'); }, 4200);
   }
   // senior year: start the next mission nobody has played yet (called once "First Day as Head Manager" is done)
   function nextSeniorMission() {
@@ -460,22 +514,37 @@ export function createStory(api) {
   }
   function updateShootout(dt) {
     if (!shoot || api.S.area !== 'bowl') return;
-    const j = shoot.jal, o = bowl().offset; j.p.update(dt);
-    // a ball you shot that's come down: Jalen goes and gets it, then passes it back to you
-    if (!shoot.busy && !api.hoops.holding()) {
-      const b = api.hoops.balls.find(b => b.area === 'bowl' && b.mine && !b.tag && (b.floorHits > 0 || b.rest) && b.age > .8);
-      if (b) { shoot.target = b; shoot.busy = true; }
+    const j = shoot.jal, o = bowl().offset, zc = C().zc; j.p.update(dt);
+    // a shot you just took: Jalen runs to where it will come down and rebounds it
+    if (!shoot.busy && !shoot.phase) {
+      const b = api.hoops.balls.find(b => b.area === 'bowl' && b.mine && !b.tag && b.age > .1);
+      if (b) { shoot.target = b; shoot.busy = true; shoot.t = 0; const pr = api.hoops.predict(b, 1.3); shoot.land = [pr.p.x - o.x, pr.p.z - o.z]; }
     }
     if (shoot.busy && shoot.target) {
-      const b = shoot.target; if (!api.hoops.balls.includes(b)) { shoot.busy = false; shoot.target = null; return; } // you grabbed it yourself
-      if (walkJal(j, [b.p.x - o.x, b.p.z - o.z - C().zc], dt, 4.2)) { shoot.src = b.src; b.src = null; api.hoops.remove(b); shoot.target = null; shoot.t = .25; shoot.ball.visible = true; shoot.ball.position.set(j.x, 1.2, j.z); faceShooter(); shoot.phase = 'aim'; }
-      else if (Math.hypot(b.p.x - o.x - j.x, b.p.z - o.z - j.z) < .5) { /* close enough */ }
+      const b = shoot.target; shoot.t += dt;
+      if (!api.hoops.balls.includes(b)) { shoot.busy = false; shoot.target = null; return; } // you grabbed it yourself
+      const bx = b.p.x - o.x, bz = b.p.z - o.z, falling = b.v.y < 0 && b.age > .5;
+      const settled = b.floorHits > 0 || b.rest || b.v.lengthSq() < .2 || b.age > 4;
+      // run to the landing spot while it's in the air, then to the ball itself
+      const goal = settled || !shoot.land ? [bx, bz] : shoot.land;
+      const out = b.p.y > 1.6 && settled; // stuck somewhere he can't reach (the seats, a chair): he just goes and gets it
+      walkJal(j, [goal[0], goal[1] - zc], dt, 5.2);
+      if (!falling) { const P = api.player.pos; j.p.root.rotation.y = Math.atan2(bx - j.x, bz - j.z); }
+      const near = Math.hypot(bx - j.x, bz - j.z);
+      const caught = (falling && b.p.y < 2.3 && near < .9) || (settled && near < .7) || (out && near < 1.6) || shoot.t > 7;
+      if (caught) {
+        if (falling && !settled) { j.p.pose = 'raise'; api.subtitle('Jalen', ['Got it.', 'Board!', 'Mine.', 'I got you.'][Math.floor(Math.random() * 4)], 900); }
+        shoot.src = b.src; b.src = null; api.hoops.remove(b); shoot.target = null; shoot.land = null; shoot.t = .35;
+        shoot.ball.visible = true; shoot.ball.position.set(j.x, 1.4, j.z); faceShooter(); shoot.phase = 'aim';
+      }
     }
-    if (shoot.phase === 'aim') { shoot.t -= dt; if (shoot.t <= 0) { shoot.phase = 'pass'; shoot.t = .65; shoot.from = [j.x, 1.25, j.z]; api.subtitle('Jalen', ['Here.', 'Go again.', 'Shoot it.', 'Catch.'][Math.floor(Math.random() * 4)], 1000); } }
-    if (shoot.phase === 'pass') { shoot.t -= dt; const P = api.player.pos, t = 1 - shoot.t / .65, to = [P.x - o.x, P.y + 1.15, P.z - o.z];
+    if (shoot.phase === 'aim') { shoot.t -= dt; shoot.ball.position.set(j.x + Math.sin(j.p.root.rotation.y) * .3, 1.3, j.z + Math.cos(j.p.root.rotation.y) * .3);
+      if (shoot.t <= 0) { j.p.pose = null; shoot.phase = 'pass'; shoot.t = .6; shoot.from = [shoot.ball.position.x, 1.3, shoot.ball.position.z]; api.subtitle('Jalen', ['Here.', 'Go again.', 'Shoot it.', 'Catch.'][Math.floor(Math.random() * 4)], 1000); } }
+    if (shoot.phase === 'pass') { shoot.t -= dt; const P = api.player.pos, t = 1 - Math.max(0, shoot.t) / .6, to = [P.x - o.x, P.y + 1.15, P.z - o.z];
       shoot.ball.position.set(shoot.from[0] + (to[0] - shoot.from[0]) * t, shoot.from[1] + (to[1] - shoot.from[1]) * t + .5 * 4 * t * (1 - t), shoot.from[2] + (to[2] - shoot.from[2]) * t);
-      if (shoot.t <= 0) { shoot.ball.visible = false; shoot.phase = null; shoot.busy = false; api.hoops.give(shoot.src); shoot.src = null; } }
-    if (!shoot.busy && !shoot.phase) { walkJal(j, [-11.2, 1.4], dt, 2); if (j.p.speed === 0) faceShooter(); }
+      if (shoot.t <= 0) { shoot.ball.visible = false; shoot.phase = null; shoot.busy = false; if (!api.hoops.holding()) api.hoops.give(shoot.src); else if (shoot.src) shoot.src.visible = true; shoot.src = null; } }
+    // between shots: back under the hoop, facing you
+    if (!shoot.busy && !shoot.phase) { walkJal(j, [-11.2, 1.4], dt, 2.4); if (j.p.speed === 0) faceShooter(); }
   }
   function looseRetry() {
     const s = st(), ch = C(); s.count = 0; s.timer = step().timer;
@@ -659,6 +728,9 @@ export function createStory(api) {
     if (id === 'jaxon' && api.S.story.m === 'M04' && sp.id === 'findJaxon') return { text: 'Bailey! Head manager. You finally coming to lift with me, or what?', options: [
       { label: 'Let\'s go. Lead the way.', run: () => advance(), next: () => ({ text: 'Weight room, Level 1, east side of the concourse. I\'ll meet you in there. Don\'t get lost.', options: [{ label: 'See you there.' }] }) },
       { label: 'You really lift every day?', next: () => ({ text: 'Five-thirty, every morning, four years. Nobody makes me. That\'s kind of the point. Come on.', options: [{ label: 'Alright, alright.', run: () => advance() }] }) }] };
+    if (id === 'pat' && api.S.story.m === 'GOLF' && sp.id === 'checkin') return { text: 'You must be Bailey. Alex already paid for both of you, and said you\'d probably beat him. Carts are out back, but it\'s a nice day to walk. First tee is right off the porch.', options: [
+      { label: 'Thanks, Pat.', run: () => advance() }, { label: 'Any tips?', next: () => ({ text: 'Number three is six-ten, so don\'t be a hero. Eight is all carry over the water. And the greens are quicker than they look.', options: [{ label: 'Got it. Thanks.', run: () => advance() }] }) }] };
+    if (id === 'alexg' && api.S.story.m === 'GOLF') return { text: 'Go check in with Pat. I\'m stretching. This is part of my routine. Golf is mostly stretching.', options: [{ label: 'Sure it is.' }] };
     if (id === 'alexj') return { text: ['You good? We\'re crushing this.', 'If Coach asks, I set up the cones.', 'Two hours, JJ said. It\'s been twelve minutes.'][Math.floor(Math.random() * 3)], options: [{ label: 'Ha. Yeah.' }] };
     if (id === 'whitley') return { text: 'Office hours are Tuesday and Thursday. Bring questions. The good ones never fit on a test.', options: [{ label: 'I will.' }] };
     return null;
@@ -666,7 +738,7 @@ export function createStory(api) {
   function chosenArea(id) { return id; }
   // testing aid: move Tessa to the end of the current tour leg
   function skipGuide() { if (!guide) return; const n = npc('tessa'), T = TOUR[guide.key], [x, z] = T.path[T.path.length - 1]; n.x = x; n.z = z; guide.wp = T.path.length; }
-  const debug = () => ({ reb: reb && { phase: reb.phase, t: +reb.t.toFixed(2), land: reb.land }, carry });
+  const debug = () => ({ reb: reb && { phase: reb.phase, t: +reb.t.toFixed(2), land: reb.land }, carry, shoot: shoot && { busy: shoot.busy, phase: shoot.phase, jal: [+shoot.jal.x.toFixed(2), +shoot.jal.z.toFixed(2)], target: !!shoot.target } });
   const allowShoot = () => !storyActive(api.S) || api.S.story.m !== 'M03' || step()?.chore === 'shootout';
   return { begin, resume, update, objective, focusItems, talk, advance, onMake, allowShoot, isCarrying: () => !!carry, stopRebound, SEQ, chosenArea, skipGuide, debug, lifting, nextSeniorMission, liftPress };
 }

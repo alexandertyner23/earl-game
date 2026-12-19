@@ -1,0 +1,53 @@
+{
+ "id": "pool-boy-theme-pizz-96",
+ "title": "Pool Boy Theme (pizzicato strings, 96 BPM)",
+ "blurb": "A rolling piano figure that never stops, like a heartbeat. The theme climbs over it on cellos, then the whole orchestra, with the low strings and sub-bass pushing underneath.",
+ "bpm": 96,
+ "duration": 147,
+ "sections": [
+  {
+   "id": "intro",
+   "name": "Chalk up",
+   "note": "Rolling piano, and the first four bars of the theme, clear on top.",
+   "start": 0
+  },
+  {
+   "id": "a",
+   "name": "First shot",
+   "note": "Cellos sing the theme. The sub-bass starts to land on every downbeat.",
+   "start": 10
+  },
+  {
+   "id": "build",
+   "name": "Momentum",
+   "note": "Strings pulse in sixteenths, the drums wake up, and it pushes forward.",
+   "start": 30
+  },
+  {
+   "id": "rise",
+   "name": "Rise up",
+   "note": "Full orchestra and choir on the theme, with big drums and a heavy low end.",
+   "start": 50
+  },
+  {
+   "id": "breath",
+   "name": "Breathe",
+   "note": "Everything drops away to the piano and the click of the balls.",
+   "start": 90
+  },
+  {
+   "id": "high",
+   "name": "Higher",
+   "note": "The theme returns a step higher, as big as it gets.",
+   "start": 100
+  },
+  {
+   "id": "home",
+   "name": "Home",
+   "note": "The piano plays the melody once more, at peace.",
+   "start": 130
+  }
+ ],
+ "bytes": 25930844,
+ "ms": 141647
+}
